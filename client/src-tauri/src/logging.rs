@@ -40,9 +40,9 @@ pub(crate) fn init() {
 
     #[cfg(not(debug_assertions))]
     {
-        let log_dir = app_core::default_nightingale_dir();
+        let log_dir = app_core::default_sabia_dir();
         let _ = std::fs::create_dir_all(&log_dir);
-        let log_path = log_dir.join("nightingale.log");
+        let log_path = log_dir.join("sabia.log");
 
         let file = match std::fs::File::create(&log_path) {
             Ok(f) => f,
@@ -69,7 +69,7 @@ pub(crate) fn init() {
             shared
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner),
-            "--- Nightingale log started ---"
+            "--- Sabiá log started ---"
         );
     }
 }

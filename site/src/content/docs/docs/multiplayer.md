@@ -2,7 +2,7 @@
 title: Multiplayer
 ---
 
-Nightingale supports local multiplayer for two to four singers. Each singer uses a separate microphone and can sing as a saved profile or as a guest.
+Sabiá supports local multiplayer for two to four singers. Each singer uses a separate microphone and can sing as a saved profile or as a guest.
 
 ## Requirements
 
@@ -11,7 +11,7 @@ Nightingale supports local multiplayer for two to four singers. Each singer uses
 - Two to four players
 - Saved profiles are optional
 
-Browser-based playback also needs microphone permission for every device Nightingale uses.
+Browser-based playback also needs microphone permission for every device Sabiá uses.
 
 ## Starting Multiplayer
 
@@ -24,11 +24,11 @@ In **Set up players**:
 3. Add up to four players or remove extra rows.
 4. Select **Start multiplayer**.
 
-Each saved profile and microphone can only be used once in a lineup. Nightingale remembers the last valid lineup on that device for the next multiplayer session.
+Each saved profile and microphone can only be used once in a lineup. Sabiá remembers the last valid lineup on that device for the next multiplayer session.
 
 ## During Playback
 
-Each singer has a color-coded live score. Keyboard and gamepad navigation work as they do elsewhere in Nightingale.
+Each singer has a color-coded live score. Keyboard and gamepad navigation work as they do elsewhere in Sabiá.
 
 The solo `M` and `N` shortcuts are disabled during multiplayer because microphones are assigned before playback. To change assignments, return to player setup.
 

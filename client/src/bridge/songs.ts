@@ -10,7 +10,7 @@ export function getPreloadedSongsMeta(): SongsMeta | undefined {
   if (typeof window === 'undefined') {
     return undefined;
   }
-  return window.__NIGHTINGALE_SONGS_META__;
+  return window.__SABIA_SONGS_META__;
 }
 
 export const loadSongs = async (params: LoadSongsParams): Promise<SongsStore> => {

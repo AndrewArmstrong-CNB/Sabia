@@ -1,17 +1,17 @@
 # syntax=docker/dockerfile:1
 
-# Multi-stage build for the Nightingale self-hosted web server.
+# Multi-stage build for the Sabiá self-hosted web server.
 #
 # The final runtime base is parametrised so the same Dockerfile produces both
 # the CPU image and the CUDA/GPU image:
 #
 #   CPU (default):
-#     docker build -f docker/Dockerfile -t nightingale .
+#     docker build -f docker/Dockerfile -t sabia .
 #
 #   CUDA/GPU (needs the NVIDIA Container Toolkit at run time):
 #     docker build -f docker/Dockerfile \
 #       --build-arg RUNTIME_BASE=nvidia/cuda:12.6.2-runtime-ubuntu24.04 \
-#       -t nightingale:cuda .
+#       -t sabia:cuda .
 #
 # The heavy ML stack (ffmpeg, uv, Python 3.10, PyTorch, WhisperX, Demucs, ...)
 # is NOT baked in: it is downloaded on first launch into the mounted /data
@@ -62,7 +62,7 @@ ARG PIXABAY_API_KEY=""
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/build/target \
     cargo build --release --locked -p server \
-    && cp target/release/server /usr/local/bin/nightingale
+    && cp target/release/server /usr/local/bin/sabia
 
 # ── Stage 3: runtime ──────────────────────────────────────────────────────
 FROM ${RUNTIME_BASE} AS runtime
@@ -75,22 +75,22 @@ RUN apt-get update \
 
 # Non-root service user. /data is both the app data dir and $HOME so that
 # uv/pip/hf caches land on the persisted volume too.
-RUN useradd --system --create-home --home-dir /data --shell /usr/sbin/nologin nightingale
+RUN useradd --system --create-home --home-dir /data --shell /usr/sbin/nologin sabia
 
-COPY --from=builder /usr/local/bin/nightingale /usr/local/bin/nightingale
+COPY --from=builder /usr/local/bin/sabia /usr/local/bin/sabia
 
-# NIGHTINGALE_LIBRARY_PATH defaults to /songs so the library is configured by
+# SABIA_LIBRARY_PATH defaults to /songs so the library is configured by
 # convention: mount your music at /songs and it just works. Override it to a
 # different path, or set it empty to use in-app / remote (Jellyfin, Navidrome)
 # sources instead.
-ENV NIGHTINGALE_DATA_PATH=/data \
-    NIGHTINGALE_BIND=0.0.0.0:8080 \
-    NIGHTINGALE_LIBRARY_PATH=/songs \
+ENV SABIA_DATA_PATH=/data \
+    SABIA_BIND=0.0.0.0:8080 \
+    SABIA_LIBRARY_PATH=/songs \
     HOME=/data
 
-USER nightingale
+USER sabia
 WORKDIR /data
 VOLUME ["/data"]
 EXPOSE 8080
 
-ENTRYPOINT ["nightingale"]
+ENTRYPOINT ["sabia"]

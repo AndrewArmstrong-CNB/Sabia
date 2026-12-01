@@ -10,7 +10,7 @@ use std::sync::{Mutex, OnceLock};
 use diesel::prelude::*;
 use diesel::sqlite::SqliteConnection;
 
-use crate::error::NightingaleError;
+use crate::error::SabiaError;
 
 use super::migrations::{configure, run_migrations};
 use super::sql_functions::{normalize_search, search_normalize_utils};
@@ -21,10 +21,10 @@ pub(super) fn is_initialised() -> bool {
     LIBRARY_DB.get().is_some()
 }
 
-pub(super) fn install(conn: SqliteConnection) -> Result<(), NightingaleError> {
+pub(super) fn install(conn: SqliteConnection) -> Result<(), SabiaError> {
     LIBRARY_DB
         .set(Mutex::new(conn))
-        .map_err(|_| NightingaleError::from("library db already initialized"))
+        .map_err(|_| SabiaError::from("library db already initialized"))
 }
 
 pub(super) fn replace_or_install(conn: SqliteConnection) -> Result<(), String> {
@@ -40,7 +40,7 @@ pub(super) fn replace_or_install(conn: SqliteConnection) -> Result<(), String> {
         .map_err(|_| "failed initializing library db connection".to_string())
 }
 
-pub(super) fn database_url(path: &Path) -> Result<String, NightingaleError> {
+pub(super) fn database_url(path: &Path) -> Result<String, SabiaError> {
     if let Some(path) = path.to_str() {
         return Ok(path.to_string());
     }
@@ -55,20 +55,19 @@ pub(super) fn database_url(path: &Path) -> Result<String, NightingaleError> {
                 url.push(char::from(*byte));
             } else {
                 use std::fmt::Write;
-                write!(url, "%{byte:02X}")
-                    .map_err(|error| NightingaleError::from(error.to_string()))?;
+                write!(url, "%{byte:02X}").map_err(|error| SabiaError::from(error.to_string()))?;
             }
         }
         Ok(url)
     }
 
     #[cfg(not(unix))]
-    Err(NightingaleError::from(
+    Err(SabiaError::from(
         "library db path cannot be represented as UTF-8",
     ))
 }
 
-pub(super) fn open_connection(path: &Path) -> Result<SqliteConnection, NightingaleError> {
+pub(super) fn open_connection(path: &Path) -> Result<SqliteConnection, SabiaError> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -81,18 +80,18 @@ pub(super) fn open_connection(path: &Path) -> Result<SqliteConnection, Nightinga
 }
 
 pub(crate) fn with_conn<T>(
-    f: impl FnOnce(&mut SqliteConnection) -> Result<T, NightingaleError>,
-) -> Result<T, NightingaleError> {
+    f: impl FnOnce(&mut SqliteConnection) -> Result<T, SabiaError>,
+) -> Result<T, SabiaError> {
     let mut guard = LIBRARY_DB
         .get()
-        .ok_or_else(|| NightingaleError::from("init_library not called"))?
+        .ok_or_else(|| SabiaError::from("init_library not called"))?
         .lock()
-        .map_err(|_| NightingaleError::from("library db connection lock poisoned"))?;
+        .map_err(|_| SabiaError::from("library db connection lock poisoned"))?;
     f(&mut guard)
 }
 
 pub(crate) fn with_conn_mut<T>(
-    f: impl FnOnce(&mut SqliteConnection) -> Result<T, NightingaleError>,
-) -> Result<T, NightingaleError> {
+    f: impl FnOnce(&mut SqliteConnection) -> Result<T, SabiaError>,
+) -> Result<T, SabiaError> {
     with_conn(f)
 }

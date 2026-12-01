@@ -1,53 +1,53 @@
-# Nightingale self-hosted web mode via Docker Compose.
+# Sabiá self-hosted web mode via Docker Compose.
 #
 #   CPU:   docker compose -f docker/compose.yaml up -d
-#   GPU:   docker compose -f docker/compose.yaml --profile gpu up -d nightingale-gpu
+#   GPU:   docker compose -f docker/compose.yaml --profile gpu up -d sabia-gpu
 #
 # Then open http://<host>:64448 and follow the setup wizard. The data folder is
-# fixed to the /data volume and the music library is fixed to NIGHTINGALE_LIBRARY_PATH
+# fixed to the /data volume and the music library is fixed to SABIA_LIBRARY_PATH
 # below, so there's nothing to pick in the browser — just mount your music at
 # that path.
 #
-# First launch downloads several GB of ML dependencies into the nightingale-data
+# First launch downloads several GB of ML dependencies into the sabia-data
 # volume; keep that volume to avoid re-downloading on recreate.
 #
 # Microphone scoring needs a secure context (HTTPS). Plain http://<host>:64448
 # works for everything else; put a TLS reverse proxy in front for mic support.
 
 services:
-  nightingale:
+  sabia:
     build:
       context: ..
       dockerfile: docker/Dockerfile
       args:
         # Optional: enables Pixabay video backgrounds.
         PIXABAY_API_KEY: ${PIXABAY_API_KEY:-}
-    image: nightingale:latest
-    container_name: nightingale
+    image: sabia:latest
+    container_name: sabia
     restart: unless-stopped
     # Phones scan the queue QR from the URL you open. Browsing via localhost
     # cannot reveal the host address, so pin the one phones should use:
-    #   NIGHTINGALE_REMOTE_URL=http://192.168.1.10:64448 docker compose up -d
-    # Optional login (see /docs/web-login/): NIGHTINGALE_AUTH=true requires a
+    #   SABIA_REMOTE_URL=http://192.168.1.10:64448 docker compose up -d
+    # Optional login (see /docs/web-login/): SABIA_AUTH=true requires a
     # sign-in; set the public https URL and your reverse proxy's address too.
     environment:
-      NIGHTINGALE_REMOTE_URL: ${NIGHTINGALE_REMOTE_URL:-}
-      NIGHTINGALE_AUTH: ${NIGHTINGALE_AUTH:-}
-      NIGHTINGALE_PUBLIC_URL: ${NIGHTINGALE_PUBLIC_URL:-}
-      NIGHTINGALE_TRUSTED_PROXIES: ${NIGHTINGALE_TRUSTED_PROXIES:-}
+      SABIA_REMOTE_URL: ${SABIA_REMOTE_URL:-}
+      SABIA_AUTH: ${SABIA_AUTH:-}
+      SABIA_PUBLIC_URL: ${SABIA_PUBLIC_URL:-}
+      SABIA_TRUSTED_PROXIES: ${SABIA_TRUSTED_PROXIES:-}
     ports:
       - "64448:8080"
     volumes:
-      - nightingale-data:/data
+      - sabia-data:/data
       # Point this at your music library on the host. The image already pins the
-      # library to /songs (NIGHTINGALE_LIBRARY_PATH), so just mount it here. To
+      # library to /songs (SABIA_LIBRARY_PATH), so just mount it here. To
       # use a remote source (Jellyfin/Navidrome) instead, add
-      # `environment: { NIGHTINGALE_LIBRARY_PATH: "" }` and drop this mount.
+      # `environment: { SABIA_LIBRARY_PATH: "" }` and drop this mount.
       - /path/to/your/music:/songs:ro
 
   # GPU variant. Requires the NVIDIA Container Toolkit on the host.
-  # Start with: docker compose --profile gpu up -d nightingale-gpu
-  nightingale-gpu:
+  # Start with: docker compose --profile gpu up -d sabia-gpu
+  sabia-gpu:
     profiles: ["gpu"]
     build:
       context: ..
@@ -55,15 +55,15 @@ services:
       args:
         RUNTIME_BASE: nvidia/cuda:12.6.2-runtime-ubuntu24.04
         PIXABAY_API_KEY: ${PIXABAY_API_KEY:-}
-    image: nightingale:cuda
-    container_name: nightingale-gpu
+    image: sabia:cuda
+    container_name: sabia-gpu
     restart: unless-stopped
     environment:
-      NIGHTINGALE_REMOTE_URL: ${NIGHTINGALE_REMOTE_URL:-}
+      SABIA_REMOTE_URL: ${SABIA_REMOTE_URL:-}
     ports:
       - "64448:8080"
     volumes:
-      - nightingale-data:/data
+      - sabia-data:/data
       - /path/to/your/music:/songs:ro
     deploy:
       resources:
@@ -74,4 +74,4 @@ services:
               capabilities: [gpu]
 
 volumes:
-  nightingale-data:
+  sabia-data:

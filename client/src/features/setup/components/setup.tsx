@@ -67,7 +67,7 @@ const InitialStep = ({ toNextStep }: InitialStepProps) => {
   return (
     <>
       <AlertDialogHeader>
-        <AlertDialogTitle>{t('setup.welcomeToNightingale')}</AlertDialogTitle>
+        <AlertDialogTitle>{t('setup.welcomeToSabia')}</AlertDialogTitle>
         <AlertDialogDescription>
           <Trans
             id="setup.beforeYouGetStartedWeDescription"
@@ -161,11 +161,11 @@ const ChangeDataFolderStep = ({
       <>
         <AlertDialogDescription className="mb-2">
           <Trans
-            id="setup.chooseWhereNightingaleStoresAppDescription"
+            id="setup.chooseWhereSabiaStoresAppDescription"
             values={{
               config: <code>config.json</code>,
-              log: <code>nightingale.log</code>,
-              path: <code>~/.nightingale</code>,
+              log: <code>sabia.log</code>,
+              path: <code>~/.sabia</code>,
             }}
           />
         </AlertDialogDescription>
@@ -213,7 +213,7 @@ type LoadStepProps = {
 const LoadStep = ({ action, percent }: LoadStepProps) => (
   <>
     <AlertDialogHeader>
-      <AlertDialogTitle>{t('setup.settingUpNightingale')}</AlertDialogTitle>
+      <AlertDialogTitle>{t('setup.settingUpSabia')}</AlertDialogTitle>
       <div className="flex flex-col gap-2 w-full">
         <AlertDialogDescription className="w-full">{action}</AlertDialogDescription>
         <Progress value={percent} />
@@ -307,7 +307,7 @@ export const Setup = () => {
   const queryClient = useQueryClient();
 
   // In self-hosted deployments the operator fixes the data folder via
-  // NIGHTINGALE_DATA_PATH (e.g. the /data volume in Docker), so there's nothing
+  // SABIA_DATA_PATH (e.g. the /data volume in Docker), so there's nothing
   // for the browser user to choose — skip the data-folder step entirely.
   const { dataPathPinned } = getServerFlags();
 
@@ -490,7 +490,7 @@ export const Setup = () => {
         className="max-h-[calc(100svh-var(--titlebar-offset)-2rem)] overflow-y-auto"
         onEscapeKeyDown={(e) => e.preventDefault()}
       >
-        <img src={logoSrc} width={80} height={80} alt="Nightingale" />
+        <img src={logoSrc} width={80} height={80} alt="Sabiá" />
         {stepContent}
       </AlertDialogContent>
     </AlertDialog>

@@ -48,7 +48,7 @@ export const reservePlaybackTarget = (): PlaybackTarget => {
   if (isTauri || isSessionPlayback()) {
     return null;
   }
-  return window.open(SESSION_PLAYBACK_URL, 'nightingale-playback') ?? undefined;
+  return window.open(SESSION_PLAYBACK_URL, 'sabia-playback') ?? undefined;
 };
 
 export const showPlaybackTarget = async (target: PlaybackTarget): Promise<void> => {

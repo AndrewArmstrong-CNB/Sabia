@@ -1,6 +1,6 @@
 ---
 title: Getting Started
-description: Install Nightingale and add your first songs.
+description: Install Sabiá and add your first songs.
 ---
 
 ## Download
@@ -13,7 +13,7 @@ description: Install Nightingale and add your first songs.
 
 <br />
 
-Download the latest version from the [Releases](https://github.com/rzru/nightingale/releases) page.
+Download the latest version from the [Releases](https://github.com/AndrewArmstrong-CNB/sabia/releases) page.
 
 Supported audio formats: `.mp3`, `.flac`, `.ogg`, `.opus`, `.wav`, `.m4a`, `.aac`, `.wma`.
 
@@ -23,19 +23,19 @@ UltraStar Deluxe songs (`.usdx`, plus `.txt` files whose contents look like USDX
 
 ## macOS: Removing the Quarantine Flag
 
-macOS automatically adds a quarantine attribute to files downloaded from the internet. Since Nightingale is not signed with an Apple Developer ID, Gatekeeper will block it with a message like _"app is damaged and can't be opened"_ or _"Apple cannot check it for malicious software"_.
+macOS automatically adds a quarantine attribute to files downloaded from the internet. Since Sabiá is not signed with an Apple Developer ID, Gatekeeper will block it with a message like _"app is damaged and can't be opened"_ or _"Apple cannot check it for malicious software"_.
 
-To fix this, remove the quarantine attribute after moving the Nightingale.app to Applications:
+To fix this, remove the quarantine attribute after moving the Sabiá.app to Applications:
 
 ```bash
-xattr -cr /Applications/Nightingale.app
+xattr -cr /Applications/Sabiá.app
 ```
 
 This tells macOS to clear (`-c`) all extended attributes recursively (`-r`) from the app bundle, which removes the `com.apple.quarantine` flag that triggers Gatekeeper. The app itself is safe — it's just not code-signed.
 
 ## First Launch
 
-On first launch, Nightingale will guide you through setup:
+On first launch, Sabiá will guide you through setup:
 
 1. **Choose data folder** — select where cache, models, videos, vendor tools, and the library database are stored. After setup, Settings can split cache, videos, models, and vendor tools into separate folders.
 2. **Downloads ffmpeg** — needed for audio/video processing
@@ -45,7 +45,7 @@ On first launch, Nightingale will guide you through setup:
 6. **Downloads ML models** — stem separation and transcription models
 7. **Pre-downloads video backgrounds** — Pixabay videos for the first session
 
-This process takes a few minutes and shows a progress screen. After setup completes, Nightingale is ready to use.
+This process takes a few minutes and shows a progress screen. After setup completes, Sabiá is ready to use.
 
 <!-- TODO: screenshot of the setup/bootstrap progress screen -->
 
@@ -53,7 +53,7 @@ This process takes a few minutes and shows a progress screen. After setup comple
 
 ## Adding Music
 
-When prompted, select your music folder. Nightingale scans it for supported audio and video files. You can change this folder later from the sidebar actions menu.
+When prompted, select your music folder. Sabiá scans it for supported audio and video files. You can change this folder later from the sidebar actions menu.
 
 ## Browsing and Playing Songs
 
@@ -75,7 +75,7 @@ Before most songs can be played as karaoke, they need to be analyzed:
 
 1. Select a song from the library to open its details sidebar.
 2. Start analysis from the available action.
-3. Nightingale separates stems, finds or transcribes lyrics, and aligns their timing.
+3. Sabiá separates stems, finds or transcribes lyrics, and aligns their timing.
 4. Results are cached — subsequent plays are instant.
 
 Timed LRC / Enhanced LRC and UltraStar songs can skip some or all of this pipeline. See [Lyrics & Transcription](/docs/lyrics/#editing--providing-lyrics) and [UltraStar Deluxe](/docs/usdx/).
@@ -88,7 +88,7 @@ Use the song-list actions menu to analyze songs, cancel active analysis, refresh
 
 ## Updating
 
-On **macOS** and **Windows**, Nightingale checks for new releases once at launch. When one is available:
+On **macOS** and **Windows**, Sabiá checks for new releases once at launch. When one is available:
 
 1. The sidebar avatar grows a small green dot.
 2. The **Update** entry in the sidebar dropdown menu also shows the badge and opens a dialog with the version, release date, and notes.
@@ -101,7 +101,7 @@ Platform notes:
 
 ### Linux
 
-The Linux build ships **without** the in-app updater. The **Update** entry is still in the sidebar menu, but instead of fetching a bundle it opens a dialog that explains this and gives you an **Open GitHub Releases** button. Pick the `.deb` or `.rpm` for your distro from the [Releases](https://github.com/rzru/nightingale/releases) page and install it the usual way.
+The Linux build ships **without** the in-app updater. The **Update** entry is still in the sidebar menu, but instead of fetching a bundle it opens a dialog that explains this and gives you an **Open GitHub Releases** button. Pick the `.deb` or `.rpm` for your distro from the [Releases](https://github.com/AndrewArmstrong-CNB/sabia/releases) page and install it the usual way.
 
 There is no update badge on the sidebar avatar on Linux.
 
@@ -109,4 +109,4 @@ If the macOS or Windows dialog reports an error, see [Troubleshooting → Update
 
 ## Force Re-setup
 
-If something goes wrong with setup or dependencies, open the sidebar actions menu and select **Re-run Setup**. If you only need to move cache/models/videos/vendor files, use Settings so Nightingale migrates existing contents and avoids stale paths.
+If something goes wrong with setup or dependencies, open the sidebar actions menu and select **Re-run Setup**. If you only need to move cache/models/videos/vendor files, use Settings so Sabiá migrates existing contents and avoids stale paths.

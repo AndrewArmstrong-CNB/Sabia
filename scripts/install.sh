@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 #
-# Nightingale self-host installer for Linux.
+# Sabiá self-host installer for Linux.
 #
 # Default mode (release): downloads a prebuilt binary from a GitHub Release.
 #
-#   curl -fsSL https://raw.githubusercontent.com/rzru/nightingale/master/scripts/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/AndrewArmstrong-CNB/sabia/master/scripts/install.sh | bash
 #
 # Source mode (--from-source): compiles the binary from a local checkout.
 # Auto-detected when run from inside a clone; pass --from-source=PATH or set
-# NIGHTINGALE_SOURCE=/path to point at a different location.
+# SABIA_SOURCE=/path to point at a different location.
 #
 #   bash scripts/install.sh --from-source
 #
@@ -22,27 +22,27 @@
 # installs (CI, automation, re-running with the same answers) pre-set the
 # matching env var and that prompt is skipped silently:
 #
-#   NIGHTINGALE_REPO       "owner/repo" for the GH release source (release mode)
-#   NIGHTINGALE_VERSION    git tag (e.g. v0.6.0) or "latest"      (release mode)
-#   NIGHTINGALE_SOURCE     /path/to/checkout                       (source mode)
-#   NIGHTINGALE_USER       system user the service runs as
-#   NIGHTINGALE_HOSTNAME   mDNS name to publish on the LAN (e.g. nightingale.local)
-#   NIGHTINGALE_DATA_DIR   where config.json + the published trust-root cert live
-#                          (default: /var/lib/nightingale; re-runs over an
+#   SABIA_REPO       "owner/repo" for the GH release source (release mode)
+#   SABIA_VERSION    git tag (e.g. v0.6.0) or "latest"      (release mode)
+#   SABIA_SOURCE     /path/to/checkout                       (source mode)
+#   SABIA_USER       system user the service runs as
+#   SABIA_HOSTNAME   mDNS name to publish on the LAN (e.g. sabia.local)
+#   SABIA_DATA_DIR   where config.json + the published trust-root cert live
+#                          (default: /var/lib/sabia; re-runs over an
 #                          existing install pick up the unit's previously
-#                          chosen NIGHTINGALE_DATA_PATH instead)
-#   NIGHTINGALE_REF        git ref used to fetch companion assets in curl-pipe mode
-#   NIGHTINGALE_PROTECT_HOME
+#                          chosen SABIA_DATA_PATH instead)
+#   SABIA_REF        git ref used to fetch companion assets in curl-pipe mode
+#   SABIA_PROTECT_HOME
 #                          systemd ProtectHome= for the service unit
 #                          (off | read-only | tmpfs). Defaults to "off" when
 #                          DATA_DIR is under /home (so uv / pip / etc. can
 #                          write their per-user caches in $HOME/.cache),
 #                          and "read-only" otherwise.
-#   NIGHTINGALE_FORCE_CADDYFILE
+#   SABIA_FORCE_CADDYFILE
 #                          set to 1 to overwrite a non-managed /etc/caddy/Caddyfile
 #                          (or any colliding Caddyfile.d snippet) - the operator's
-#                          existing main file is still backed up to *.nightingale.bak
-#   NIGHTINGALE_FORCE_AVAHI_HOSTNAME
+#                          existing main file is still backed up to *.sabia.bak
+#   SABIA_FORCE_AVAHI_HOSTNAME
 #                          set to 1 to overwrite an existing avahi host-name= override
 #
 # Build prerequisites for source mode (in the *invoking* user's login shell,
@@ -66,40 +66,40 @@ HOSTNAME_LABEL=""
 DATA_DIR=""
 PROTECT_HOME=""        # systemd ProtectHome= value, derived from DATA_DIR
 
-readonly DEFAULT_REPO="rzru/nightingale"
+readonly DEFAULT_REPO="AndrewArmstrong-CNB/sabia"
 readonly DEFAULT_VERSION="latest"
-readonly DEFAULT_USER="nightingale"
-readonly DEFAULT_DATA_DIR="/var/lib/nightingale"
+readonly DEFAULT_USER="sabia"
+readonly DEFAULT_DATA_DIR="/var/lib/sabia"
 
-readonly BIN_PATH="/usr/local/bin/nightingale"
+readonly BIN_PATH="/usr/local/bin/sabia"
 readonly BIN_ETAG_PATH="${BIN_PATH}.etag"
 readonly BIN_VERSION_LEGACY_PATH="${BIN_PATH}.version"
-readonly UNIT_PATH="/etc/systemd/system/nightingale.service"
+readonly UNIT_PATH="/etc/systemd/system/sabia.service"
 readonly CADDYFILE_PATH="/etc/caddy/Caddyfile"
 readonly CADDYFILE_DROPIN_DIR="/etc/caddy/Caddyfile.d"
-readonly CADDYFILE_DROPIN_PATH="${CADDYFILE_DROPIN_DIR}/nightingale.caddy"
+readonly CADDYFILE_DROPIN_PATH="${CADDYFILE_DROPIN_DIR}/sabia.caddy"
 # Trust root lives under /etc/caddy - the same directory caddy already
 # reads its config from, so the `caddy` system user always has read +
 # traverse access regardless of how the operator chose DATA_DIR. This
 # also keeps the data dir off caddy's read path entirely, so an operator
 # can put DATA_DIR under a 0700 user home without the installer having
 # to mutate filesystem permissions.
-readonly ROOT_CRT_PATH="/etc/caddy/nightingale-root.crt"
-readonly AVAHI_SERVICE_PATH="/etc/avahi/services/nightingale.service"
+readonly ROOT_CRT_PATH="/etc/caddy/sabia-root.crt"
+readonly AVAHI_SERVICE_PATH="/etc/avahi/services/sabia.service"
 readonly AVAHI_DAEMON_CONF="/etc/avahi/avahi-daemon.conf"
 
 # Sentinel header we stamp on Caddyfile / dropin files we own. Re-runs use
 # it to tell our managed file apart from one the operator has taken over.
 # Kept in sync with the first line of scripts/Caddyfile.
-readonly CADDY_MANAGED_HEADER="# managed-by: nightingale-installer"
+readonly CADDY_MANAGED_HEADER="# managed-by: sabia-installer"
 
 # Dirty flags. Each step that mutates state flips the corresponding flag,
 # and start_services() then restarts only the daemons that were actually
 # touched. Re-runs over a healthy host stop bouncing caddy / avahi for fun.
 CADDY_DIRTY=0
 AVAHI_DIRTY=0
-NIGHTINGALE_DIRTY=0
-NIGHTINGALE_OWNS_HTTP_PORTS=0
+SABIA_DIRTY=0
+SABIA_OWNS_HTTP_PORTS=0
 
 # Set by render_with_overrides() / set_ini_kv() / unset_ini_kv() so callers
 # can fold the change-bit into the right *_DIRTY flag.
@@ -191,22 +191,22 @@ require_privilege_tool() {
 
 usage() {
   cat <<EOF
-Nightingale self-hosted web installer.
+Sabiá self-hosted web installer.
 
 Usage:
   bash $(basename "${BASH_SOURCE[0]:-$0}") [--from-source[=PATH]] [--release] [-h]
 
 Default: download a prebuilt binary from a GitHub Release.
-With --from-source (or when run from inside a Nightingale clone): compile locally.
+With --from-source (or when run from inside a Sabiá clone): compile locally.
 
 Options:
   --from-source[=PATH]   Build from a local checkout. PATH defaults to the
-                         directory containing this script or \$NIGHTINGALE_SOURCE.
+                         directory containing this script or \$SABIA_SOURCE.
   --release              Force release-download mode (overrides auto-detection).
   -h, --help             This help.
 
-Every prompt accepts an env override (NIGHTINGALE_REPO, NIGHTINGALE_VERSION,
-NIGHTINGALE_USER, NIGHTINGALE_HOSTNAME, NIGHTINGALE_DATA_DIR, NIGHTINGALE_SOURCE)
+Every prompt accepts an env override (SABIA_REPO, SABIA_VERSION,
+SABIA_USER, SABIA_HOSTNAME, SABIA_DATA_DIR, SABIA_SOURCE)
 to skip the prompt and run unattended.
 EOF
 }
@@ -268,13 +268,13 @@ step() {
 
 print_banner() {
   if [[ "$MODE" == "source" ]]; then
-    printf '\n%sNightingale self-hosted web installer%s %s(build from source)%s\n\n' \
+    printf '\n%sSabia self-hosted web installer%s %s(build from source)%s\n\n' \
       "$C_BOLD" "$C_RST" "$C_DIM" "$C_RST"
-    printf '%sBuilds nightingale from a local clone and installs it as a systemd%s\n' "$C_DIM" "$C_RST"
+    printf '%sBuilds sabia from a local clone and installs it as a systemd%s\n' "$C_DIM" "$C_RST"
     printf '%sservice on this Linux host, fronted by Caddy and advertised as%s\n' "$C_DIM" "$C_RST"
   else
-    printf '\n%sNightingale self-hosted web installer%s\n\n' "$C_BOLD" "$C_RST"
-    printf '%sInstalls nightingale.service on this Linux host, fronted by Caddy and%s\n' "$C_DIM" "$C_RST"
+    printf '\n%sSabia self-hosted web installer%s\n\n' "$C_BOLD" "$C_RST"
+    printf '%sInstalls sabia.service on this Linux host, fronted by Caddy and%s\n' "$C_DIM" "$C_RST"
     printf '%sadvertised as <host>.local over mDNS. Any device on your LAN then%s\n' "$C_DIM" "$C_RST"
   fi
   printf '%sopens http://<host>.local. Browsers will tag the site "Not Secure" -%s\n' "$C_DIM" "$C_RST"
@@ -325,18 +325,18 @@ prompt() {
   fi
 }
 
-# Read NIGHTINGALE_DATA_PATH from a previously-installed nightingale.service
+# Read SABIA_DATA_PATH from a previously-installed sabia.service
 # unit so a re-run keeps the operator's existing data dir even after we
-# moved the default (legacy installs lived at /home/<user>/.nightingale).
+# moved the default (legacy installs lived at /home/<user>/.sabia).
 read_existing_data_dir() {
   [[ -f "$UNIT_PATH" ]] || return 1
   local path
-  path="$(sed -n 's|^[[:space:]]*Environment=NIGHTINGALE_DATA_PATH=\(.*\)|\1|p' "$UNIT_PATH" | head -n1)"
+  path="$(sed -n 's|^[[:space:]]*Environment=SABIA_DATA_PATH=\(.*\)|\1|p' "$UNIT_PATH" | head -n1)"
   [[ -n "$path" ]] || return 1
   printf '%s' "$path"
 }
 
-# Probe for a Nightingale checkout next to (or one level above) this
+# Probe for a Sabiá checkout next to (or one level above) this
 # script. Empty output means no candidate was found - configure()'s prompt
 # then asks the operator for one.
 detect_source_dir() {
@@ -358,7 +358,7 @@ resolve_defaults() {
   # Mode auto-detection: explicit --release/--from-source wins; then env;
   # then "are we standing inside a clone?".
   if [[ -z "$MODE" ]]; then
-    if [[ -n "${NIGHTINGALE_SOURCE:-}" ]]; then
+    if [[ -n "${SABIA_SOURCE:-}" ]]; then
       MODE=source
     else
       local candidate
@@ -372,19 +372,19 @@ resolve_defaults() {
     fi
   fi
   if [[ "$MODE" == "source" && -z "$SOURCE_DIR" ]]; then
-    SOURCE_DIR="${NIGHTINGALE_SOURCE:-$(detect_source_dir || true)}"
+    SOURCE_DIR="${SABIA_SOURCE:-$(detect_source_dir || true)}"
   fi
 
-  REPO="${NIGHTINGALE_REPO:-$DEFAULT_REPO}"
-  VERSION="${NIGHTINGALE_VERSION:-$DEFAULT_VERSION}"
-  SERVICE_USER="${NIGHTINGALE_USER:-$DEFAULT_USER}"
-  HOSTNAME_LABEL="${NIGHTINGALE_HOSTNAME:-$(hostname -s).local}"
+  REPO="${SABIA_REPO:-$DEFAULT_REPO}"
+  VERSION="${SABIA_VERSION:-$DEFAULT_VERSION}"
+  SERVICE_USER="${SABIA_USER:-$DEFAULT_USER}"
+  HOSTNAME_LABEL="${SABIA_HOSTNAME:-$(hostname -s).local}"
 
   # DATA_DIR precedence: explicit env override > existing unit's
-  # NIGHTINGALE_DATA_PATH (so legacy installs keep working on re-run) >
+  # SABIA_DATA_PATH (so legacy installs keep working on re-run) >
   # new default.
-  if [[ -n "${NIGHTINGALE_DATA_DIR:-}" ]]; then
-    DATA_DIR="$NIGHTINGALE_DATA_DIR"
+  if [[ -n "${SABIA_DATA_DIR:-}" ]]; then
+    DATA_DIR="$SABIA_DATA_DIR"
   else
     local existing
     existing="$(read_existing_data_dir 2>/dev/null || true)"
@@ -400,11 +400,11 @@ resolve_defaults() {
   # service user is almost always that human's account, and any tool we
   # shell out to (uv, ffmpeg, pip) defaults its caches to $HOME/.cache.
   # ProtectHome=read-only would make those write attempts hit EROFS and
-  # abort the in-app vendor setup. For the standard /var/lib/nightingale
+  # abort the in-app vendor setup. For the standard /var/lib/sabia
   # case we keep the hardened default. Operators can pin it explicitly
-  # with NIGHTINGALE_PROTECT_HOME=off|read-only|tmpfs.
-  if [[ -n "${NIGHTINGALE_PROTECT_HOME:-}" ]]; then
-    PROTECT_HOME="$NIGHTINGALE_PROTECT_HOME"
+  # with SABIA_PROTECT_HOME=off|read-only|tmpfs.
+  if [[ -n "${SABIA_PROTECT_HOME:-}" ]]; then
+    PROTECT_HOME="$SABIA_PROTECT_HOME"
   elif [[ "$DATA_DIR" == /home/* ]]; then
     PROTECT_HOME="off"
   else
@@ -417,23 +417,23 @@ configure() {
     "$C_BOLD" "$C_RST" "$C_DIM" "$C_RST"
 
   if [[ "$MODE" == "source" ]]; then
-    prompt SOURCE_DIR     NIGHTINGALE_SOURCE   "Local Nightingale repo to build from" "$SOURCE_DIR"
+    prompt SOURCE_DIR     SABIA_SOURCE   "Local Sabiá repo to build from" "$SOURCE_DIR"
   else
-    prompt REPO           NIGHTINGALE_REPO     "GitHub repo (owner/name)"           "$REPO"
-    prompt VERSION        NIGHTINGALE_VERSION  "Release version (or 'latest')"      "$VERSION"
+    prompt REPO           SABIA_REPO     "GitHub repo (owner/name)"           "$REPO"
+    prompt VERSION        SABIA_VERSION  "Release version (or 'latest')"      "$VERSION"
   fi
 
-  prompt SERVICE_USER     NIGHTINGALE_USER     "System user for the service"        "$SERVICE_USER"
-  prompt HOSTNAME_LABEL   NIGHTINGALE_HOSTNAME "mDNS name (.local)"                  "$HOSTNAME_LABEL"
-  prompt DATA_DIR         NIGHTINGALE_DATA_DIR "Data dir (app config + cache)"        "$DATA_DIR"
+  prompt SERVICE_USER     SABIA_USER     "System user for the service"        "$SERVICE_USER"
+  prompt HOSTNAME_LABEL   SABIA_HOSTNAME "mDNS name (.local)"                  "$HOSTNAME_LABEL"
+  prompt DATA_DIR         SABIA_DATA_DIR "Data dir (app config + cache)"        "$DATA_DIR"
   printf '\n'
 
   if [[ "$MODE" == "source" ]]; then
     if [[ -z "$SOURCE_DIR" ]]; then
-      die "no Nightingale checkout supplied - re-run from inside a clone, set NIGHTINGALE_SOURCE=/path/to/repo, or pass --from-source=/path"
+      die "no Sabiá checkout supplied - re-run from inside a clone, set SABIA_SOURCE=/path/to/repo, or pass --from-source=/path"
     fi
     if [[ ! -f "$SOURCE_DIR/Cargo.toml" || ! -d "$SOURCE_DIR/client/src-server" ]]; then
-      die "'$SOURCE_DIR' does not look like a Nightingale checkout (missing Cargo.toml or client/src-server)"
+      die "'$SOURCE_DIR' does not look like a Sabiá checkout (missing Cargo.toml or client/src-server)"
     fi
   fi
 }
@@ -655,7 +655,7 @@ build_from_source() {
   # a previous run even when no source changed. Treat every successful
   # build as "binary changed" rather than running cmp against a multi-MB
   # file; the operator opted into source mode for a reason.
-  NIGHTINGALE_DIRTY=1
+  SABIA_DIRTY=1
   # Wipe any stale ETag from a prior release-mode install so the next
   # release-mode rerun doesn't think this source build is the cached
   # version of some github asset.
@@ -668,9 +668,9 @@ build_from_source() {
 resolve_download_url() {
   local target="$1" version="$2"
   if [[ "$version" == "latest" ]]; then
-    echo "https://github.com/${REPO}/releases/latest/download/nightingale-server-${target}.tar.gz"
+    echo "https://github.com/${REPO}/releases/latest/download/sabia-server-${target}.tar.gz"
   else
-    echo "https://github.com/${REPO}/releases/download/${version}/nightingale-server-${target}.tar.gz"
+    echo "https://github.com/${REPO}/releases/download/${version}/sabia-server-${target}.tar.gz"
   fi
 }
 
@@ -690,7 +690,7 @@ download_binary() {
   target="$(detect_arch)"
   url="$(resolve_download_url "$target" "$VERSION")"
   tmp="$(mktemp -d)"
-  tarball="$tmp/nightingale-server.tar.gz"
+  tarball="$tmp/sabia-server.tar.gz"
 
   # Cheap conditional GET via ETag: HEAD the URL, compare to the ETag we
   # recorded last time we installed. On match (and the binary is still on
@@ -715,14 +715,14 @@ download_binary() {
   log "downloading $url"
   if ! curl -fSL --retry 3 --retry-delay 2 -D "$tmp/headers" -o "$tarball" "$url"; then
     rm -rf "$tmp"
-    die "failed to download release artifact - check NIGHTINGALE_VERSION (got '$VERSION') and your network, or pass --from-source from a clone"
+    die "failed to download release artifact - check SABIA_VERSION (got '$VERSION') and your network, or pass --from-source from a clone"
   fi
 
   sha_url="${url}.sha256"
-  sha_file="$tmp/nightingale-server.tar.gz.sha256"
+  sha_file="$tmp/sabia-server.tar.gz.sha256"
   if curl -fsSL -o "$sha_file" "$sha_url" 2>/dev/null; then
     # GitHub's sidecar is generated next to the release asset, so its
-    # filename is `nightingale-server-${target}.tar.gz`. We download to a
+    # filename is `sabia-server-${target}.tar.gz`. We download to a
     # stable temp filename; verify the digest while substituting that local
     # basename so `sha256sum -c` does not try to open the release filename.
     (cd "$tmp" && awk -v name="$(basename "$tarball")" 'NF { print $1 "  " name; exit }' "$(basename "$sha_file")" | sha256sum -c --strict --status -) \
@@ -733,12 +733,12 @@ download_binary() {
   fi
 
   tar -xzf "$tarball" -C "$tmp"
-  if [[ ! -x "$tmp/nightingale" ]]; then
-    die "tarball did not contain a 'nightingale' executable"
+  if [[ ! -x "$tmp/sabia" ]]; then
+    die "tarball did not contain a 'sabia' executable"
   fi
 
-  as_root install -m 0755 -o root -g root "$tmp/nightingale" "$BIN_PATH"
-  NIGHTINGALE_DIRTY=1
+  as_root install -m 0755 -o root -g root "$tmp/sabia" "$BIN_PATH"
+  SABIA_DIRTY=1
   # Record the ETag of the artifact we just installed (atomic write via a
   # tempfile + install). No ETag on the response (rare) -> wipe any stale
   # recorded ETag so the next run doesn't shortcut against a value that
@@ -781,16 +781,16 @@ ensure_user() {
       ""|*/nologin|*/false) ;;
       *)
         # The only case worth blocking is "operator accepted the default
-        # `nightingale` without an explicit confirmation, AND a real
+        # `sabia` without an explicit confirmation, AND a real
         # login user happens to live at that name" (e.g. piped install
-        # on a box where someone manually created a `nightingale`
+        # on a box where someone manually created a `sabia`
         # human account ages ago). Anything else - a different name
-        # typed at the prompt, or NIGHTINGALE_USER set explicitly - is
+        # typed at the prompt, or SABIA_USER set explicitly - is
         # a deliberate choice; let it through with a warning.
-        if [[ "$SERVICE_USER" == "$DEFAULT_USER" && -z "${NIGHTINGALE_USER:-}" ]]; then
-          die "default service user '$SERVICE_USER' already exists with login shell '$shell' (looks like a real account, not a service user). Refusing to attach silently. Re-run with NIGHTINGALE_USER=$SERVICE_USER to confirm, or pick a different name at the prompt."
+        if [[ "$SERVICE_USER" == "$DEFAULT_USER" && -z "${SABIA_USER:-}" ]]; then
+          die "default service user '$SERVICE_USER' already exists with login shell '$shell' (looks like a real account, not a service user). Refusing to attach silently. Re-run with SABIA_USER=$SERVICE_USER to confirm, or pick a different name at the prompt."
         fi
-        warn "attaching nightingale.service to existing user '$SERVICE_USER' with login shell '$shell'"
+        warn "attaching sabia.service to existing user '$SERVICE_USER' with login shell '$shell'"
         ;;
     esac
     return
@@ -804,17 +804,17 @@ ensure_user() {
     [[ -x "$nologin" ]] && break
   done
   as_root useradd --system --home-dir "$DATA_DIR" --no-create-home \
-          --shell "$nologin" --comment "Nightingale karaoke server" \
+          --shell "$nologin" --comment "Sabiá karaoke server" \
           "$SERVICE_USER"
-  NIGHTINGALE_DIRTY=1
+  SABIA_DIRTY=1
 }
 
 ensure_data_dir() {
   if [[ ! -d "$DATA_DIR" ]]; then
     as_root install -d -m 0755 -o "$SERVICE_USER" -g "$SERVICE_USER" "$DATA_DIR"
-    NIGHTINGALE_DIRTY=1
+    SABIA_DIRTY=1
   else
-    # Fix ownership in case the operator changed NIGHTINGALE_USER between
+    # Fix ownership in case the operator changed SABIA_USER between
     # runs. Files inside are left alone - a -R chown would surprise.
     as_root chown "$SERVICE_USER":"$SERVICE_USER" "$DATA_DIR" || true
   fi
@@ -827,14 +827,14 @@ ensure_data_dir() {
 
 # Resolve where the companion files (Caddyfile, units/*) live:
 #   - next to this script (cloned repo path)
-#   - or under $SOURCE_DIR/scripts/ (source mode with NIGHTINGALE_SOURCE)
-#   - or fetched from GitHub at NIGHTINGALE_REF (curl-pipe install).
+#   - or under $SOURCE_DIR/scripts/ (source mode with SABIA_SOURCE)
+#   - or fetched from GitHub at SABIA_REF (curl-pipe install).
 resolve_assets_dir() {
   local self assets
   self="${BASH_SOURCE[0]:-$0}"
   if [[ -n "$self" && -f "$self" ]]; then
     assets="$(cd "$(dirname "$self")" && pwd)"
-    if [[ -f "$assets/Caddyfile" && -f "$assets/units/nightingale.service" ]]; then
+    if [[ -f "$assets/Caddyfile" && -f "$assets/units/sabia.service" ]]; then
       echo "$assets"
       return
     fi
@@ -842,22 +842,22 @@ resolve_assets_dir() {
   if [[ "$MODE" == "source" ]]; then
     if [[ -n "$SOURCE_DIR" \
           && -f "$SOURCE_DIR/scripts/Caddyfile" \
-          && -f "$SOURCE_DIR/scripts/units/nightingale.service" ]]; then
+          && -f "$SOURCE_DIR/scripts/units/sabia.service" ]]; then
       echo "$SOURCE_DIR/scripts"
       return
     fi
-    die "cannot locate companion assets (Caddyfile, units/) - expected next to this script or under \$NIGHTINGALE_SOURCE/scripts"
+    die "cannot locate companion assets (Caddyfile, units/) - expected next to this script or under \$SABIA_SOURCE/scripts"
   fi
   # Release mode + piped install: fetch from GitHub at the same ref as the
-  # script (defaults to master; override with NIGHTINGALE_REF=<tag>).
-  local ref="${NIGHTINGALE_REF:-master}" tmp path
+  # script (defaults to master; override with SABIA_REF=<tag>).
+  local ref="${SABIA_REF:-master}" tmp path
   tmp="$(mktemp -d)"
   log "fetching companion assets at ref $ref" >&2
   mkdir -p "$tmp/units"
   for path in \
       "scripts/Caddyfile" \
-      "scripts/units/nightingale.service" \
-      "scripts/units/avahi-nightingale.service"
+      "scripts/units/sabia.service" \
+      "scripts/units/avahi-sabia.service"
   do
     curl -fsSL "https://raw.githubusercontent.com/${REPO}/${ref}/${path}" \
       -o "$tmp/${path#scripts/}" \
@@ -870,9 +870,9 @@ resolve_assets_dir() {
 # user's hand-edited file silently.
 backup_once() {
   local path="$1"
-  if [[ -f "$path" && ! -f "${path}.nightingale.bak" ]]; then
-    as_root cp -a "$path" "${path}.nightingale.bak"
-    warn "backed up existing ${path} to ${path}.nightingale.bak"
+  if [[ -f "$path" && ! -f "${path}.sabia.bak" ]]; then
+    as_root cp -a "$path" "${path}.sabia.bak"
+    warn "backed up existing ${path} to ${path}.sabia.bak"
   fi
 }
 
@@ -901,9 +901,9 @@ render_with_overrides() {
 
 drop_systemd_unit() {
   local assets="$1"
-  render_with_overrides "$assets/units/nightingale.service" "$UNIT_PATH" 0644
+  render_with_overrides "$assets/units/sabia.service" "$UNIT_PATH" 0644
   if (( RENDERED_CHANGED )); then
-    NIGHTINGALE_DIRTY=1
+    SABIA_DIRTY=1
     as_root systemctl daemon-reload
   fi
 }
@@ -989,17 +989,17 @@ caddy_collision_files() {
 
 drop_caddy_config() {
   local assets="$1"
-  local force_takeover="${NIGHTINGALE_FORCE_CADDYFILE:-0}"
+  local force_takeover="${SABIA_FORCE_CADDYFILE:-0}"
   as_root install -d -m 0755 /etc/caddy
 
   if caddyfile_is_user_owned && [[ "$force_takeover" != "1" ]]; then
-    log "existing $CADDYFILE_PATH is user-owned; installing nightingale snippet as an additive import"
+    log "existing $CADDYFILE_PATH is user-owned; installing sabia snippet as an additive import"
     as_root install -d -m 0755 "$CADDYFILE_DROPIN_DIR"
     render_with_overrides "$assets/Caddyfile" "$CADDYFILE_DROPIN_PATH" 0644
     if (( RENDERED_CHANGED )); then CADDY_DIRTY=1; fi
     if ! grep -qE '^[[:space:]]*import[[:space:]]+Caddyfile\.d/' "$CADDYFILE_PATH"; then
       backup_once "$CADDYFILE_PATH"
-      printf '\n# Added by nightingale-installer\nimport Caddyfile.d/*.caddy\n' | as_root tee -a "$CADDYFILE_PATH" >/dev/null
+      printf '\n# Added by sabia-installer\nimport Caddyfile.d/*.caddy\n' | as_root tee -a "$CADDYFILE_PATH" >/dev/null
       log "appended 'import Caddyfile.d/*.caddy' to $CADDYFILE_PATH"
       CADDY_DIRTY=1
     fi
@@ -1013,7 +1013,7 @@ drop_caddy_config() {
     done < <(caddy_collision_files)
     if (( ${#collisions[@]} > 0 )); then
       local msg f
-      msg="the following file(s) define an http:// or :443 listener that will collide with the nightingale snippet:"$'\n'
+      msg="the following file(s) define an http:// or :443 listener that will collide with the sabia snippet:"$'\n'
       for f in "${collisions[@]}"; do
         msg+="  - ${f}"$'\n'
       done
@@ -1024,15 +1024,15 @@ drop_caddy_config() {
       msg+="     line we just added (or appended to ${CADDYFILE_PATH}). Then"$'\n'
       msg+="     re-run this installer."$'\n\n'
       msg+="  2. Or let us take over the main Caddyfile entirely - we'll back"$'\n'
-      msg+="     yours up to ${CADDYFILE_PATH}.nightingale.bak and replace it"$'\n'
-      msg+="     with our config. Re-run with NIGHTINGALE_FORCE_CADDYFILE=1 set."
+      msg+="     yours up to ${CADDYFILE_PATH}.sabia.bak and replace it"$'\n'
+      msg+="     with our config. Re-run with SABIA_FORCE_CADDYFILE=1 set."
       die "$msg"
     fi
     return
   fi
 
   if [[ "$force_takeover" == "1" && -f "$CADDYFILE_PATH" ]] && ! caddy_file_is_managed "$CADDYFILE_PATH"; then
-    log "NIGHTINGALE_FORCE_CADDYFILE=1; replacing $CADDYFILE_PATH with our config (backup at ${CADDYFILE_PATH}.nightingale.bak)"
+    log "SABIA_FORCE_CADDYFILE=1; replacing $CADDYFILE_PATH with our config (backup at ${CADDYFILE_PATH}.sabia.bak)"
   fi
 
   # No file, file we wrote previously, distro-shipped template, comments-
@@ -1053,7 +1053,7 @@ drop_caddy_config() {
 # ── Avahi config drops ─────────────────────────────────────────────────
 
 drop_avahi_service() {
-  local assets="$1" src="$assets/units/avahi-nightingale.service"
+  local assets="$1" src="$assets/units/avahi-sabia.service"
   as_root install -d -m 0755 /etc/avahi/services
   if [[ -f "$AVAHI_SERVICE_PATH" ]] && cmp -s "$src" "$AVAHI_SERVICE_PATH"; then
     return
@@ -1101,7 +1101,7 @@ unset_ini_kv() {
 
 # Make avahi actually advertise the hostname the operator typed at the
 # prompt. By default avahi publishes whatever `gethostname()` returns,
-# so e.g. `NIGHTINGALE_HOSTNAME=nightingale.local` on a box whose system
+# so e.g. `SABIA_HOSTNAME=sabia.local` on a box whose system
 # hostname is `sora` would silently do nothing without this step.
 configure_avahi_hostname() {
   local label="${HOSTNAME_LABEL%.local}"
@@ -1120,13 +1120,13 @@ configure_avahi_hostname() {
 
   # Safety: leave a user-owned override alone unless the operator opts in.
   if [[ -n "$current_override" && "$current_override" != "$label" && "$current_override" != "$sys_host" ]]; then
-    if [[ "${NIGHTINGALE_FORCE_AVAHI_HOSTNAME:-0}" != "1" ]]; then
+    if [[ "${SABIA_FORCE_AVAHI_HOSTNAME:-0}" != "1" ]]; then
       warn "avahi already publishes '${current_override}.local' (host-name= in $AVAHI_DAEMON_CONF)"
       warn "leaving the existing override alone; mDNS will NOT resolve '${label}.local' until you change it"
-      warn "set NIGHTINGALE_FORCE_AVAHI_HOSTNAME=1 to overwrite the existing override"
+      warn "set SABIA_FORCE_AVAHI_HOSTNAME=1 to overwrite the existing override"
       return
     fi
-    warn "NIGHTINGALE_FORCE_AVAHI_HOSTNAME=1; replacing existing avahi host-name '${current_override}' with '${label}'"
+    warn "SABIA_FORCE_AVAHI_HOSTNAME=1; replacing existing avahi host-name '${current_override}' with '${label}'"
   fi
 
   if [[ "$label" == "$sys_host" ]]; then
@@ -1161,7 +1161,7 @@ configure_avahi_hostname() {
 # real LAN address, and `curl <host>.local` hangs on TCP timeout.
 #
 # Tunnel interfaces (tailscale*, wg*, tun*, tap*) are deliberately NOT
-# filtered - operators frequently want nightingale reachable over VPN.
+# filtered - operators frequently want sabia reachable over VPN.
 configure_avahi_interfaces() {
   if [[ ! -f "$AVAHI_DAEMON_CONF" ]]; then
     return
@@ -1216,7 +1216,7 @@ configure_avahi_interfaces() {
 # service entirely) already owns those ports, the `systemctl restart caddy`
 # below will fail in a way that's noisy but unhelpful. Probe the bound
 # listeners up front and abort with a single clear message. A prior
-# nightingale.service binding those ports is OK: upgrades stop it before
+# sabia.service binding those ports is OK: upgrades stop it before
 # restarting caddy.
 check_port_conflicts() {
   local probe_cmd=""
@@ -1238,29 +1238,29 @@ check_port_conflicts() {
 
     # Caddy itself on either port is fine - that's our own listener from
     # a prior run (or another caddy site we'll share via Caddyfile.d).
-    # Nightingale itself is also fine: older/self-host runs may be the
+    # Sabiá itself is also fine: older/self-host runs may be the
     # thing currently occupying the public ports, and this installer will
     # stop it before restarting caddy.
     # Match program names exactly, not as substrings of the full row, so
-    # an unrelated argv/path containing "caddy" or "nightingale" doesn't
+    # an unrelated argv/path containing "caddy" or "sabia" doesn't
     # get a free pass.
-    local listener_is_ours=0 listener_is_nightingale=0
+    local listener_is_ours=0 listener_is_sabia=0
     if [[ "$probe_cmd" == "ss" ]]; then
       grep -qE 'users:\(\("caddy",' <<<"$lines" && listener_is_ours=1
-      grep -qE 'users:\(\("nightingale",' <<<"$lines" && listener_is_nightingale=1
+      grep -qE 'users:\(\("sabia",' <<<"$lines" && listener_is_sabia=1
     else
       awk '{print $1}' <<<"$lines" | grep -qx caddy && listener_is_ours=1
-      awk '{print $1}' <<<"$lines" | grep -qx nightingale && listener_is_nightingale=1
+      awk '{print $1}' <<<"$lines" | grep -qx sabia && listener_is_sabia=1
     fi
-    if (( listener_is_nightingale )); then
-      NIGHTINGALE_OWNS_HTTP_PORTS=1
+    if (( listener_is_sabia )); then
+      SABIA_OWNS_HTTP_PORTS=1
       listener_is_ours=1
     fi
     if (( listener_is_ours )); then
       continue
     fi
 
-    warn "port ${port} is bound by a non-caddy/non-nightingale process:"
+    warn "port ${port} is bound by a non-caddy/non-sabia process:"
     while IFS= read -r row; do
       [[ -z "$row" ]] && continue
       warn "  $row"
@@ -1305,9 +1305,9 @@ start_services() {
 
   as_root systemctl enable caddy || true
   if (( CADDY_DIRTY )) || ! systemctl is-active --quiet caddy; then
-    if (( NIGHTINGALE_OWNS_HTTP_PORTS )) && systemctl is-active --quiet nightingale; then
-      log "stopping existing nightingale listener on ports 80/443 before restarting caddy"
-      as_root systemctl stop nightingale || true
+    if (( SABIA_OWNS_HTTP_PORTS )) && systemctl is-active --quiet sabia; then
+      log "stopping existing sabia listener on ports 80/443 before restarting caddy"
+      as_root systemctl stop sabia || true
     fi
     caddy_validate_or_die
     as_root systemctl restart caddy
@@ -1315,16 +1315,16 @@ start_services() {
     ok "caddy config unchanged; not restarting"
   fi
 
-  as_root systemctl enable nightingale || true
-  if (( NIGHTINGALE_DIRTY )) || ! systemctl is-active --quiet nightingale; then
-    as_root systemctl restart nightingale
+  as_root systemctl enable sabia || true
+  if (( SABIA_DIRTY )) || ! systemctl is-active --quiet sabia; then
+    as_root systemctl restart sabia
   else
-    ok "nightingale unchanged; not restarting"
+    ok "sabia unchanged; not restarting"
   fi
 }
 
 # Pull Caddy's local CA root cert via the admin API and publish it at
-# /etc/caddy/nightingale-root.crt so devices that want HTTPS can bootstrap
+# /etc/caddy/sabia-root.crt so devices that want HTTPS can bootstrap
 # trust over plain HTTP. The admin API listens on 127.0.0.1:2019 by
 # default and exposes /pki/ca/local with the cert as a JSON string -
 # identical response across distros, no filesystem traversal of
@@ -1376,11 +1376,11 @@ print_summary() {
   local host="$HOSTNAME_LABEL"
   cat <<EOF
 
-${C_BOLD}Nightingale is up.${C_RST}
+${C_BOLD}Sabiá is up.${C_RST}
 
   ${C_BOLD}Open${C_RST}   http://${host}     ${C_DIM}(browser will tag this "Not Secure" - that's expected on plain HTTP)${C_RST}
-  ${C_BOLD}Logs${C_RST}   journalctl -u nightingale -f
-  ${C_BOLD}Status${C_RST} systemctl status nightingale caddy
+  ${C_BOLD}Logs${C_RST}   journalctl -u sabia -f
+  ${C_BOLD}Status${C_RST} systemctl status sabia caddy
 
 ${C_BOLD}First launch:${C_RST} open http://${host} on any device, pick a data folder
 in the setup wizard, then add your songs folder from the main menu.
@@ -1401,7 +1401,7 @@ ${C_DIM}the rest of the app over HTTP, but mic stays disabled until trust is in.
 
   Then trust the cert per OS:
     ${C_DIM}macOS  ${C_RST}open root.crt   ${C_DIM}(Keychain Access -> Always Trust)${C_RST}
-    ${C_DIM}Linux  ${C_RST}sudo cp root.crt /usr/local/share/ca-certificates/nightingale.crt && sudo update-ca-certificates
+    ${C_DIM}Linux  ${C_RST}sudo cp root.crt /usr/local/share/ca-certificates/sabia.crt && sudo update-ca-certificates
     ${C_DIM}iOS    ${C_RST}AirDrop root.crt, install profile, then Settings -> General -> About -> Certificate Trust Settings -> enable
     ${C_DIM}Android${C_RST}Settings -> Security -> Encryption & credentials -> Install from storage -> CA certificate
     ${C_DIM}Windows${C_RST}Double-click root.crt -> Install Certificate -> Local Machine -> Trusted Root Certification Authorities
@@ -1417,19 +1417,19 @@ EOF
 build_steps() {
   local mode_render="${1:-resolved}"
   local user_d hostname_d datadir_d acquire_step
-  user_d="$(plan_value     "$mode_render" NIGHTINGALE_USER     "$SERVICE_USER"   "<user>")"
-  hostname_d="$(plan_value "$mode_render" NIGHTINGALE_HOSTNAME "$HOSTNAME_LABEL" "<host>.local")"
-  datadir_d="$(plan_value  "$mode_render" NIGHTINGALE_DATA_DIR "$DATA_DIR"       "$DEFAULT_DATA_DIR")"
+  user_d="$(plan_value     "$mode_render" SABIA_USER     "$SERVICE_USER"   "<user>")"
+  hostname_d="$(plan_value "$mode_render" SABIA_HOSTNAME "$HOSTNAME_LABEL" "<host>.local")"
+  datadir_d="$(plan_value  "$mode_render" SABIA_DATA_DIR "$DATA_DIR"       "$DEFAULT_DATA_DIR")"
 
   if [[ "$MODE" == "source" ]]; then
     local source_d
-    source_d="$(plan_value "$mode_render" NIGHTINGALE_SOURCE "$SOURCE_DIR" "<repo path>")"
-    acquire_step="Build nightingale from source at ${source_d}"
+    source_d="$(plan_value "$mode_render" SABIA_SOURCE "$SOURCE_DIR" "<repo path>")"
+    acquire_step="Build sabia from source at ${source_d}"
   else
     local version_d repo_d
-    version_d="$(plan_value "$mode_render" NIGHTINGALE_VERSION "$VERSION" "<version>")"
-    repo_d="$(plan_value    "$mode_render" NIGHTINGALE_REPO    "$REPO"    "<github repo>")"
-    acquire_step="Download nightingale ${version_d} binary from ${repo_d}"
+    version_d="$(plan_value "$mode_render" SABIA_VERSION "$VERSION" "<version>")"
+    repo_d="$(plan_value    "$mode_render" SABIA_REPO    "$REPO"    "<github repo>")"
+    acquire_step="Download sabia ${version_d} binary from ${repo_d}"
   fi
 
   STEPS=(
@@ -1443,7 +1443,7 @@ build_steps() {
     "Pin avahi to publish '${hostname_d}'"
     "Filter avahi mDNS to skip virtual bridges (docker / podman / virbr / lxc)"
     "Verify ports 80 and 443 are free"
-    "Enable and start avahi-daemon, caddy, nightingale"
+    "Enable and start avahi-daemon, caddy, sabia"
     "Publish Caddy's local CA root at ${ROOT_CRT_PATH}"
   )
 }

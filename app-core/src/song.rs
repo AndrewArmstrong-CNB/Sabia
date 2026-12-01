@@ -13,7 +13,7 @@ use ts_rs::TS;
 use blake3::Hasher;
 use std::{fs::File, io::Read};
 
-use crate::{cache::CacheDir, error::NightingaleError, usdx::UsdxBundle};
+use crate::{cache::CacheDir, error::SabiaError, usdx::UsdxBundle};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -155,7 +155,7 @@ fn try_read_file_derived_fields(
     path: &Path,
     is_video: bool,
     cache: &CacheDir,
-) -> Result<FileDerivedFields, NightingaleError> {
+) -> Result<FileDerivedFields, SabiaError> {
     let (mut title, mut artist, mut album, genre, duration_secs, cover_bytes) = if is_video {
         read_video_metadata(path)?
     } else {
@@ -229,7 +229,7 @@ impl Song {
     /// re-materialize an album art cache file that was deleted outside the
     /// app, since `Song::from_path`'s cover write only fires for paths the
     /// scanner has never seen before.
-    pub fn refresh_metadata(&mut self, cache: &CacheDir) -> Result<(), NightingaleError> {
+    pub fn refresh_metadata(&mut self, cache: &CacheDir) -> Result<(), SabiaError> {
         let FileDerivedFields {
             title,
             artist,
@@ -271,7 +271,7 @@ pub(crate) fn build_song(
     path: &Path,
     cache: &CacheDir,
     is_video: bool,
-) -> Result<Song, NightingaleError> {
+) -> Result<Song, SabiaError> {
     let file_hash = compute_file_hash(path)?;
 
     let is_analyzed = cache.transcript_exists(&file_hash);
@@ -370,7 +370,7 @@ impl NgeSongMeta {
     }
 }
 
-pub(crate) fn build_nge_song(path: &Path, cache: &CacheDir) -> Result<Song, NightingaleError> {
+pub(crate) fn build_nge_song(path: &Path, cache: &CacheDir) -> Result<Song, SabiaError> {
     let nge = crate::nge_format::NgeFile::open(path)?;
     nge.validate()?;
     let meta: NgeSongMeta = serde_json::from_value(nge.manifest.metadata.clone())?;
@@ -389,19 +389,17 @@ pub(crate) fn build_nge_song(path: &Path, cache: &CacheDir) -> Result<Song, Nigh
         || meta.override_key.is_some()
         || meta.key_offset != 0
     {
-        return Err(NightingaleError::Other(
-            "nge: invalid base song metadata".into(),
-        ));
+        return Err(SabiaError::Other("nge: invalid base song metadata".into()));
     }
     if (meta.no_stems && entry_count("audio.") != 1)
         || (!meta.no_stems && (entry_count("instrumental.") != 1 || entry_count("vocals.") != 1))
     {
-        return Err(NightingaleError::Other(
+        return Err(SabiaError::Other(
             "nge: audio entries do not match the metadata".into(),
         ));
     }
     if meta.is_video && nge.manifest.entry("video.mp4").is_none() {
-        return Err(NightingaleError::Other(
+        return Err(SabiaError::Other(
             "nge: video metadata requires video.mp4".into(),
         ));
     }
@@ -494,9 +492,9 @@ pub(crate) fn try_read_transcript_meta(cache: &CacheDir, hash: &str) -> Option<T
 
 type MediaMetadata = (String, String, String, String, f64, Option<Vec<u8>>);
 
-fn read_metadata(path: &Path) -> Result<MediaMetadata, NightingaleError> {
+fn read_metadata(path: &Path) -> Result<MediaMetadata, SabiaError> {
     let tagged = lofty::read_from_path(path)
-        .map_err(|e| NightingaleError::Other(format!("failed reading {}: {e}", path.display())))?;
+        .map_err(|e| SabiaError::Other(format!("failed reading {}: {e}", path.display())))?;
 
     let properties = tagged.properties();
     let duration_secs = properties.duration().as_secs_f64();
@@ -525,7 +523,7 @@ fn read_metadata(path: &Path) -> Result<MediaMetadata, NightingaleError> {
     Ok((title, artist, album, genre, duration_secs, album_art))
 }
 
-fn read_video_metadata(path: &Path) -> Result<MediaMetadata, NightingaleError> {
+fn read_video_metadata(path: &Path) -> Result<MediaMetadata, SabiaError> {
     let ffmpeg = crate::vendor::ffmpeg_path();
 
     // Just probe the header -- no output file means ffmpeg reads metadata and exits immediately.
@@ -534,7 +532,7 @@ fn read_video_metadata(path: &Path) -> Result<MediaMetadata, NightingaleError> {
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .output()
-        .map_err(|e| NightingaleError::Other(format!("failed reading {}: {e}", path.display())))?;
+        .map_err(|e| SabiaError::Other(format!("failed reading {}: {e}", path.display())))?;
 
     let mut title = String::new();
     let mut artist = String::new();
@@ -574,7 +572,7 @@ fn read_video_metadata(path: &Path) -> Result<MediaMetadata, NightingaleError> {
     }
 
     if !found_duration {
-        return Err(NightingaleError::Other(format!(
+        return Err(SabiaError::Other(format!(
             "failed reading {}",
             path.display()
         )));

@@ -1,12 +1,12 @@
 ---
 root: true
 targets: ['*']
-description: 'Nightingale engineering contract and required quality gates'
+description: 'Sabiá engineering contract and required quality gates'
 ---
 
-# Nightingale engineering contract
+# Sabiá engineering contract
 
-Nightingale is a karaoke application delivered through a React client, a Tauri desktop adapter, and a self-hosted web adapter. Shared karaoke behavior lives in the Rust application core. The repository also contains an Astro/mdBook website. Follow repository evidence instead of guessing. Read relevant manifests, nearby implementation, and these rules before changing code.
+Sabiá is a karaoke application delivered through a React client, a Tauri desktop adapter, and a self-hosted web adapter. Shared karaoke behavior lives in the Rust application core. The repository also contains an Astro/mdBook website. Follow repository evidence instead of guessing. Read relevant manifests, nearby implementation, and these rules before changing code.
 
 Use `pnpm` exclusively for JavaScript tooling. Run application tooling from `client/` and site tooling from `site/`. Do not use npm, yarn, bun, or npx. Keep committed lockfiles reproducible and do not weaken dependency build-script controls.
 

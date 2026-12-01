@@ -6,7 +6,6 @@ import { EditLyricsDialog } from '@/features/lyrics/components';
 import { SelectLanguageDialog } from '@/features/lyrics/components/language';
 import { ViewLyricsDialog } from '@/features/lyrics/components/view-lyrics';
 import { ClearCacheDialog } from '@/features/menu/components/clear-cache';
-import { DonateDialog } from '@/features/menu/components/donate';
 import { ExitDialog } from '@/features/menu/components/exit';
 import { InfoDialog } from '@/features/menu/components/info';
 import { Sidebar } from '@/features/menu/components/sidebar/sidebar';
@@ -68,7 +67,6 @@ export const MenuLayout = () => {
       <InfoDialog />
       <LeaderboardsDialog />
       <UpdateDialog />
-      <DonateDialog />
       <SelectLanguageDialog />
       <EditLyricsDialog />
       <ViewLyricsDialog />

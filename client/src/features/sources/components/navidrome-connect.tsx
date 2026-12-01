@@ -13,7 +13,7 @@ export const NavidromeConnectDialog = () => {
     <RemoteSourceConnectDialog
       mode="navidrome-connect"
       title={t('sources.navidromeConnect.connectToNavidrome')}
-      description={<>{t('sources.navidromeConnect.pointNightingaleAtANavidromeDescription')}</>}
+      description={<>{t('sources.navidromeConnect.pointSabiaAtANavidromeDescription')}</>}
       urlInputId="navi-url"
       urlPlaceholder="https://navidrome.example.com"
       usernameInputId="navi-user"

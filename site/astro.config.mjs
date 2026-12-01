@@ -31,9 +31,9 @@ export default defineConfig({
   ]),
   integrations: [
     starlight({
-      title: "Nightingale",
+      title: "Sabiá",
       description:
-        "Documentation for Nightingale, an open-source karaoke app that turns your music library into karaoke.",
+        "Documentation for Sabiá, an open-source karaoke app that turns your music library into karaoke.",
       favicon: "/logo_square.png",
       logo: {
         src: "./src/assets/logo.png",
@@ -42,7 +42,7 @@ export default defineConfig({
       social: [
         {
           icon: "open-book",
-          label: "Nightingale home",
+          label: "Sabiá home",
           href: "/",
         },
         {
@@ -53,7 +53,7 @@ export default defineConfig({
         {
           icon: "github",
           label: "GitHub",
-          href: "https://github.com/rzru/nightingale",
+          href: "https://github.com/AndrewArmstrong-CNB/sabia",
         },
       ],
       sidebar: [
@@ -86,7 +86,7 @@ export default defineConfig({
           ],
         },
         {
-          label: "Run Nightingale",
+          label: "Run Sabiá",
           items: [
             { label: "Configuration", slug: "docs/configuration" },
             { label: "Self-Hosted Web Mode", slug: "docs/self-hosted" },

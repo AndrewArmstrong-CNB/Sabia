@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use url::Url;
 
-use crate::{AppConfig, nightingale_dir};
+use crate::{AppConfig, sabia_dir};
 
 pub const MAX_BACKGROUND_UPLOAD_BYTES: u64 = 1024 * 1024 * 1024;
 const MAX_IMAGE_BYTES: u64 = 25 * 1024 * 1024;
@@ -50,7 +50,7 @@ pub enum BackgroundSelection {
 }
 
 fn backgrounds_dir() -> PathBuf {
-    nightingale_dir().join("backgrounds")
+    sabia_dir().join("backgrounds")
 }
 
 fn normalized_name(name: &str) -> Result<String, String> {

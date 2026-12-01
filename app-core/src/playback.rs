@@ -9,7 +9,7 @@ use tracing::{info, warn};
 use ts_rs::TS;
 
 use crate::cache::{CacheDir, normalize_tempo, videos_dir};
-use crate::error::NightingaleError;
+use crate::error::SabiaError;
 use crate::library_db;
 use crate::song::{Song, SongOrigin};
 use crate::vendor::{ffmpeg_path, silent_command};
@@ -60,7 +60,7 @@ impl PixabayVideoDownloaded {
     }
 }
 
-pub fn load_transcript(file_hash: &str) -> Result<Value, NightingaleError> {
+pub fn load_transcript(file_hash: &str) -> Result<Value, SabiaError> {
     if let Some(song) = library_db::load_song_by_hash(file_hash).ok().flatten()
         && song_is_nge(&song)
     {
@@ -273,7 +273,7 @@ fn is_mp4_compatible_source(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-fn convert_video_to_mp4(source: &Path, target: &Path, tmp: &Path) -> Result<(), NightingaleError> {
+fn convert_video_to_mp4(source: &Path, target: &Path, tmp: &Path) -> Result<(), SabiaError> {
     let status = silent_command(ffmpeg_path())
         .args(["-y", "-i"])
         .arg(source)
@@ -306,7 +306,7 @@ fn convert_video_to_mp4(source: &Path, target: &Path, tmp: &Path) -> Result<(), 
 
     if !status.success() {
         let _ = std::fs::remove_file(tmp);
-        return Err(NightingaleError::Other(format!(
+        return Err(SabiaError::Other(format!(
             "ffmpeg playable-video transcode failed with status {status}"
         )));
     }
@@ -318,9 +318,9 @@ fn convert_video_to_mp4(source: &Path, target: &Path, tmp: &Path) -> Result<(), 
     Ok(())
 }
 
-pub fn ensure_playable_source_video(file_hash: &str) -> Result<Option<String>, NightingaleError> {
+pub fn ensure_playable_source_video(file_hash: &str) -> Result<Option<String>, SabiaError> {
     let Some(song) = library_db::load_song_by_hash(file_hash).ok().flatten() else {
-        return Err(NightingaleError::Other("Song not found".into()));
+        return Err(SabiaError::Other("Song not found".into()));
     };
 
     if !song.is_video && song.usdx.as_ref().and_then(|b| b.video.as_ref()).is_none() {
@@ -344,7 +344,7 @@ pub fn ensure_playable_source_video(file_hash: &str) -> Result<Option<String>, N
         None
     } else {
         let source = crate::source::active_source()?
-            .ok_or_else(|| NightingaleError::Other("no active library source".into()))?;
+            .ok_or_else(|| SabiaError::Other("no active library source".into()))?;
         Some(source.ensure_local_media(&song, &cache)?)
     };
 
@@ -382,14 +382,12 @@ pub fn ensure_playable_source_video(file_hash: &str) -> Result<Option<String>, N
 
     let transcode_result = (|| {
         let Some(parent) = target.parent() else {
-            return Err(NightingaleError::Other(
-                "Invalid playable video path".into(),
-            ));
+            return Err(SabiaError::Other("Invalid playable video path".into()));
         };
         std::fs::create_dir_all(parent)?;
         let tmp = parent.join(format!("{file_hash}.{}.tmp.mp4", std::process::id()));
         convert_video_to_mp4(&source_path, &target, &tmp)?;
-        Ok::<(), NightingaleError>(())
+        Ok::<(), SabiaError>(())
     })();
 
     PLAYABLE_VIDEO_INFLIGHT
@@ -403,7 +401,7 @@ pub fn ensure_playable_source_video(file_hash: &str) -> Result<Option<String>, N
     }
 }
 
-fn convert_ogg_to_mp3(ogg: &PathBuf, mp3: &PathBuf) -> Result<(), NightingaleError> {
+fn convert_ogg_to_mp3(ogg: &PathBuf, mp3: &PathBuf) -> Result<(), SabiaError> {
     let status = silent_command(ffmpeg_path())
         .args(["-y", "-i"])
         .arg(ogg)
@@ -412,7 +410,7 @@ fn convert_ogg_to_mp3(ogg: &PathBuf, mp3: &PathBuf) -> Result<(), NightingaleErr
         .status()?;
 
     if !status.success() {
-        return Err(NightingaleError::Other(format!(
+        return Err(SabiaError::Other(format!(
             "ffmpeg exited with status {}",
             status
         )));
@@ -427,7 +425,7 @@ fn run_rubberband_filter(
     output: &Path,
     pitch_ratio: f64,
     tempo_ratio: f64,
-) -> Result<(), NightingaleError> {
+) -> Result<(), SabiaError> {
     let filter = format!("rubberband=pitch={pitch_ratio}:tempo={tempo_ratio}");
     let status = silent_command(ffmpeg_path())
         .args(["-y", "-i"])
@@ -445,7 +443,7 @@ fn run_rubberband_filter(
         .arg(output)
         .status()?;
     if !status.success() {
-        return Err(NightingaleError::Other(format!(
+        return Err(SabiaError::Other(format!(
             "ffmpeg rubberband failed with status {status}"
         )));
     }
@@ -459,7 +457,7 @@ fn run_rubberband_pair_parallel(
     target_voc: &Path,
     pitch_ratio: f64,
     tempo_ratio: f64,
-) -> Result<(), NightingaleError> {
+) -> Result<(), SabiaError> {
     let source_inst = source_inst.to_path_buf();
     let target_inst = target_inst.to_path_buf();
     let source_voc = source_voc.to_path_buf();
@@ -476,16 +474,16 @@ fn run_rubberband_pair_parallel(
 
     let inst_result = inst_worker
         .join()
-        .map_err(|_| NightingaleError::Other("instrumental transform thread panicked".into()))?;
+        .map_err(|_| SabiaError::Other("instrumental transform thread panicked".into()))?;
     let voc_result = voc_worker
         .join()
-        .map_err(|_| NightingaleError::Other("vocals transform thread panicked".into()))?;
+        .map_err(|_| SabiaError::Other("vocals transform thread panicked".into()))?;
 
     if let Err(err) = inst_result {
-        return Err(NightingaleError::Other(err));
+        return Err(SabiaError::Other(err));
     }
     if let Err(err) = voc_result {
-        return Err(NightingaleError::Other(err));
+        return Err(SabiaError::Other(err));
     }
     Ok(())
 }
@@ -494,18 +492,18 @@ fn extract_nge_entry(
     nge: &crate::nge_format::NgeFile,
     name: &str,
     path: &Path,
-) -> Result<(), NightingaleError> {
+) -> Result<(), SabiaError> {
     let temporary = path.with_extension("part");
     let result = nge
         .copy_entry(name, std::fs::File::create(&temporary)?)
-        .and_then(|()| std::fs::rename(&temporary, path).map_err(NightingaleError::from));
+        .and_then(|()| std::fs::rename(&temporary, path).map_err(SabiaError::from));
     if result.is_err() {
         let _ = std::fs::remove_file(temporary);
     }
     result
 }
 
-fn ensure_nge_base_in_cache(song: &Song, cache: &CacheDir) -> Result<(), NightingaleError> {
+fn ensure_nge_base_in_cache(song: &Song, cache: &CacheDir) -> Result<(), SabiaError> {
     if !song_is_nge(song) {
         return Ok(());
     }
@@ -526,7 +524,7 @@ fn ensure_nge_base_in_cache(song: &Song, cache: &CacheDir) -> Result<(), Nightin
             .map(|e| e.name.clone())
     };
     let (Some(inst_entry), Some(voc_entry)) = (find("instrumental."), find("vocals.")) else {
-        return Err(NightingaleError::Other(
+        return Err(SabiaError::Other(
             "this .nge has no separated stems to shift".into(),
         ));
     };
@@ -547,7 +545,7 @@ fn resolve_canonical_stems_for_key(
     file_hash: &str,
     song: &Song,
     key: &str,
-) -> Result<(PathBuf, PathBuf), NightingaleError> {
+) -> Result<(PathBuf, PathBuf), SabiaError> {
     let canonical_inst = cache.variant_instrumental_path(file_hash, key, 1.0);
     let canonical_voc = cache.variant_vocals_path(file_hash, key, 1.0);
     if canonical_inst.is_file() && canonical_voc.is_file() {
@@ -568,7 +566,7 @@ fn resolve_canonical_stems_for_key(
         }
     }
 
-    Err(NightingaleError::Other(format!(
+    Err(SabiaError::Other(format!(
         "Canonical stems for key '{key}' not found. Generate/reaalyze canonical stems first."
     )))
 }
@@ -583,7 +581,7 @@ fn no_stems_shift(
     target_key: String,
     key_offset: i32,
     target_tempo: f64,
-) -> Result<ShiftResult, NightingaleError> {
+) -> Result<ShiftResult, SabiaError> {
     let target_tempo = normalize_tempo(target_tempo);
     let base_key = song.key.clone().unwrap_or_else(|| target_key.clone());
 
@@ -635,7 +633,7 @@ fn write_tempo_transcript(
     file_hash: &str,
     key: &str,
     tempo: f64,
-) -> Result<PathBuf, NightingaleError> {
+) -> Result<PathBuf, SabiaError> {
     let base_transcript = std::fs::read_to_string(cache.transcript_path(file_hash))?;
     let mut transcript: Value = serde_json::from_str(&base_transcript)?;
     scale_transcript_timestamps(&mut transcript, 1.0 / tempo);
@@ -678,7 +676,7 @@ fn scale_transcript_timestamps(transcript: &mut Value, factor: f64) {
     }
 }
 
-pub fn ensure_mp3_stems(file_hash: &str) -> Result<(), NightingaleError> {
+pub fn ensure_mp3_stems(file_hash: &str) -> Result<(), SabiaError> {
     let cache = CacheDir::new();
 
     if let Some(song) = library_db::load_song_by_hash(file_hash).ok().flatten() {
@@ -724,10 +722,10 @@ pub fn ensure_mp3_stems(file_hash: &str) -> Result<(), NightingaleError> {
 
     let inst_result = inst_worker
         .join()
-        .map_err(|_| NightingaleError::Other("instrumental conversion thread panicked".into()))?;
+        .map_err(|_| SabiaError::Other("instrumental conversion thread panicked".into()))?;
     let voc_result = voc_worker
         .join()
-        .map_err(|_| NightingaleError::Other("vocals conversion thread panicked".into()))?;
+        .map_err(|_| SabiaError::Other("vocals conversion thread panicked".into()))?;
     if let Err(err) = inst_result {
         return Err(err.into());
     }
@@ -743,7 +741,7 @@ pub fn shift_key(
     key: &str,
     pitch_ratio: f64,
     key_offset: i32,
-) -> Result<ShiftResult, NightingaleError> {
+) -> Result<ShiftResult, SabiaError> {
     let Some(mut song) = library_db::load_song_by_hash(file_hash).ok().flatten() else {
         return Err("Song not found".into());
     };
@@ -811,7 +809,7 @@ pub fn shift_key(
             .override_key
             .clone()
             .or(song.key.clone())
-            .ok_or_else(|| NightingaleError::Other("No source key available".into()))?;
+            .ok_or_else(|| SabiaError::Other("No source key available".into()))?;
         let (source_inst, source_voc) =
             resolve_canonical_stems_for_key(&cache, file_hash, &song, &source_key)?;
         run_rubberband_pair_parallel(
@@ -852,7 +850,7 @@ pub fn shift_key(
     })
 }
 
-pub fn shift_tempo(file_hash: &str, tempo: f64) -> Result<ShiftResult, NightingaleError> {
+pub fn shift_tempo(file_hash: &str, tempo: f64) -> Result<ShiftResult, SabiaError> {
     let Some(mut song) = library_db::load_song_by_hash(file_hash).ok().flatten() else {
         return Err("Song not found".into());
     };
@@ -867,7 +865,7 @@ pub fn shift_tempo(file_hash: &str, tempo: f64) -> Result<ShiftResult, Nightinga
             .clone()
             .or(song.key.clone())
             .ok_or_else(|| {
-                NightingaleError::Other("Key detection still in progress; try again shortly".into())
+                SabiaError::Other("Key detection still in progress; try again shortly".into())
             })?;
         return no_stems_shift(
             &cache,
@@ -882,7 +880,7 @@ pub fn shift_tempo(file_hash: &str, tempo: f64) -> Result<ShiftResult, Nightinga
         .override_key
         .clone()
         .or(song.key.clone())
-        .ok_or_else(|| NightingaleError::Other("No key available (re-analyze first)".into()))?;
+        .ok_or_else(|| SabiaError::Other("No key available (re-analyze first)".into()))?;
     let target_tempo = normalize_tempo(tempo);
     let is_default_combo = is_base_original_selection(&song, &key, target_tempo);
 

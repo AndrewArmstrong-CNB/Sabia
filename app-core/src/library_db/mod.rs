@@ -19,7 +19,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use crate::cache::nightingale_dir;
+use crate::cache::sabia_dir;
 
 mod analysis_queue;
 mod connection;
@@ -64,10 +64,10 @@ pub(crate) fn scan_generation_is_current(generation: u64) -> bool {
 }
 
 pub fn library_db_path() -> PathBuf {
-    nightingale_dir().join("songs.db")
+    sabia_dir().join("songs.db")
 }
 
-pub fn init_library() -> Result<(), crate::error::NightingaleError> {
+pub fn init_library() -> Result<(), crate::error::SabiaError> {
     if connection::is_initialised() {
         return Ok(());
     }

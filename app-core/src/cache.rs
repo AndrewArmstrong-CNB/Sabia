@@ -244,15 +244,15 @@ pub struct CacheStats {
 
 impl CacheStats {
     pub fn calculate() -> Self {
-        let base = nightingale_dir();
+        let base = sabia_dir();
 
         let songs_bytes = dir_size(&songs_cache_dir());
         let videos_bytes = dir_size(&videos_dir());
         let models_bytes = dir_size(&models_dir());
         let other_bytes = dir_size(&vendor_dir())
             + dir_size(&base.join("sounds"))
-            + default_nightingale_dir()
-                .join("nightingale.log")
+            + default_sabia_dir()
+                .join("sabia.log")
                 .metadata()
                 .map(|m| m.len())
                 .unwrap_or(0)
@@ -284,16 +284,16 @@ pub fn set_default_data_path(path: PathBuf) -> Result<(), String> {
         .map_err(|_| "default data path already configured".into())
 }
 
-pub fn nightingale_dir() -> PathBuf {
-    configured_data_path().unwrap_or_else(default_nightingale_dir)
+pub fn sabia_dir() -> PathBuf {
+    configured_data_path().unwrap_or_else(default_sabia_dir)
 }
 
-pub fn default_nightingale_dir() -> PathBuf {
+pub fn default_sabia_dir() -> PathBuf {
     if let Some(path) = DEFAULT_DATA_PATH_OVERRIDE.get() {
         return path.clone();
     }
 
-    if let Some(path) = std::env::var_os("NIGHTINGALE_DATA_PATH") {
+    if let Some(path) = std::env::var_os("SABIA_DATA_PATH") {
         let p = PathBuf::from(path);
 
         if !p.as_os_str().is_empty() {
@@ -303,47 +303,47 @@ pub fn default_nightingale_dir() -> PathBuf {
 
     dirs::home_dir()
         .expect("could not find home directory")
-        .join(".nightingale")
+        .join(".sabia")
 }
 
 pub(crate) fn config_path() -> PathBuf {
-    default_nightingale_dir().join("config.json")
+    default_sabia_dir().join("config.json")
 }
 
 pub(crate) fn profiles_path() -> PathBuf {
-    nightingale_dir().join("profiles.json")
+    sabia_dir().join("profiles.json")
 }
 
 pub(crate) fn songs_path() -> PathBuf {
-    nightingale_dir().join("songs.json")
+    sabia_dir().join("songs.json")
 }
 
 pub(crate) fn analysis_queue_path() -> PathBuf {
-    nightingale_dir().join("analysis_queue.json")
+    sabia_dir().join("analysis_queue.json")
 }
 
 pub(crate) fn songs_cache_dir() -> PathBuf {
     configured_cache_paths()
         .songs
-        .unwrap_or_else(|| nightingale_dir().join("cache"))
+        .unwrap_or_else(|| sabia_dir().join("cache"))
 }
 
 pub(crate) fn videos_dir() -> PathBuf {
     configured_cache_paths()
         .videos
-        .unwrap_or_else(|| nightingale_dir().join("videos"))
+        .unwrap_or_else(|| sabia_dir().join("videos"))
 }
 
 pub(crate) fn models_dir() -> PathBuf {
     configured_cache_paths()
         .models
-        .unwrap_or_else(|| nightingale_dir().join("models"))
+        .unwrap_or_else(|| sabia_dir().join("models"))
 }
 
 pub(crate) fn vendor_dir() -> PathBuf {
     configured_cache_paths()
         .vendor
-        .unwrap_or_else(|| nightingale_dir().join("vendor"))
+        .unwrap_or_else(|| sabia_dir().join("vendor"))
 }
 
 pub fn cache_roots() -> Vec<PathBuf> {
@@ -596,7 +596,7 @@ where
         let entry = entry.map_err(|e| format!("failed reading data path entry: {e}"))?;
         let name = entry.file_name();
         let entry_name = name.to_string_lossy();
-        if entry_name == "config.json" || entry_name == "nightingale.log" {
+        if entry_name == "config.json" || entry_name == "sabia.log" {
             continue;
         }
 
@@ -640,11 +640,11 @@ pub(crate) fn migrate_directory_contents(old_root: &Path, new_root: &Path) -> Re
 }
 
 pub fn change_app_data_path(new_path: PathBuf) -> Result<PathBuf, String> {
-    let old_root = nightingale_dir();
+    let old_root = sabia_dir();
     let new_root = normalized_target_path(new_path)?;
 
     if same_path(&old_root, &new_root) {
-        let default_root = default_nightingale_dir();
+        let default_root = default_sabia_dir();
         if !same_path(&new_root, &default_root) {
             crate::library_db::rebase_song_album_art_paths(&default_root, &new_root)?;
         }

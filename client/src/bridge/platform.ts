@@ -29,4 +29,5 @@ const updateChannel = (): UpdateChannel => {
 
 export const UPDATE_CHANNEL = updateChannel();
 
-export const UPDATES_SUPPORTED: boolean = UPDATE_CHANNEL === 'auto';
+// Updates are off until the fork publishes its own signed releases.
+export const UPDATES_SUPPORTED: boolean = false;

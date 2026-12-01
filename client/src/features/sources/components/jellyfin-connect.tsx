@@ -13,7 +13,7 @@ export const JellyfinConnectDialog = () => {
     <RemoteSourceConnectDialog
       mode="jellyfin-connect"
       title={t('sources.jellyfinConnect.connectToJellyfin')}
-      description={<>{t('sources.jellyfinConnect.pointNightingaleAtAJellyfinDescription')}</>}
+      description={<>{t('sources.jellyfinConnect.pointSabiaAtAJellyfinDescription')}</>}
       urlInputId="jelly-url"
       urlPlaceholder="https://jellyfin.example.com"
       usernameInputId="jelly-user"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Persistent analyzer server for Nightingale.
+"""Persistent analyzer server for Sabiá.
 
 Binds a TCP loopback socket and exchanges newline-delimited JSON with the
 Rust client. Stdout/stderr are reserved for plain logs aside from one
@@ -86,7 +86,7 @@ def _send(wfile, payload):
         wfile.write(json.dumps(payload, ensure_ascii=False) + "\n")
         wfile.flush()
     except (BrokenPipeError, OSError) as e:
-        print(f"[nightingale:LOG] Failed to send message: {e}", file=sys.stderr, flush=True)
+        print(f"[sabia:LOG] Failed to send message: {e}", file=sys.stderr, flush=True)
         os._exit(1)
 
 
@@ -137,7 +137,7 @@ def main():
     try:
         conn, _addr = srv.accept()
     except socket.timeout:
-        print("[nightingale:LOG] Timed out waiting for client connection", file=sys.stderr, flush=True)
+        print("[sabia:LOG] Timed out waiting for client connection", file=sys.stderr, flush=True)
         return
     finally:
         srv.close()
@@ -154,7 +154,7 @@ def main():
     except json.JSONDecodeError:
         return
     if hello.get("type") != "hello" or hello.get("token") != token:
-        print("[nightingale:LOG] Auth failed, closing connection", file=sys.stderr, flush=True)
+        print("[sabia:LOG] Auth failed, closing connection", file=sys.stderr, flush=True)
         return
     _send(wfile, {"type": "hello_ack"})
 
@@ -186,7 +186,7 @@ def main():
                         snap = vram_snapshot()
                         if snap:
                             print(
-                                f"[nightingale:LOG] OOM in process_song; vram={snap}",
+                                f"[sabia:LOG] OOM in process_song; vram={snap}",
                                 file=sys.stderr, flush=True,
                             )
                         end_of_song_cleanup()

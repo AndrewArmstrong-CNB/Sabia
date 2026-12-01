@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use diesel::prelude::*;
 
-use crate::error::NightingaleError;
+use crate::error::SabiaError;
 
 use super::connection::with_conn_mut;
 use super::schema::{playlist_songs, playlists, songs};
@@ -29,9 +29,9 @@ pub(crate) enum PlaylistSongKeyKind<'a> {
 pub(crate) fn replace_all_playlists(
     definitions: &[PlaylistDefinition],
     key_kind: PlaylistSongKeyKind<'_>,
-) -> Result<(), NightingaleError> {
+) -> Result<(), SabiaError> {
     with_conn_mut(|conn| {
-        conn.transaction::<_, NightingaleError, _>(|conn| {
+        conn.transaction::<_, SabiaError, _>(|conn| {
             diesel::delete(playlists::table).execute(conn)?;
 
             for playlist in definitions {

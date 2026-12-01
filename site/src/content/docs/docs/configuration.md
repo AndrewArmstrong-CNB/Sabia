@@ -2,11 +2,11 @@
 title: Configuration
 ---
 
-Nightingale stores app settings in `~/.nightingale/config.json`.
+Sabiá stores app settings in `~/.sabia/config.json`.
 
 ## Data Storage
 
-During setup, you can choose a custom data folder. Most runtime data lives in that selected folder. In v0.8.0, cache, videos, models, and vendor tools can also move into separate folders from the settings page. `config.json` and `nightingale.log` remain in the default `~/.nightingale` path.
+During setup, you can choose a custom data folder. Most runtime data lives in that selected folder. In v0.8.0, cache, videos, models, and vendor tools can also move into separate folders from the settings page. `config.json` and `sabia.log` remain in the default `~/.sabia` path.
 
 Typical selected data folder layout:
 
@@ -77,8 +77,8 @@ Toggle between dark and light themes from the sidebar. The theme preference is s
 
 ## Languages
 
-Nightingale ships with English, German, and Simplified Chinese, and picks the system language on first launch. Change it in **Settings → General → Interface language**; **System default** follows the operating system (and later changes to it) instead of pinning a language.
+Sabiá ships with English, German, and Simplified Chinese, and picks the system language on first launch. Change it in **Settings → General → Interface language**; **System default** follows the operating system (and later changes to it) instead of pinning a language.
 
 The choice travels with your settings, so the playback window and any self-hosted browser session read the same language. Songs' own metadata, lyrics, and analysis are never translated — only the interface around them.
 
-Translations are plain JSON catalogs under `client/src/i18n/translations`; the [translations README](https://github.com/rzru/nightingale/tree/master/client/src/i18n/translations#readme) explains how to add a language. The **Contribute a translation** link on that setting opens it.
+Translations are plain JSON catalogs under `client/src/i18n/translations`; the [translations README](https://github.com/AndrewArmstrong-CNB/sabia/tree/master/client/src/i18n/translations#readme) explains how to add a language. The **Contribute a translation** link on that setting opens it.

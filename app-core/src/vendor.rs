@@ -10,8 +10,8 @@ use ts_rs::TS;
 
 use crate::{
     cache::{
-        CachePaths, change_app_data_path, migrate_directory_contents, models_dir, nightingale_dir,
-        normalized_target_path, same_path, songs_cache_dir, vendor_dir, videos_dir,
+        CachePaths, change_app_data_path, migrate_directory_contents, models_dir,
+        normalized_target_path, sabia_dir, same_path, songs_cache_dir, vendor_dir, videos_dir,
     },
     playback::prefetch_one_per_flavor,
     vendor_scripts,
@@ -116,7 +116,7 @@ fn normalize_cache_paths(paths: CachePaths) -> Result<CachePaths, String> {
 }
 
 fn default_cache_paths_for_data_root() -> CachePaths {
-    let root = nightingale_dir();
+    let root = sabia_dir();
     CachePaths {
         songs: Some(root.join("cache")),
         videos: Some(root.join("videos")),
@@ -164,7 +164,7 @@ pub fn run_vendor_setup(
         .filter(|s| !s.is_empty())
     {
         let target = resolve_data_path_input(raw_path)?;
-        let current = nightingale_dir();
+        let current = sabia_dir();
         if !same_path(&current, &target) {
             emit(
                 SetupStep::ClearVendor,

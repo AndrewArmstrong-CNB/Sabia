@@ -375,7 +375,7 @@ pub fn run() {
                 .map_err(|e| format!("failed to allow asset protocol for data path: {e}"))?;
             app.handle()
                 .asset_protocol_scope()
-                .allow_directory(app_core::default_nightingale_dir(), true)
+                .allow_directory(app_core::default_sabia_dir(), true)
                 .map_err(|e| format!("failed to allow asset protocol for default path: {e}"))?;
             for root in app_core::cache_roots() {
                 app.handle()
@@ -395,9 +395,9 @@ pub fn run() {
             let endpoint_b64 = B64.encode(endpoint_json.as_bytes());
 
             let init_script = format!(
-                "window.__NIGHTINGALE_APP_CONFIG__ = JSON.parse(atob('{b64}')); \
-                 window.__NIGHTINGALE_SONGS_META__ = JSON.parse(atob('{meta_b64}')); \
-                 window.__NIGHTINGALE_MEDIA_ENDPOINT__ = JSON.parse(atob('{endpoint_b64}'));",
+                "window.__SABIA_APP_CONFIG__ = JSON.parse(atob('{b64}')); \
+                 window.__SABIA_SONGS_META__ = JSON.parse(atob('{meta_b64}')); \
+                 window.__SABIA_MEDIA_ENDPOINT__ = JSON.parse(atob('{endpoint_b64}'));",
             );
 
             let window_config = app

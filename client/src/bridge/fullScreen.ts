@@ -4,7 +4,7 @@ import { windowImmersive } from '@/bridge/window';
 
 import { isTauri } from './runtime';
 
-export const FULLSCREEN_CHANGE_EVENT = 'nightingale:fullscreen-change';
+export const FULLSCREEN_CHANGE_EVENT = 'sabia:fullscreen-change';
 
 let cachedTauriWindow: ReturnType<typeof getCurrentWindow> | null = null;
 

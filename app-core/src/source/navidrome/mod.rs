@@ -27,7 +27,7 @@ use ts_rs::TS;
 
 use crate::cache::CacheDir;
 use crate::config::{AppConfig, LibrarySource};
-use crate::error::NightingaleError;
+use crate::error::SabiaError;
 use crate::library_db::{self, PlaylistDefinition, PlaylistSongKeyKind};
 use crate::song::{Song, SongOrigin};
 
@@ -104,7 +104,7 @@ impl NavidromeSource {
         }
     }
 
-    fn fetch_album_page(&self, offset: usize) -> Result<Vec<AlbumSummary>, NightingaleError> {
+    fn fetch_album_page(&self, offset: usize) -> Result<Vec<AlbumSummary>, SabiaError> {
         let size = PAGE_SIZE.to_string();
         let offset_str = offset.to_string();
         let result: AlbumList2Result = self.client.get_json(
@@ -119,21 +119,21 @@ impl NavidromeSource {
         Ok(result.album_list2.album)
     }
 
-    fn fetch_album(&self, album_id: &str) -> Result<AlbumDetail, NightingaleError> {
+    fn fetch_album(&self, album_id: &str) -> Result<AlbumDetail, SabiaError> {
         let result: AlbumResult =
             self.client
                 .get_json("list album songs", "/rest/getAlbum", &[("id", album_id)])?;
         Ok(result.album)
     }
 
-    fn fetch_song(&self, item_id: &str) -> Result<SubsonicSong, NightingaleError> {
+    fn fetch_song(&self, item_id: &str) -> Result<SubsonicSong, SabiaError> {
         let result: SongResult =
             self.client
                 .get_json("get song", "/rest/getSong", &[("id", item_id)])?;
         Ok(result.song)
     }
 
-    fn fetch_playlists(&self) -> Result<Vec<PlaylistDefinition>, NightingaleError> {
+    fn fetch_playlists(&self) -> Result<Vec<PlaylistDefinition>, SabiaError> {
         let result: PlaylistsResult =
             self.client
                 .get_json("list playlists", "/rest/getPlaylists", &[])?;
@@ -251,12 +251,12 @@ impl NavidromeSource {
         Some(cover_path)
     }
 
-    fn download_source(&self, song: &Song, cache: &CacheDir) -> Result<PathBuf, NightingaleError> {
+    fn download_source(&self, song: &Song, cache: &CacheDir) -> Result<PathBuf, SabiaError> {
         let SongOrigin::Navidrome {
             item_id, container, ..
         } = &song.origin
         else {
-            return Err(NightingaleError::Other(
+            return Err(SabiaError::Other(
                 "download_source called on non-Navidrome song".into(),
             ));
         };
@@ -287,7 +287,7 @@ impl MediaSource for NavidromeSource {
         format!("Navidrome: {}", self.client.base_url())
     }
 
-    fn scan(&self, ctx: &ScanContext<'_>) -> Result<(), NightingaleError> {
+    fn scan(&self, ctx: &ScanContext<'_>) -> Result<(), SabiaError> {
         let folder_label = self.label();
         let known: HashSet<String> =
             library_db::remote::load_remote_item_ids(ORIGIN_KIND).unwrap_or_default();
@@ -404,13 +404,13 @@ impl MediaSource for NavidromeSource {
         Ok(())
     }
 
-    fn refresh_metadata(&self, song: &mut Song, cache: &CacheDir) -> Result<(), NightingaleError> {
+    fn refresh_metadata(&self, song: &mut Song, cache: &CacheDir) -> Result<(), SabiaError> {
         let (item_id, current_tag) = match &song.origin {
             SongOrigin::Navidrome {
                 item_id, cover_tag, ..
             } => (item_id.clone(), cover_tag.clone()),
             _ => {
-                return Err(NightingaleError::Other(
+                return Err(SabiaError::Other(
                     "Navidrome source asked to refresh a non-Navidrome song".into(),
                 ));
             }
@@ -419,10 +419,10 @@ impl MediaSource for NavidromeSource {
         let next_tag = item.cover_art.clone().filter(|tag| !tag.is_empty());
         let retained = retained_cover(song, next_tag == current_tag);
         let refreshed = self.build_song(&item, cache, retained).ok_or_else(|| {
-            NightingaleError::Other(format!("Navidrome item {item_id} has no usable metadata"))
+            SabiaError::Other(format!("Navidrome item {item_id} has no usable metadata"))
         })?;
         if next_tag.is_some() && refreshed.album_art_path.is_none() {
-            return Err(NightingaleError::Other(format!(
+            return Err(SabiaError::Other(format!(
                 "failed fetching Navidrome cover for {item_id}"
             )));
         }
@@ -430,11 +430,7 @@ impl MediaSource for NavidromeSource {
         Ok(())
     }
 
-    fn ensure_local_media(
-        &self,
-        song: &Song,
-        cache: &CacheDir,
-    ) -> Result<PathBuf, NightingaleError> {
+    fn ensure_local_media(&self, song: &Song, cache: &CacheDir) -> Result<PathBuf, SabiaError> {
         // Once `path` points at a real on-disk file (post-rekey, or a previous
         // download that didn't get rekeyed yet) hand it straight back.
         if song.path.is_file() {
@@ -456,7 +452,7 @@ fn pick_string(value: Option<&str>, fallback: &str) -> String {
 
 /// Same as [`pick_string`] but also folds Subsonic's `[Unknown Artist]` /
 /// `[Unknown Album]` placeholder strings down to the canonical
-/// `Unknown Artist` / `Unknown Album` Nightingale uses everywhere else.
+/// `Unknown Artist` / `Unknown Album` Sabiá uses everywhere else.
 /// Without this, those bracketed strings would slip through as if they
 /// were real artist / album names and pollute the library menu's
 /// alphabetical lists instead of rolling up into the "no metadata"
@@ -507,7 +503,7 @@ pub fn login(
     base_url: &str,
     username: &str,
     password: &str,
-) -> Result<NavidromeLoginResult, NightingaleError> {
+) -> Result<NavidromeLoginResult, SabiaError> {
     let server_url = trim_base_url(base_url);
     let creds = AuthCreds::new(username.to_string(), password.to_string());
     let client = SubsonicClient::new(&server_url, creds);

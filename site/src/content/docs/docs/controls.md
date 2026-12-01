@@ -2,7 +2,7 @@
 title: Controls
 ---
 
-Nightingale supports keyboard, gamepad, and touch input. The UI adapts to your input method automatically.
+Sabiá supports keyboard, gamepad, and touch input. The UI adapts to your input method automatically.
 
 ## Navigation
 

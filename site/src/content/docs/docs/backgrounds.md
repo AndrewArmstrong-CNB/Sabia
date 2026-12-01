@@ -2,7 +2,7 @@
 title: Backgrounds
 ---
 
-Nightingale offers a deep selection of background themes during playback, cycled with the `T` key.
+Sabiá offers a deep selection of background themes during playback, cycled with the `T` key.
 
 ## GPU Shader Backgrounds
 
@@ -48,6 +48,6 @@ Videos are pre-downloaded during setup so they're ready instantly.
 
 ## Source Video Playback
 
-When playing a video file (`.mp4`, `.mkv`, etc.), the source video plays as the background automatically. If the source is not directly playable, Nightingale generates a compatible playback version in cache.
+When playing a video file (`.mp4`, `.mkv`, etc.), the source video plays as the background automatically. If the source is not directly playable, Sabiá generates a compatible playback version in cache.
 
 Source video background timing follows playback tempo, so visual sync stays consistent when tempo is adjusted.

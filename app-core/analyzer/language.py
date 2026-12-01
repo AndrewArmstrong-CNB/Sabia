@@ -26,7 +26,7 @@ def detect_language_multiwindow(model, audio, sample_rate=16000, window_secs=30)
         results = model.model.model.detect_language(encoder_output)
         lang_token, prob = results[0][0]
         lang = lang_token[2:-2]
-        print(f"[nightingale:LOG] Window @{offset/sample_rate:.0f}s: lang={lang} prob={prob:.2f}", flush=True)
+        print(f"[sabia:LOG] Window @{offset/sample_rate:.0f}s: lang={lang} prob={prob:.2f}", flush=True)
         votes.append((lang, prob))
 
     lang_scores: dict[str, float] = {}
@@ -34,5 +34,5 @@ def detect_language_multiwindow(model, audio, sample_rate=16000, window_secs=30)
         lang_scores[lang] = lang_scores.get(lang, 0.0) + prob
 
     best_lang = max(lang_scores, key=lambda l: lang_scores[l])
-    print(f"[nightingale:LOG] Language scores: {lang_scores} -> '{best_lang}'", flush=True)
+    print(f"[sabia:LOG] Language scores: {lang_scores} -> '{best_lang}'", flush=True)
     return best_lang

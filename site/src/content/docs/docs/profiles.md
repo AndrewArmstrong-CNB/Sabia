@@ -2,7 +2,7 @@
 title: Profiles
 ---
 
-Nightingale supports multiple player profiles for tracking solo and multiplayer scores across different singers.
+Sabiá supports multiple player profiles for tracking solo and multiplayer scores across different singers.
 
 ## Creating Profiles
 
@@ -22,4 +22,4 @@ During [multiplayer](/docs/multiplayer/) setup, assign each singer a saved profi
 
 ## Score Tracking
 
-Scores are stored in `profiles.json` inside your selected data folder (default `~/.nightingale/profiles.json`, or `<your-data-folder>/profiles.json` if you picked a custom location during setup). Each profile maintains separate scoreboards for every song, so multiple singers can compete on the same library.
+Scores are stored in `profiles.json` inside your selected data folder (default `~/.sabia/profiles.json`, or `<your-data-folder>/profiles.json` if you picked a custom location during setup). Each profile maintains separate scoreboards for every song, so multiple singers can compete on the same library.

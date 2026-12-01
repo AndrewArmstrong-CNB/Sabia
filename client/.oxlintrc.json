@@ -51,10 +51,10 @@
       "error",
       {
         "allow": [
-          "__NIGHTINGALE_APP_CONFIG__",
-          "__NIGHTINGALE_MEDIA_ENDPOINT__",
-          "__NIGHTINGALE_SERVER_FLAGS__",
-          "__NIGHTINGALE_SONGS_META__"
+          "__SABIA_APP_CONFIG__",
+          "__SABIA_MEDIA_ENDPOINT__",
+          "__SABIA_SERVER_FLAGS__",
+          "__SABIA_SONGS_META__"
         ]
       }
     ],

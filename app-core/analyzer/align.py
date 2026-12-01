@@ -38,7 +38,7 @@ def align_lyrics(
         lyrics_data = json.load(f)
 
     lines = lyrics_data.get("lines", [])
-    print(f"[nightingale:LOG] Lyrics loaded: {len(lines)} lines", flush=True)
+    print(f"[sabia:LOG] Lyrics loaded: {len(lines)} lines", flush=True)
     windows = _line_windows(lyrics_data.get("windows"), len(lines))
 
     # {base|note} markup puts a note above a word; strip it here so the
@@ -56,19 +56,19 @@ def align_lyrics(
                 line_windows.append(windows[index])
     if line_windows is not None:
         print(
-            f"[nightingale:LOG] Line timings provided: aligning words within "
+            f"[sabia:LOG] Line timings provided: aligning words within "
             f"{len(line_windows)} line windows",
             flush=True,
         )
     if any(line_spans):
         print(
-            f"[nightingale:LOG] Lyric notes: {sum(len(s) for s in line_spans)}",
+            f"[sabia:LOG] Lyric notes: {sum(len(s) for s in line_spans)}",
             flush=True,
         )
 
     audio = whisperx.load_audio(vocals_path)
     duration_secs = len(audio) / 16000
-    print(f"[nightingale:LOG] Vocals audio loaded: {len(audio)} samples ({duration_secs:.1f}s)", flush=True)
+    print(f"[sabia:LOG] Vocals audio loaded: {len(audio)} samples ({duration_secs:.1f}s)", flush=True)
 
     progress(56, "Detecting vocal regions...")
     vocal_start, vocal_end = detect_vocal_region(audio)
@@ -78,7 +78,7 @@ def align_lyrics(
 
     if language_override and language_override.strip().lower() not in ("unknown", "und", ""):
         language = language_override
-        print(f"[nightingale:LOG] Using language override: '{language}'", flush=True)
+        print(f"[sabia:LOG] Using language override: '{language}'", flush=True)
         progress(59, f"Language override: {language}")
     else:
         progress(58, "Detecting language...")
@@ -88,7 +88,7 @@ def align_lyrics(
             )
             held.append(model)
             language = detect_language_multiwindow(model, audio)
-        print(f"[nightingale:LOG] Detected language: '{language}'", flush=True)
+        print(f"[sabia:LOG] Detected language: '{language}'", flush=True)
         progress(59, f"Detected language: {language}")
 
     progress(80, f"Final alignment from {vocal_start:.1f}s...")
@@ -103,11 +103,11 @@ def align_lyrics(
             _trim_words_to_vocals(qwen_segments, audio)
             progress(90, f"Alignment complete: {len(qwen_segments)} segments, lang={language}")
             if qwen_segments:
-                print(f"[nightingale:LOG] First segment: '{qwen_segments[0]['text'][:100]}'", flush=True)
-                print(f"[nightingale:LOG] Last segment: '{qwen_segments[-1]['text'][:100]}'", flush=True)
+                print(f"[sabia:LOG] First segment: '{qwen_segments[0]['text'][:100]}'", flush=True)
+                print(f"[sabia:LOG] Last segment: '{qwen_segments[-1]['text'][:100]}'", flush=True)
             return {"language": language, "segments": qwen_segments, "source": "lyrics"}
         print(
-            "[nightingale:LOG] Qwen lyrics alignment unavailable; falling back to wav2vec2 path",
+            "[sabia:LOG] Qwen lyrics alignment unavailable; falling back to wav2vec2 path",
             flush=True,
         )
 
@@ -121,7 +121,7 @@ def align_lyrics(
         full_text = "".join(cleaned_lines)
         segment_texts = cleaned_lines
         print(
-            f"[nightingale:LOG] CJK alignment input: {len(full_text)} chars across "
+            f"[sabia:LOG] CJK alignment input: {len(full_text)} chars across "
             f"{sum(1 for c in cleaned_lines if c)} non-empty lines (lang={language}, "
             f"model={cjk.align_model_for(language) or 'default'})",
             flush=True,
@@ -153,8 +153,8 @@ def align_lyrics(
 
     progress(90, f"Alignment complete: {len(segments)} segments, lang={language}")
     if segments:
-        print(f"[nightingale:LOG] First segment: '{segments[0]['text'][:100]}'", flush=True)
-        print(f"[nightingale:LOG] Last segment: '{segments[-1]['text'][:100]}'", flush=True)
+        print(f"[sabia:LOG] First segment: '{segments[0]['text'][:100]}'", flush=True)
+        print(f"[sabia:LOG] Last segment: '{segments[-1]['text'][:100]}'", flush=True)
 
     return {"language": language, "segments": segments, "source": "lyrics"}
 
@@ -171,17 +171,17 @@ def _line_windows(raw, line_count: int) -> list[tuple[float, float]] | None:
     if raw is None:
         return None
     if not isinstance(raw, list) or len(raw) != line_count:
-        print("[nightingale:LOG] Ignoring line timings: they don't match the lyric lines", flush=True)
+        print("[sabia:LOG] Ignoring line timings: they don't match the lyric lines", flush=True)
         return None
     windows: list[tuple[float, float]] = []
     for window in raw:
         try:
             start, end = float(window["start"]), float(window["end"])
         except (TypeError, KeyError, ValueError):
-            print("[nightingale:LOG] Ignoring line timings: malformed window", flush=True)
+            print("[sabia:LOG] Ignoring line timings: malformed window", flush=True)
             return None
         if not (math.isfinite(start) and math.isfinite(end)) or start < 0 or end <= start:
-            print("[nightingale:LOG] Ignoring line timings: invalid window", flush=True)
+            print("[sabia:LOG] Ignoring line timings: invalid window", flush=True)
             return None
         windows.append((start, end))
     return windows
@@ -273,7 +273,7 @@ def _trim_words_to_vocals(segments: list[dict], audio) -> None:
             seg["start"] = words[0]["start"]
             seg["end"] = max(seg["start"], words[-1]["end"])
     if trimmed:
-        print(f"[nightingale:LOG] Trimmed {trimmed} words stretched over vocal silences", flush=True)
+        print(f"[sabia:LOG] Trimmed {trimmed} words stretched over vocal silences", flush=True)
 
 
 def _normalize(word: str) -> str:
@@ -327,7 +327,7 @@ def _map_chars_to_lines_cjk(
     aligned = _collect_aligned(align_result)
     timed_count = sum(1 for a in aligned if a["start"] is not None and a["end"] is not None)
     print(
-        f"[nightingale:LOG] CJK alignment: {len(aligned)} chars emitted "
+        f"[sabia:LOG] CJK alignment: {len(aligned)} chars emitted "
         f"({timed_count} timed, {len(aligned) - timed_count} NaN)",
         flush=True,
     )
@@ -414,7 +414,7 @@ def _map_chars_to_lines_cjk(
 
     total_words = sum(len(s["words"]) for s in segments)
     print(
-        f"[nightingale:LOG] CJK lyrics alignment: {len(segments)} lines, "
+        f"[sabia:LOG] CJK lyrics alignment: {len(segments)} lines, "
         f"{total_words} tokens ({skipped_empty} empty lines skipped)",
         flush=True,
     )
@@ -470,10 +470,10 @@ def _align_lyrics_qwen(
             raw_segments, audio, language, pre_align_cleanup,
         )
     except qwen_align.QwenUnsupportedError as e:
-        print(f"[nightingale:LOG] Qwen aligner unsupported: {e}", flush=True)
+        print(f"[sabia:LOG] Qwen aligner unsupported: {e}", flush=True)
         return None
     except Exception as e:
-        print(f"[nightingale:LOG] Qwen aligner failed: {e}", flush=True)
+        print(f"[sabia:LOG] Qwen aligner failed: {e}", flush=True)
         return None
 
     segments = _map_qwen_units_to_lines(result, clean_lines, line_spans, language, line_windows)
@@ -482,7 +482,7 @@ def _align_lyrics_qwen(
 
     total_words = sum(len(s["words"]) for s in segments)
     print(
-        f"[nightingale:LOG] Qwen lyrics alignment: {len(segments)} lines, {total_words} tokens",
+        f"[sabia:LOG] Qwen lyrics alignment: {len(segments)} lines, {total_words} tokens",
         flush=True,
     )
     return segments
@@ -649,7 +649,7 @@ def _map_words_to_lines(
     aligned = _collect_aligned(align_result)
     timed_count = sum(1 for a in aligned if a["start"] is not None and a["end"] is not None)
     print(
-        f"[nightingale:LOG] Final alignment: {len(aligned)} words emitted "
+        f"[sabia:LOG] Final alignment: {len(aligned)} words emitted "
         f"({timed_count} timed, {len(aligned) - timed_count} NaN)",
         flush=True,
     )
@@ -743,7 +743,7 @@ def _map_words_to_lines(
 
     total_words = sum(len(s["words"]) for s in segments)
     print(
-        f"[nightingale:LOG] Lyrics alignment: {len(segments)} lines preserved, "
+        f"[sabia:LOG] Lyrics alignment: {len(segments)} lines preserved, "
         f"{total_words} words ({interpolated_drops} interpolated from NaN, "
         f"{missed_lyric_words} unmatched lyric words)",
         flush=True,

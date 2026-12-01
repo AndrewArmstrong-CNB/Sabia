@@ -98,9 +98,7 @@ export function BackgroundManagerDialog({
                     })}
                   </DialogTitle>
                   <DialogDescription>
-                    {t(
-                      'settings.backgroundManagerDialog.imagesNightingaleGlslShadersAndDescription',
-                    )}
+                    {t('settings.backgroundManagerDialog.imagesSabiaGlslShadersAndDescription')}
                   </DialogDescription>
                 </div>
                 <Button
@@ -139,7 +137,7 @@ export function BackgroundManagerDialog({
             <DialogHeader>
               <DialogTitle>{t('settings.backgroundManagerDialog.addBackground')}</DialogTitle>
               <DialogDescription>
-                {t('settings.backgroundManagerDialog.addAnImageNightingaleGlslDescription')}
+                {t('settings.backgroundManagerDialog.addAnImageSabiaGlslDescription')}
               </DialogDescription>
             </DialogHeader>
 

@@ -1,8 +1,8 @@
 {
-  "name": "Nightingale",
+  "name": "Sabiá",
   "version": "1.4.1",
   "private": true,
-  "description": "Nightingale — Karaoke from your music library.",
+  "description": "Sabiá — Karaoke from your music library.",
   "type": "module",
   "scripts": {
     "audit:rust": "cd .. && cargo deny check",

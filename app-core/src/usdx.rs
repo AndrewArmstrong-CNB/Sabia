@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::cache::CacheDir;
-use crate::error::NightingaleError;
+use crate::error::SabiaError;
 use crate::song::{Song, TranscriptSource, compute_file_hash};
 
 /// Parsed USDX file, reduced to the fields that drive transcript synthesis and
@@ -71,13 +71,13 @@ pub struct UsdxBundle {
 
 // ─── Parsing ─────────────────────────────────────────────────────────
 
-fn parse_usdx_path(path: &Path) -> Result<UsdxFile, NightingaleError> {
+fn parse_usdx_path(path: &Path) -> Result<UsdxFile, SabiaError> {
     let bytes = std::fs::read(path)?;
     let content = decode_text(&bytes);
     parse_usdx_str(&content)
 }
 
-fn parse_usdx_str(content: &str) -> Result<UsdxFile, NightingaleError> {
+fn parse_usdx_str(content: &str) -> Result<UsdxFile, SabiaError> {
     let mut title: Option<String> = None;
     let mut artist: Option<String> = None;
     let mut audio_filename: Option<String> = None;
@@ -179,13 +179,13 @@ fn parse_usdx_str(content: &str) -> Result<UsdxFile, NightingaleError> {
         phrases.push(current);
     }
 
-    let title = title.ok_or_else(|| NightingaleError::Other("Missing #TITLE tag".into()))?;
-    let artist = artist.ok_or_else(|| NightingaleError::Other("Missing #ARTIST tag".into()))?;
+    let title = title.ok_or_else(|| SabiaError::Other("Missing #TITLE tag".into()))?;
+    let artist = artist.ok_or_else(|| SabiaError::Other("Missing #ARTIST tag".into()))?;
     let audio_filename =
-        audio_filename.ok_or_else(|| NightingaleError::Other("Missing #AUDIO/#MP3 tag".into()))?;
+        audio_filename.ok_or_else(|| SabiaError::Other("Missing #AUDIO/#MP3 tag".into()))?;
     let bpm = bpm
         .filter(|v| *v > 0.0)
-        .ok_or_else(|| NightingaleError::Other("Missing or invalid #BPM tag".into()))?;
+        .ok_or_else(|| SabiaError::Other("Missing or invalid #BPM tag".into()))?;
 
     Ok(UsdxFile {
         title,
@@ -323,14 +323,14 @@ fn resolve_sibling(parent: &Path, name: Option<&str>) -> Option<PathBuf> {
     candidate.is_file().then_some(candidate)
 }
 
-fn resolve_bundle(file: &UsdxFile, txt_path: &Path) -> Result<UsdxBundle, NightingaleError> {
+fn resolve_bundle(file: &UsdxFile, txt_path: &Path) -> Result<UsdxBundle, SabiaError> {
     let parent = txt_path
         .parent()
-        .ok_or_else(|| NightingaleError::Other("USDX file has no parent directory".into()))?;
+        .ok_or_else(|| SabiaError::Other("USDX file has no parent directory".into()))?;
 
     let audio = parent.join(file.audio_filename.trim());
     if !audio.is_file() {
-        return Err(NightingaleError::Other(format!(
+        return Err(SabiaError::Other(format!(
             "USDX audio file not found: {}",
             audio.display()
         )));
@@ -490,7 +490,7 @@ fn cache_album_art(cache: &CacheDir, bytes: &[u8]) -> Option<PathBuf> {
 /// Scan-time entry point. Parses the .txt, resolves sibling media, writes the
 /// synthesized transcript JSON to the cache, and returns a fully-formed Song row
 /// with `is_analyzed = true` so the analyzer queue never sees it.
-pub(crate) fn build_usdx_song(path: &Path, cache: &CacheDir) -> Result<Song, NightingaleError> {
+pub(crate) fn build_usdx_song(path: &Path, cache: &CacheDir) -> Result<Song, SabiaError> {
     let file = parse_usdx_path(path)?;
     let bundle = resolve_bundle(&file, path)?;
 

@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use crate::cache::CacheDir;
 use crate::config::AppConfig;
-use crate::error::NightingaleError;
+use crate::error::SabiaError;
 use crate::library_db;
 use crate::nge_format::write_nge;
 use crate::song::{NgeSongMeta, Song, compute_file_hash};
@@ -41,13 +41,13 @@ fn stem_entry_name(base: &str, path: &Path) -> String {
     format!("{base}.{ext}")
 }
 
-fn nge_entries(song: &Song, cache: &CacheDir) -> Result<Vec<(String, PathBuf)>, NightingaleError> {
+fn nge_entries(song: &Song, cache: &CacheDir) -> Result<Vec<(String, PathBuf)>, SabiaError> {
     let hash = &song.file_hash;
     let mut entries = Vec::new();
 
     if song.no_stems {
         if compute_file_hash(&song.path)? != song.file_hash {
-            return Err(NightingaleError::Other(
+            return Err(SabiaError::Other(
                 "audio file hash does not match the library record".into(),
             ));
         }
@@ -56,7 +56,7 @@ fn nge_entries(song: &Song, cache: &CacheDir) -> Result<Vec<(String, PathBuf)>, 
         entries.push((stem_entry_name("instrumental", &inst), inst));
         entries.push((stem_entry_name("vocals", &voc), voc));
     } else {
-        return Err(NightingaleError::Other(
+        return Err(SabiaError::Other(
             "original stems are missing; re-analyze before creating a bundle".into(),
         ));
     }
@@ -85,9 +85,9 @@ pub fn exports_dir() -> PathBuf {
     AppConfig::load().effective_data_path().join("exports")
 }
 
-pub fn export_song_nge(file_hash: &str, dest_dir: &Path) -> Result<PathBuf, NightingaleError> {
+pub fn export_song_nge(file_hash: &str, dest_dir: &Path) -> Result<PathBuf, SabiaError> {
     let song = library_db::load_song_by_hash(file_hash)?
-        .ok_or_else(|| NightingaleError::Other("song not found".into()))?;
+        .ok_or_else(|| SabiaError::Other("song not found".into()))?;
     let cache = CacheDir::new();
     let entries = nge_entries(&song, &cache)?;
     let mut metadata = NgeSongMeta::from_song(&song);
@@ -100,7 +100,7 @@ pub fn export_song_nge(file_hash: &str, dest_dir: &Path) -> Result<PathBuf, Nigh
     let path = dest_dir.join(format!("{}.nge", slug_name(&song.title, &song.artist)));
     let temporary = path.with_extension("nge.part");
     let result = write_nge(&temporary, file_hash, metadata, &entries)
-        .and_then(|()| std::fs::rename(&temporary, &path).map_err(NightingaleError::from));
+        .and_then(|()| std::fs::rename(&temporary, &path).map_err(SabiaError::from));
     if result.is_err() {
         let _ = std::fs::remove_file(temporary);
     }

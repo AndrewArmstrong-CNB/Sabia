@@ -2,7 +2,7 @@
 title: Pitch Scoring
 ---
 
-Nightingale includes real-time pitch scoring to gamify the karaoke experience.
+Sabiá includes real-time pitch scoring to gamify the karaoke experience.
 
 ## How It Works
 

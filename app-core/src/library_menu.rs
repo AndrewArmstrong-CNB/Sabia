@@ -31,6 +31,6 @@ pub struct LibraryMenuItems {
     pub folders: Vec<LibraryMenuItem>,
 }
 
-pub fn load_library_menu_items() -> Result<LibraryMenuItems, crate::error::NightingaleError> {
+pub fn load_library_menu_items() -> Result<LibraryMenuItems, crate::error::SabiaError> {
     crate::library_db::query_library_menu_items()
 }

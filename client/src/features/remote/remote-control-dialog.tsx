@@ -141,7 +141,7 @@ type RemoteControlDialogProps = {
   onOpenChange: (open: boolean) => void;
 };
 
-/** Host side of the phone link: the QR code phones scan to control Nightingale. */
+/** Host side of the phone link: the QR code phones scan to control Sabiá. */
 export function RemoteControlDialog({ open, onOpenChange }: RemoteControlDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

@@ -12,7 +12,7 @@ use diesel::sql_types::Integer;
 use diesel::sqlite::SqliteConnection;
 
 use crate::cache::songs_path;
-use crate::error::NightingaleError;
+use crate::error::SabiaError;
 use crate::library_model::SongsStore;
 use crate::song::{Song, SongOrigin};
 
@@ -45,7 +45,7 @@ pub(super) fn song_migration_done() -> usize {
     MIGRATION_DONE.load(Ordering::Acquire)
 }
 
-pub(super) fn configure(conn: &mut SqliteConnection) -> Result<(), NightingaleError> {
+pub(super) fn configure(conn: &mut SqliteConnection) -> Result<(), SabiaError> {
     conn.batch_execute(
         "
         PRAGMA journal_mode = WAL;
@@ -58,7 +58,7 @@ pub(super) fn configure(conn: &mut SqliteConnection) -> Result<(), NightingaleEr
     Ok(())
 }
 
-pub(super) fn run_migrations(conn: &mut SqliteConnection) -> Result<(), NightingaleError> {
+pub(super) fn run_migrations(conn: &mut SqliteConnection) -> Result<(), SabiaError> {
     let version = diesel::sql_query("PRAGMA user_version")
         .get_result::<UserVersion>(conn)?
         .user_version;
@@ -189,7 +189,7 @@ pub(super) fn maybe_start_songs_json_migration() {
 
 fn migrate_song_batches<F>(processed: &[Song], batch: usize, mut append_fn: F) -> bool
 where
-    F: FnMut(&[Song]) -> Result<(), NightingaleError>,
+    F: FnMut(&[Song]) -> Result<(), SabiaError>,
 {
     for chunk in processed.chunks(batch) {
         if append_fn(chunk).is_err() {
@@ -201,7 +201,7 @@ where
 }
 
 /// One-shot startup migration for legacy Jellyfin pseudo paths.
-pub(crate) fn rewrite_legacy_jellyfin_paths(cache_dir: &Path) -> Result<(), NightingaleError> {
+pub(crate) fn rewrite_legacy_jellyfin_paths(cache_dir: &Path) -> Result<(), SabiaError> {
     let candidates = with_conn(|conn| {
         Ok(songs::table
             .filter(json_extract_text(songs::payload, "$.origin.kind").eq("jellyfin"))
@@ -217,7 +217,7 @@ pub(crate) fn rewrite_legacy_jellyfin_paths(cache_dir: &Path) -> Result<(), Nigh
     let sources_dir = cache_dir.join("sources");
 
     with_conn_mut(|conn| {
-        conn.transaction::<_, NightingaleError, _>(|conn| {
+        conn.transaction::<_, SabiaError, _>(|conn| {
             for (file_hash, payload) in candidates {
                 let Ok(mut song) = serde_json::from_str::<Song>(&payload) else {
                     continue;

@@ -12,8 +12,8 @@ export function NgeBadge({ song }: { song: Song }) {
   return (
     <span
       className="inline-grid h-5 min-w-5 shrink-0 place-items-center rounded-sm bg-blue-500/12 px-1 text-center font-mono text-[0.5625rem] leading-none font-semibold tracking-tight text-blue-600 ring-1 ring-blue-500/30 ring-inset dark:text-blue-400 dark:ring-blue-400/30"
-      title={t('library.song.languageBadge.nightingaleBundleNge')}
-      aria-label={t('library.song.languageBadge.nightingaleBundleFile')}
+      title={t('library.song.languageBadge.sabiaBundleNge')}
+      aria-label={t('library.song.languageBadge.sabiaBundleFile')}
     >
       NGE
     </span>

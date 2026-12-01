@@ -1,6 +1,6 @@
 [Unit]
-Description=Nightingale karaoke server
-Documentation=https://github.com/rzru/nightingale
+Description=Sabiá karaoke server
+Documentation=https://github.com/AndrewArmstrong-CNB/sabia
 After=network-online.target
 Wants=network-online.target
 
@@ -9,12 +9,12 @@ Type=simple
 User=@SERVICE_USER@
 Group=@SERVICE_USER@
 # Loopback only - Caddy fronts the public listener with TLS on :443.
-Environment=NIGHTINGALE_BIND=127.0.0.1:8080
+Environment=SABIA_BIND=127.0.0.1:8080
 # Wizard-surfaced default; the user can repoint this from the in-app setup
 # flow and the new path is persisted in config.json (app_core::AppConfig).
-Environment=NIGHTINGALE_DATA_PATH=@DATA_DIR@
+Environment=SABIA_DATA_PATH=@DATA_DIR@
 Environment=RUST_LOG=info,tower_http=info,server=info
-ExecStart=/usr/local/bin/nightingale
+ExecStart=/usr/local/bin/sabia
 Restart=on-failure
 RestartSec=2s
 # Vendor downloads (python/uv/ffmpeg) and analyser child processes need
@@ -27,7 +27,7 @@ LimitNOFILE=65536
 #
 # ProtectHome is templated by the installer:
 #   - "read-only" (default) for system-user installs where DATA_DIR is
-#     outside /home (e.g. /var/lib/nightingale). The app's data dir is
+#     outside /home (e.g. /var/lib/sabia). The app's data dir is
 #     still writable via ReadWritePaths below, and the user's home is
 #     readable so songs picked from there work.
 #   - "off" when DATA_DIR is under /home (real-user install). uv keeps

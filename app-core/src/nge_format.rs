@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
-use crate::error::NightingaleError;
+use crate::error::SabiaError;
 
 const MANIFEST_NAME: &str = "manifest.json";
 const FORMAT_VERSION: u32 = 1;
@@ -62,12 +62,12 @@ fn short_blake3_file(path: &Path) -> Result<String, std::io::Error> {
     Ok(hasher.finalize().to_hex()[..32].to_string())
 }
 
-fn zip_err(error: zip::result::ZipError) -> NightingaleError {
-    NightingaleError::Other(format!("nge: {error}"))
+fn zip_err(error: zip::result::ZipError) -> SabiaError {
+    SabiaError::Other(format!("nge: {error}"))
 }
 
-fn nge_err(message: impl Into<String>) -> NightingaleError {
-    NightingaleError::Other(format!("nge: {}", message.into()))
+fn nge_err(message: impl Into<String>) -> SabiaError {
+    SabiaError::Other(format!("nge: {}", message.into()))
 }
 
 pub fn write_nge(
@@ -75,7 +75,7 @@ pub fn write_nge(
     file_hash: &str,
     metadata: serde_json::Value,
     entries: &[(String, PathBuf)],
-) -> Result<(), NightingaleError> {
+) -> Result<(), SabiaError> {
     if !valid_file_hash(file_hash) {
         return Err(nge_err("invalid source file hash"));
     }
@@ -149,7 +149,7 @@ pub struct NgeEntryRegion {
 pub fn resolve_entry_region(
     file_hash: &str,
     entry_name: &str,
-) -> Result<Option<NgeEntryRegion>, NightingaleError> {
+) -> Result<Option<NgeEntryRegion>, SabiaError> {
     if !valid_file_hash(file_hash) {
         return Err(nge_err("invalid source file hash"));
     }
@@ -178,12 +178,12 @@ pub fn resolve_entry_region(
     }))
 }
 
-fn open_archive(path: &Path) -> Result<ZipArchive<File>, NightingaleError> {
+fn open_archive(path: &Path) -> Result<ZipArchive<File>, SabiaError> {
     ZipArchive::new(File::open(path)?).map_err(zip_err)
 }
 
 impl NgeFile {
-    pub fn open(path: &Path) -> Result<Self, NightingaleError> {
+    pub fn open(path: &Path) -> Result<Self, SabiaError> {
         let mut archive = open_archive(path)?;
         let mut manifest_json = Vec::new();
         archive
@@ -208,7 +208,7 @@ impl NgeFile {
         })
     }
 
-    pub fn validate(&self) -> Result<(), NightingaleError> {
+    pub fn validate(&self) -> Result<(), SabiaError> {
         if self.manifest.entries.len() > MAX_ENTRIES {
             return Err(nge_err("too many entries"));
         }
@@ -249,7 +249,7 @@ impl NgeFile {
         Ok(())
     }
 
-    pub fn entry_region(&self, name: &str) -> Result<(u64, u64), NightingaleError> {
+    pub fn entry_region(&self, name: &str) -> Result<(u64, u64), SabiaError> {
         let entry = self
             .manifest
             .entry(name)
@@ -275,7 +275,7 @@ impl NgeFile {
         Ok((start, entry.length))
     }
 
-    pub fn copy_entry(&self, name: &str, mut output: impl Write) -> Result<(), NightingaleError> {
+    pub fn copy_entry(&self, name: &str, mut output: impl Write) -> Result<(), SabiaError> {
         let entry = self
             .manifest
             .entry(name)
@@ -314,7 +314,7 @@ impl NgeFile {
         Ok(())
     }
 
-    pub fn read_entry(&self, name: &str) -> Result<Vec<u8>, NightingaleError> {
+    pub fn read_entry(&self, name: &str) -> Result<Vec<u8>, SabiaError> {
         let entry = self
             .manifest
             .entry(name)

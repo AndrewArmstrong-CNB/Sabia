@@ -12,10 +12,10 @@ use std::time::Duration;
 use serde::de::DeserializeOwned;
 use ureq::Agent;
 
-use crate::error::NightingaleError;
+use crate::error::SabiaError;
 use crate::source::StreamResponse;
 
-const PRODUCT: &str = "Nightingale";
+const PRODUCT: &str = "Sabia";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Clone)]
@@ -84,7 +84,7 @@ impl PlexClient {
         &self.base_url
     }
 
-    fn endpoint(&self, path: &str) -> Result<String, NightingaleError> {
+    fn endpoint(&self, path: &str) -> Result<String, SabiaError> {
         // Server-provided metadata/part keys must remain server-relative. Do
         // not allow an absolute key to turn this authenticated client into a
         // credential-forwarding proxy for another host.
@@ -93,7 +93,7 @@ impl PlexClient {
             || path.starts_with("//")
             || path_has_token(path)
         {
-            return Err(NightingaleError::Other(
+            return Err(SabiaError::Other(
                 "Plex returned an unsafe media path".into(),
             ));
         }
@@ -108,7 +108,7 @@ impl PlexClient {
         &self,
         path: &str,
         query: &[(&str, &str)],
-    ) -> Result<ureq::RequestBuilder<ureq::typestate::WithoutBody>, NightingaleError> {
+    ) -> Result<ureq::RequestBuilder<ureq::typestate::WithoutBody>, SabiaError> {
         let mut req = self
             .agent
             .get(self.endpoint(path)?)
@@ -128,26 +128,22 @@ impl PlexClient {
         stage: &'static str,
         path: &str,
         query: &[(&str, &str)],
-    ) -> Result<T, NightingaleError> {
+    ) -> Result<T, SabiaError> {
         let response = self
             .authed_get(path, query)?
             .call()
-            .map_err(|error| NightingaleError::plex(stage, error))?;
+            .map_err(|error| SabiaError::plex(stage, error))?;
         response
             .into_body()
             .read_json()
-            .map_err(|error| NightingaleError::plex(stage, error))
+            .map_err(|error| SabiaError::plex(stage, error))
     }
 
-    pub fn download_to_vec(
-        &self,
-        stage: &'static str,
-        path: &str,
-    ) -> Result<Vec<u8>, NightingaleError> {
+    pub fn download_to_vec(&self, stage: &'static str, path: &str) -> Result<Vec<u8>, SabiaError> {
         let response = self
             .authed_get(path, &[])?
             .call()
-            .map_err(|error| NightingaleError::plex(stage, error))?;
+            .map_err(|error| SabiaError::plex(stage, error))?;
         let mut body = response.into_body();
         let mut reader = body.as_reader();
         let mut bytes = Vec::new();
@@ -160,7 +156,7 @@ impl PlexClient {
         stage: &'static str,
         path: &str,
         dest: &Path,
-    ) -> Result<PathBuf, NightingaleError> {
+    ) -> Result<PathBuf, SabiaError> {
         if let Some(parent) = dest.parent() {
             std::fs::create_dir_all(parent)?;
         }
@@ -170,7 +166,7 @@ impl PlexClient {
         let response = self
             .authed_get(path, &[("download", "1")])?
             .call()
-            .map_err(|error| NightingaleError::plex(stage, error))?;
+            .map_err(|error| SabiaError::plex(stage, error))?;
         let temporary = dest.with_extension("part");
         {
             let mut body = response.into_body();
@@ -188,14 +184,14 @@ impl PlexClient {
         stage: &'static str,
         path: &str,
         range: Option<&str>,
-    ) -> Result<StreamResponse, NightingaleError> {
+    ) -> Result<StreamResponse, SabiaError> {
         let mut request = self.authed_get(path, &[])?;
         if let Some(range) = range {
             request = request.header("Range", range);
         }
         let response = request
             .call()
-            .map_err(|error| NightingaleError::plex(stage, error))?;
+            .map_err(|error| SabiaError::plex(stage, error))?;
 
         let status = response.status().as_u16();
         let header = |name: &str| -> Option<String> {
@@ -232,7 +228,7 @@ impl Read for StreamBody {
 }
 
 fn path_has_token(path: &str) -> bool {
-    let Ok(url) = url::Url::parse(&format!("http://nightingale.invalid/{path}")) else {
+    let Ok(url) = url::Url::parse(&format!("http://sabia.invalid/{path}")) else {
         return true;
     };
     url.query_pairs()

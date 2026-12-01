@@ -8,7 +8,7 @@ export function getPreloadedConfig(): AppConfig | undefined {
     return undefined;
   }
 
-  return window.__NIGHTINGALE_APP_CONFIG__;
+  return window.__SABIA_APP_CONFIG__;
 }
 
 export const loadConfig = async (): Promise<AppConfig> => {

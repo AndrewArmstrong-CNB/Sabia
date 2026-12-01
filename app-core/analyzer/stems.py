@@ -134,7 +134,7 @@ def separate_stems_uvr(audio_path: str, work_dir: str, models_dir: str) -> tuple
         progress(20, "Separating vocals from instrumentals...")
         output_files = separator.separate(load_path)
 
-    print(f"[nightingale:LOG] Separator outputs: {output_files}", flush=True)
+    print(f"[sabia:LOG] Separator outputs: {output_files}", flush=True)
 
     vocals = _resolve_separator_output(output_files, work_dir, "(Vocals)")
     instrumental = _resolve_separator_output(output_files, work_dir, "(Instrumental)")

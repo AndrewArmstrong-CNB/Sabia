@@ -7,10 +7,10 @@ import type { SongsMeta } from './types/SongsMeta';
 
 declare global {
   interface Window {
-    __NIGHTINGALE_APP_CONFIG__?: AppConfig;
-    __NIGHTINGALE_MEDIA_ENDPOINT__?: MediaEndpoint;
-    __NIGHTINGALE_SERVER_FLAGS__?: ServerFlags;
-    __NIGHTINGALE_SONGS_META__?: SongsMeta;
+    __SABIA_APP_CONFIG__?: AppConfig;
+    __SABIA_MEDIA_ENDPOINT__?: MediaEndpoint;
+    __SABIA_SERVER_FLAGS__?: ServerFlags;
+    __SABIA_SONGS_META__?: SongsMeta;
     webkitAudioContext?: typeof AudioContext;
   }
 }

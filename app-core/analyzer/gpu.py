@@ -57,7 +57,7 @@ def log_vram(tag: str) -> None:
     if not snap:
         return
     parts = [f"{key}={value}MiB" for key, value in snap.items()]
-    print(f"[nightingale:LOG] [vram:{tag}] " + " ".join(parts), flush=True)
+    print(f"[sabia:LOG] [vram:{tag}] " + " ".join(parts), flush=True)
 
 
 def reset_peak_stats() -> None:

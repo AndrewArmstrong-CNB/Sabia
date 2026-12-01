@@ -55,7 +55,7 @@ export const useLibrarySourceActions = () => {
   const rescanMutation = useRescan();
   const disconnectMutation = useDisconnectSource();
 
-  // When the operator pins the library folder (NIGHTINGALE_LIBRARY_PATH), the
+  // When the operator pins the library folder (SABIA_LIBRARY_PATH), the
   // source is configured server-side and picking one in-app is disabled.
   const { libraryPinned } = getServerFlags();
 

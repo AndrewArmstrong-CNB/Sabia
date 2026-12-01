@@ -124,7 +124,7 @@ def qwen_align(raw_segments, audio, language: str, device: str) -> dict:
 
             dtype = _pick_dtype(device)
             print(
-                f"[nightingale:LOG] Loading Qwen forced aligner on {device} ({dtype})",
+                f"[sabia:LOG] Loading Qwen forced aligner on {device} ({dtype})",
                 flush=True,
             )
             processor = AutoProcessor.from_pretrained(QWEN_MODEL_ID)
@@ -186,7 +186,7 @@ def qwen_align(raw_segments, audio, language: str, device: str) -> dict:
         aligned_segments.append(out_seg)
 
     print(
-        f"[nightingale:LOG] Qwen alignment: {len(todo)}/{len(prepared)} segments aligned, "
+        f"[sabia:LOG] Qwen alignment: {len(todo)}/{len(prepared)} segments aligned, "
         f"{total_tokens} tokens (lang={language})",
         flush=True,
     )
@@ -211,7 +211,7 @@ def qwen_align_with_cpu_fallback(raw_segments, audio, language: str, pre_align_c
         if device == "cpu" or not is_oom:
             raise
         print(
-            f"[nightingale:LOG] Qwen alignment OOM on {device}, retrying on CPU",
+            f"[sabia:LOG] Qwen alignment OOM on {device}, retrying on CPU",
             flush=True,
         )
         if pre_align_cleanup:

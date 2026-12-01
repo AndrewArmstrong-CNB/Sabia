@@ -194,7 +194,7 @@ impl Ctx {
             .host_str()
             .ok_or_else(|| fail(StatusCode::BAD_REQUEST, "unknown host"))?;
         WebauthnBuilder::new(rp_id, &origin)
-            .and_then(|builder| builder.rp_name("Nightingale").build())
+            .and_then(|builder| builder.rp_name("Sabia").build())
             .map_err(|e| {
                 tracing::warn!("passkeys unavailable for this origin: {e}");
                 fail(
@@ -270,7 +270,7 @@ fn totp_for(secret: &str, account: &str) -> Option<TOTP> {
         1,
         30,
         bytes,
-        Some("Nightingale".to_string()),
+        Some("Sabia".to_string()),
         account.to_string(),
     )
     .ok()

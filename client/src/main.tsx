@@ -12,16 +12,16 @@ import { AuthGate } from '@/features/auth/auth-gate';
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 /**
- * Tauri injects `window.__NIGHTINGALE_*` ahead of script execution via the
+ * Tauri injects `window.__SABIA_*` ahead of script execution via the
  * main webview's `initialization_script`; dynamically created webviews fetch
  * the media endpoint before React mounts. The web target gets its payload from
  * `/api/bootstrap` and also seeds the globals before mounting.
  */
 async function loadBootstrap(): Promise<void> {
   if (isTauri) {
-    if (!window.__NIGHTINGALE_MEDIA_ENDPOINT__) {
+    if (!window.__SABIA_MEDIA_ENDPOINT__) {
       try {
-        window.__NIGHTINGALE_MEDIA_ENDPOINT__ = await getMediaEndpoint();
+        window.__SABIA_MEDIA_ENDPOINT__ = await getMediaEndpoint();
       } catch {}
     }
     return;
@@ -34,9 +34,9 @@ async function loadBootstrap(): Promise<void> {
     }
     const data: unknown = await res.json();
     const bootstrap = webBootstrapSchema.parse(data);
-    window.__NIGHTINGALE_APP_CONFIG__ = bootstrap.config;
-    window.__NIGHTINGALE_SONGS_META__ = bootstrap.songsMeta;
-    window.__NIGHTINGALE_SERVER_FLAGS__ = {
+    window.__SABIA_APP_CONFIG__ = bootstrap.config;
+    window.__SABIA_SONGS_META__ = bootstrap.songsMeta;
+    window.__SABIA_SERVER_FLAGS__ = {
       dataPathPinned: Boolean(bootstrap.dataPathPinned),
       libraryPinned: Boolean(bootstrap.libraryPinned),
     };

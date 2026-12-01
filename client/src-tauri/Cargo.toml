@@ -1,7 +1,7 @@
 [package]
-name = "Nightingale"
+name = "Sabia"
 version = "1.4.1"
-description = "Nightingale — Karaoke from your music library."
+description = "Sabia — Karaoke from your music library."
 authors = ["rzru <rzzzzru@gmail.com>"]
 license = "GPL-3.0"
 edition = "2021"

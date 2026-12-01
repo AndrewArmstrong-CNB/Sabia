@@ -12,18 +12,18 @@ Set these on the server (`.env`, Docker `environment:`, or flags):
 
 | Variable | Purpose |
 | --- | --- |
-| `NIGHTINGALE_AUTH=true` | Require a login for the web app, commands, media, and the live WebSocket. |
-| `NIGHTINGALE_PUBLIC_URL` | The address people type in the browser, such as `https://karaoke.example.com`. Passkeys are tied to its hostname, and the session cookie is marked `Secure` when it starts with `https://`. |
-| `NIGHTINGALE_TRUSTED_PROXIES` | Comma-separated IPs or CIDRs of your reverse proxy, such as `172.18.0.0/16`. Only these addresses are believed when they send `X-Forwarded-For`, `X-Forwarded-Proto`, and `X-Forwarded-Host`. |
+| `SABIA_AUTH=true` | Require a login for the web app, commands, media, and the live WebSocket. |
+| `SABIA_PUBLIC_URL` | The address people type in the browser, such as `https://karaoke.example.com`. Passkeys are tied to its hostname, and the session cookie is marked `Secure` when it starts with `https://`. |
+| `SABIA_TRUSTED_PROXIES` | Comma-separated IPs or CIDRs of your reverse proxy, such as `172.18.0.0/16`. Only these addresses are believed when they send `X-Forwarded-For`, `X-Forwarded-Proto`, and `X-Forwarded-Host`. |
 
-Without `NIGHTINGALE_TRUSTED_PROXIES`, forwarded headers are ignored, so every visitor looks like it comes from the proxy. Failed-login limits then count all users together and the cookie is not marked `Secure`.
+Without `SABIA_TRUSTED_PROXIES`, forwarded headers are ignored, so every visitor looks like it comes from the proxy. Failed-login limits then count all users together and the cookie is not marked `Secure`.
 
 ## First start
 
 While no account exists, the server logs a one-time **setup code**:
 
 ```bash
-docker logs nightingale 2>&1 | grep "setup code"
+docker logs sabia 2>&1 | grep "setup code"
 ```
 
 Open the app, enter the code, and choose the administrator username and password (at least 10 characters). Only someone who can read the server log can create the first account.
@@ -44,7 +44,7 @@ A paired phone gets a limited session: the queue, playback controls, and album a
 
 On the phone page, each phone chooses its own profile from the profiles of the user who showed the QR, or adds a new one there. The choice belongs to that phone, so friends sharing one QR do not overwrite each other. Songs a phone adds to the queue are credited to its profile, and when the song starts, the title screen and a short banner show who queued it.
 
-The QR points at `NIGHTINGALE_PUBLIC_URL` when you set it, which is what you want behind a reverse proxy. Anyone who can see the QR can join the queue as you until the code expires, so show it only to people you trust.
+The QR points at `SABIA_PUBLIC_URL` when you set it, which is what you want behind a reverse proxy. Anyone who can see the QR can join the queue as you until the code expires, so show it only to people you trust.
 
 ## Second factor and passkeys
 
@@ -58,11 +58,11 @@ Passkeys need a browser that supports them and an `https://` address (or `localh
 ## Nginx Proxy Manager
 
 1. **Hosts → Proxy Hosts → Add Proxy Host**.
-2. Domain name: your public name. Scheme: `http`. Forward hostname/IP: the Nightingale container (or host) and its port, `64448` for the Compose example.
+2. Domain name: your public name. Scheme: `http`. Forward hostname/IP: the Sabiá container (or host) and its port, `64448` for the Compose example.
 3. Turn on **Websockets Support**. The playback screen and live updates need it.
 4. On the **SSL** tab, request a certificate and turn on **Force SSL**.
-5. Set `NIGHTINGALE_PUBLIC_URL` to the same `https://` address.
-6. Set `NIGHTINGALE_TRUSTED_PROXIES` to the proxy's address as Nightingale sees it. In Docker, put both containers on one network and use that network's subnet (`docker network inspect <network>`). Keep the range as small as you can.
+5. Set `SABIA_PUBLIC_URL` to the same `https://` address.
+6. Set `SABIA_TRUSTED_PROXIES` to the proxy's address as Sabiá sees it. In Docker, put both containers on one network and use that network's subnet (`docker network inspect <network>`). Keep the range as small as you can.
 7. Optional, for large background uploads: add `client_max_body_size 100m;` under **Advanced → Custom Nginx Configuration**.
 
 Nginx Proxy Manager already sends `Host`, `X-Forwarded-For`, and `X-Forwarded-Proto`. Caddy and Traefik forward the same headers by default.

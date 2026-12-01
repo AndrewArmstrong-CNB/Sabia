@@ -33,7 +33,7 @@ In browser playback mode where each song opens in its own playback window (the *
 The address mirrors how you reached the app, so the phone talks to the same door your browser used:
 
 - An IP address or real DNS name in the address bar is kept as it is.
-- The bare hostname is swapped for the machine's LAN address when it is something phones struggle with (`nightingale.local`, `localhost`, single-label names).
+- The bare hostname is swapped for the machine's LAN address when it is something phones struggle with (`sabia.local`, `localhost`, single-label names).
 - The link is always plain `http://`. The installer's HTTPS uses a local CA that phones flag as insecure, and a phone needs no secure context to sit in the queue, so the QR never hands out a warning screen. The port follows the request: a container mapping keeps the published port (`64448` in the Compose example), and visiting over `https://` falls back to the proxy's HTTP port (`80`).
 - If your phones should use a real HTTPS address instead, pin it with the override below.
 - If the server listens only on loopback and nothing proxies it, the app shows no address at all instead of a link no phone can open. Put a proxy in front, bind to the LAN, or pin the address.
@@ -46,7 +46,7 @@ Browsing through `localhost` cannot reveal the address phones should use, which 
 Some setups cannot be described by a LAN address, for example a Docker container browsing through `localhost`, a proxy in front of a loopback bind, or a VPN-only interface. Pin it instead:
 
 ```bash
-NIGHTINGALE_REMOTE_URL=http://192.168.1.10:64448
+SABIA_REMOTE_URL=http://192.168.1.10:64448
 ```
 
 or, for the server binary:
@@ -64,7 +64,7 @@ server --remote-url http://192.168.1.10:64448
 
 ## Security
 
-Anyone who can scan the code can manage the queue and the playback controls above. To invalidate existing links, quit Nightingale and delete `remote-control.json` from the data folder; a new token is generated on the next start.
+Anyone who can scan the code can manage the queue and the playback controls above. To invalidate existing links, quit Sabiá and delete `remote-control.json` from the data folder; a new token is generated on the next start.
 
 On desktop, the phone page is served by a small LAN listener that only answers with the queue page, its album art, and the commands the queue needs — it is not the app's normal command or media surface. Self-hosted mode already answers its full API to anything on the LAN, and the queue link does not widen that; treat a self-hosted install like any other unauthenticated service on your network.
 

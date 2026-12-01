@@ -12,7 +12,7 @@ use std::path::PathBuf;
 
 use crate::cache::CacheDir;
 use crate::config::{AppConfig, LibrarySource};
-use crate::error::NightingaleError;
+use crate::error::SabiaError;
 use crate::library_db;
 use crate::song::Song;
 
@@ -73,21 +73,17 @@ pub trait MediaSource: Send + Sync {
     /// - removing entries that no longer exist upstream
     /// - updating `library_meta` with the active label + total count
     /// - bailing out when the scan generation has been bumped
-    fn scan(&self, ctx: &ScanContext<'_>) -> Result<(), NightingaleError>;
+    fn scan(&self, ctx: &ScanContext<'_>) -> Result<(), SabiaError>;
 
     /// Refresh source-owned metadata without touching analysis state or identity.
-    fn refresh_metadata(&self, song: &mut Song, cache: &CacheDir) -> Result<(), NightingaleError>;
+    fn refresh_metadata(&self, song: &mut Song, cache: &CacheDir) -> Result<(), SabiaError>;
 
     /// Make sure the song's source file is present on disk and return a path
     /// the analyzer (ffmpeg + Python) or the player can read. For `LocalFile`
     /// origins this just hands `song.path` back; remote sources download to
     /// cache. Audio and video go through the same code path — Jellyfin
     /// doesn't distinguish them, so neither do we.
-    fn ensure_local_media(
-        &self,
-        song: &Song,
-        cache: &CacheDir,
-    ) -> Result<PathBuf, NightingaleError>;
+    fn ensure_local_media(&self, song: &Song, cache: &CacheDir) -> Result<PathBuf, SabiaError>;
 
     /// Open an authenticated, range-aware HTTP stream to this song's bytes
     /// on the upstream server. Used by the local media server to proxy
@@ -102,7 +98,7 @@ pub trait MediaSource: Send + Sync {
         &self,
         _song: &Song,
         _range: Option<&str>,
-    ) -> Result<Option<StreamResponse>, NightingaleError> {
+    ) -> Result<Option<StreamResponse>, SabiaError> {
         Ok(None)
     }
 }
@@ -140,13 +136,13 @@ pub(crate) fn flush_batch(batch: &mut Vec<Song>, generation: u64) {
 }
 
 /// Resolve the configured library source, if any.
-pub fn active_source() -> Result<Option<Box<dyn MediaSource>>, NightingaleError> {
+pub fn active_source() -> Result<Option<Box<dyn MediaSource>>, SabiaError> {
     active_source_from_config(&AppConfig::load())
 }
 
 pub(crate) fn active_source_from_config(
     config: &AppConfig,
-) -> Result<Option<Box<dyn MediaSource>>, NightingaleError> {
+) -> Result<Option<Box<dyn MediaSource>>, SabiaError> {
     let Some(src) = config.library_source.as_ref() else {
         return Ok(None);
     };
@@ -154,17 +150,17 @@ pub(crate) fn active_source_from_config(
         LibrarySource::Folder { path } => Ok(Some(Box::new(FolderSource::new(path.clone())))),
         LibrarySource::Jellyfin { .. } => {
             let auth = JellyfinAuth::from_source(src)
-                .ok_or_else(|| NightingaleError::Other("invalid jellyfin source".into()))?;
+                .ok_or_else(|| SabiaError::Other("invalid jellyfin source".into()))?;
             Ok(Some(Box::new(JellyfinSource::new(auth))))
         }
         LibrarySource::Navidrome { .. } => {
             let auth = NavidromeAuth::from_source(src)
-                .ok_or_else(|| NightingaleError::Other("invalid navidrome source".into()))?;
+                .ok_or_else(|| SabiaError::Other("invalid navidrome source".into()))?;
             Ok(Some(Box::new(NavidromeSource::new(auth))))
         }
         LibrarySource::Plex { .. } => {
             let auth = PlexAuth::from_source(src)
-                .ok_or_else(|| NightingaleError::Other("invalid plex source".into()))?;
+                .ok_or_else(|| SabiaError::Other("invalid plex source".into()))?;
             Ok(Some(Box::new(PlexSource::new(auth))))
         }
     }

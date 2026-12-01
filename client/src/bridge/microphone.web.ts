@@ -41,7 +41,7 @@ class MicProcessor extends AudioWorkletProcessor {
     return true;
   }
 }
-registerProcessor("nightingale-mic-processor", MicProcessor);
+registerProcessor("sabia-mic-processor", MicProcessor);
 `;
 
 type ActiveCapture = {
@@ -79,7 +79,7 @@ const initialMonitorGain = (): number => {
   if (typeof window === 'undefined') {
     return DEFAULT_MONITOR_GAIN;
   }
-  const cfg = window.__NIGHTINGALE_APP_CONFIG__;
+  const cfg = window.__SABIA_APP_CONFIG__;
   const raw = cfg?.mic_monitor_gain;
   if (raw === null || raw === undefined) {
     return DEFAULT_MONITOR_GAIN;
@@ -220,7 +220,7 @@ const startCaptureInternal = async (
   await context.audioWorklet.addModule(ensureWorkletUrl());
 
   const source = context.createMediaStreamSource(stream);
-  const node = new AudioWorkletNode(context, 'nightingale-mic-processor', {
+  const node = new AudioWorkletNode(context, 'sabia-mic-processor', {
     numberOfInputs: 1,
     numberOfOutputs: 0,
     processorOptions: { chunkSize: SAMPLE_CHUNK },

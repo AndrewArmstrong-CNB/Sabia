@@ -9,7 +9,7 @@
 //! Implementation: ChaCha20-Poly1305 AEAD with a 256-bit key derived from
 //! either the OS machine identifier (`/etc/machine-id`, `IOPlatformUUID`,
 //! `MachineGuid`) or — when none is available — a key file persisted at
-//! `nightingale_dir()/.secret_seed` with `0600` perms. The key is derived via
+//! `sabia_dir()/.secret_seed` with `0600` perms. The key is derived via
 //! Blake3's KDF mode with a fixed context string.
 //!
 //! On-disk envelope (a single string): `enc:v1:<base64(nonce(12) || ct(...))>`.
@@ -25,9 +25,9 @@ use base64::engine::general_purpose::STANDARD_NO_PAD as B64;
 use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{ChaCha20Poly1305, Key, Nonce};
 
-use crate::cache::default_nightingale_dir;
+use crate::cache::default_sabia_dir;
 
-const KDF_CONTEXT: &str = "nightingale 2026-05 secret-v1";
+const KDF_CONTEXT: &str = "sabia 2026-05 secret-v1";
 const ENVELOPE_PREFIX: &str = "enc:v1:";
 
 /// Encrypt `plain` into the on-disk envelope format. Empty strings round-trip
@@ -88,7 +88,7 @@ fn machine_seed() -> String {
     if let Some(id) = read_machine_id() {
         return id;
     }
-    read_or_create_keyfile().unwrap_or_else(|_| "nightingale-fallback-seed".to_string())
+    read_or_create_keyfile().unwrap_or_else(|_| "sabia-fallback-seed".to_string())
 }
 
 #[cfg(target_os = "linux")]
@@ -154,7 +154,7 @@ fn read_machine_id() -> Option<String> {
 }
 
 fn keyfile_path() -> PathBuf {
-    default_nightingale_dir().join(".secret_seed")
+    default_sabia_dir().join(".secret_seed")
 }
 
 fn read_or_create_keyfile() -> std::io::Result<String> {

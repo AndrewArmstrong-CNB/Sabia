@@ -9,7 +9,7 @@ use crate::state::AppState;
 
 /// Cookie the phone receives after a valid `?t=` link, so assets, XHR, and the
 /// WebSocket handshake are authorised without repeating the token in URLs.
-pub(crate) const COOKIE: &str = "nightingale_remote";
+pub(crate) const COOKIE: &str = "sabia_remote";
 
 /// Commands the phone surface may dispatch. Everything else in `app-api` stays
 /// host-only: the desktop adapter mounts this router without `/api/cmd` for any
@@ -77,7 +77,7 @@ pub(crate) async fn require_token(
 
 fn header_token(headers: &header::HeaderMap) -> Option<&str> {
     headers
-        .get("x-nightingale-token")
+        .get("x-sabia-token")
         .and_then(|value| value.to_str().ok())
 }
 

@@ -26,7 +26,7 @@ use ts_rs::TS;
 
 use crate::cache::CacheDir;
 use crate::config::{AppConfig, LibrarySource};
-use crate::error::NightingaleError;
+use crate::error::SabiaError;
 use crate::library_db::{self, PlaylistDefinition, PlaylistSongKeyKind};
 use crate::song::{Song, SongOrigin};
 
@@ -136,7 +136,7 @@ impl JellyfinSource {
         &self,
         start_index: usize,
         parent_id: Option<&str>,
-    ) -> Result<ItemQueryResult, NightingaleError> {
+    ) -> Result<ItemQueryResult, SabiaError> {
         let path = format!("/Users/{}/Items", self.auth.user_id);
         let limit = PAGE_SIZE.to_string();
         let start = start_index.to_string();
@@ -155,7 +155,7 @@ impl JellyfinSource {
         self.client.get_json("list items", &path, &query)
     }
 
-    fn fetch_item(&self, item_id: &str) -> Result<JellyfinItem, NightingaleError> {
+    fn fetch_item(&self, item_id: &str) -> Result<JellyfinItem, SabiaError> {
         let path = format!(
             "/Users/{}/Items/{}",
             urlencoding::encode(&self.auth.user_id),
@@ -174,7 +174,7 @@ impl JellyfinSource {
         folder_label: &str,
         ctx: &ScanContext<'_>,
         state: &mut JellyfinScanState,
-    ) -> Result<(), NightingaleError> {
+    ) -> Result<(), SabiaError> {
         let mut start_index = 0usize;
         let mut parent_total = 0usize;
 
@@ -246,7 +246,7 @@ impl JellyfinSource {
         Ok(())
     }
 
-    fn fetch_playlists(&self) -> Result<Vec<PlaylistDefinition>, NightingaleError> {
+    fn fetch_playlists(&self) -> Result<Vec<PlaylistDefinition>, SabiaError> {
         let path = format!("/Users/{}/Items", self.auth.user_id);
         let result: ItemQueryResult = self.client.get_json(
             "list playlists",
@@ -399,12 +399,12 @@ impl JellyfinSource {
         Some(cover_path)
     }
 
-    fn download_source(&self, song: &Song, cache: &CacheDir) -> Result<PathBuf, NightingaleError> {
+    fn download_source(&self, song: &Song, cache: &CacheDir) -> Result<PathBuf, SabiaError> {
         let SongOrigin::Jellyfin {
             item_id, container, ..
         } = &song.origin
         else {
-            return Err(NightingaleError::Other(
+            return Err(SabiaError::Other(
                 "download_source called on non-Jellyfin song".into(),
             ));
         };
@@ -427,7 +427,7 @@ impl JellyfinSource {
         &self,
         item_id: &str,
         range: Option<&str>,
-    ) -> Result<StreamResponse, NightingaleError> {
+    ) -> Result<StreamResponse, SabiaError> {
         let path = format!("/Videos/{}/stream", urlencoding::encode(item_id));
         self.download_client
             .open_stream("stream video", &path, &[("static", "true")], range)
@@ -443,7 +443,7 @@ impl MediaSource for JellyfinSource {
         format!("Jellyfin: {}", self.client.base_url())
     }
 
-    fn scan(&self, ctx: &ScanContext<'_>) -> Result<(), NightingaleError> {
+    fn scan(&self, ctx: &ScanContext<'_>) -> Result<(), SabiaError> {
         let folder_label = self.label();
         let mut state = JellyfinScanState {
             known: library_db::remote::load_remote_item_ids(ORIGIN_KIND).unwrap_or_default(),
@@ -505,13 +505,13 @@ impl MediaSource for JellyfinSource {
         Ok(())
     }
 
-    fn refresh_metadata(&self, song: &mut Song, cache: &CacheDir) -> Result<(), NightingaleError> {
+    fn refresh_metadata(&self, song: &mut Song, cache: &CacheDir) -> Result<(), SabiaError> {
         let (item_id, current_tag) = match &song.origin {
             SongOrigin::Jellyfin {
                 item_id, cover_tag, ..
             } => (item_id.clone(), cover_tag.clone()),
             _ => {
-                return Err(NightingaleError::Other(
+                return Err(SabiaError::Other(
                     "Jellyfin source asked to refresh a non-Jellyfin song".into(),
                 ));
             }
@@ -524,10 +524,10 @@ impl MediaSource for JellyfinSource {
             .filter(|tag| !tag.is_empty());
         let retained = retained_cover(song, next_tag == current_tag);
         let refreshed = self.build_song(&item, cache, retained).ok_or_else(|| {
-            NightingaleError::Other(format!("Jellyfin item {item_id} has no usable metadata"))
+            SabiaError::Other(format!("Jellyfin item {item_id} has no usable metadata"))
         })?;
         if next_tag.is_some() && refreshed.album_art_path.is_none() {
-            return Err(NightingaleError::Other(format!(
+            return Err(SabiaError::Other(format!(
                 "failed fetching Jellyfin cover for {item_id}"
             )));
         }
@@ -535,11 +535,7 @@ impl MediaSource for JellyfinSource {
         Ok(())
     }
 
-    fn ensure_local_media(
-        &self,
-        song: &Song,
-        cache: &CacheDir,
-    ) -> Result<PathBuf, NightingaleError> {
+    fn ensure_local_media(&self, song: &Song, cache: &CacheDir) -> Result<PathBuf, SabiaError> {
         // Once `path` points at a real on-disk file (post-rekey, or a previous
         // download that didn't get rekeyed yet) hand it straight back.
         if song.path.is_file() {
@@ -552,7 +548,7 @@ impl MediaSource for JellyfinSource {
         &self,
         song: &Song,
         range: Option<&str>,
-    ) -> Result<Option<StreamResponse>, NightingaleError> {
+    ) -> Result<Option<StreamResponse>, SabiaError> {
         let SongOrigin::Jellyfin { item_id, .. } = &song.origin else {
             return Ok(None);
         };
@@ -621,7 +617,7 @@ pub fn login(
     username: &str,
     password: &str,
     device_id: Option<String>,
-) -> Result<JellyfinLoginResult, NightingaleError> {
+) -> Result<JellyfinLoginResult, SabiaError> {
     let server_url = trim_base_url(base_url);
     let device_id = device_id.unwrap_or_else(generate_device_id);
 
@@ -649,7 +645,7 @@ pub fn login(
         .as_ref()
         .map(|u| u.id.clone())
         .filter(|s| !s.is_empty())
-        .ok_or_else(|| NightingaleError::Other("Jellyfin login: missing user.Id".into()))?;
+        .ok_or_else(|| SabiaError::Other("Jellyfin login: missing user.Id".into()))?;
     let resolved_username = auth
         .user
         .as_ref()
@@ -683,7 +679,7 @@ pub fn login(
 fn fetch_libraries(
     client: &JellyfinClient,
     user_id: &str,
-) -> Result<Vec<JellyfinLibrary>, NightingaleError> {
+) -> Result<Vec<JellyfinLibrary>, SabiaError> {
     let path = format!("/Users/{}/Views", urlencoding::encode(user_id));
     let result: ItemQueryResult = client.get_json("list libraries", &path, &[])?;
     Ok(result
@@ -708,7 +704,7 @@ struct PublicInfo {
     id: Option<String>,
 }
 
-fn fetch_public_info(client: &JellyfinClient) -> Result<PublicInfo, NightingaleError> {
+fn fetch_public_info(client: &JellyfinClient) -> Result<PublicInfo, SabiaError> {
     client.get_json("server info", "/System/Info/Public", &[])
 }
 
@@ -768,7 +764,7 @@ pub fn ping_current() -> JellyfinHealth {
 
 fn generate_device_id() -> String {
     // Cheap UUID-ish identifier — Blake3 over current time + os random is
-    // plenty unique for a "this is the same Nightingale install" tag, and
+    // plenty unique for a "this is the same Sabia install" tag, and
     // saves us pulling in `uuid` for this one call site.
     use std::time::{SystemTime, UNIX_EPOCH};
     let nanos = SystemTime::now()

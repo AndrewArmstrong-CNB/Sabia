@@ -18,7 +18,7 @@ type Args = {
  *
  *  - Tauri Linux build: no bundler-supported auto-update, user downloads
  *    the next release tarball from GitHub.
- *  - Self-hosted web build: nightingale runs as a service on a host the
+ *  - Self-hosted web build: sabia runs as a service on a host the
  *    user controls; updating means SSHing in and re-running the install
  *    script (which already preserves data / config / library).
  *
@@ -76,7 +76,8 @@ const selfHostedWebView = ({ ctx, onClose, onOpenSelfHostedDocs }: SelfHostedArg
         {t('updates.unsupported.youReUsingASelfDescription', { value1: CURRENT_VERSION })}
       </InfoLine>
       <pre className="rounded-md bg-muted px-3 py-2 text-[0.7rem] font-mono leading-relaxed whitespace-pre-wrap break-all">
-        curl -fsSL https://raw.githubusercontent.com/rzru/nightingale/main/scripts/install.sh | bash
+        curl -fsSL
+        https://raw.githubusercontent.com/AndrewArmstrong-CNB/sabia/main/scripts/install.sh | bash
       </pre>
     </div>
   ),

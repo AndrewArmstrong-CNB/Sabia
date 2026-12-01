@@ -9,16 +9,16 @@ use crate::state::AppState;
 pub(crate) struct Bootstrap {
     config: AppConfig,
     songs_meta: app_core::SongsMeta,
-    /// The data folder is fixed by the operator (via `NIGHTINGALE_DATA_PATH`),
+    /// The data folder is fixed by the operator (via `SABIA_DATA_PATH`),
     /// so the setup wizard hides the data-folder picker.
     data_path_pinned: bool,
     /// The library folder is fixed by the operator (via
-    /// `NIGHTINGALE_LIBRARY_PATH`), so the UI hides the folder-select action.
+    /// `SABIA_LIBRARY_PATH`), so the UI hides the folder-select action.
     library_pinned: bool,
 }
 
 /// Replaces the `initialization_script` Tauri injects on window creation:
-/// the web client awaits this once and seeds `window.__NIGHTINGALE_*` from
+/// the web client awaits this once and seeds `window.__SABIA_*` from
 /// the response before mounting React.
 pub(crate) async fn handle(State(state): State<AppState>) -> Json<Bootstrap> {
     let config = AppConfig::load();

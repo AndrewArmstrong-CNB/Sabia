@@ -2,7 +2,7 @@
 title: UltraStar Deluxe
 ---
 
-Nightingale can play [UltraStar Deluxe](https://usdx.eu/) songs directly from your library, using the pitch and lyric data shipped with each song instead of running its own analyzer. This support is **experimental**.
+Sabiá can play [UltraStar Deluxe](https://usdx.eu/) songs directly from your library, using the pitch and lyric data shipped with each song instead of running its own analyzer. This support is **experimental**.
 
 ## How songs are detected
 
@@ -32,7 +32,7 @@ All sibling paths are resolved relative to the folder containing the `.txt`. If 
 
 ## Supported tags
 
-Nightingale reads the following header tags. Anything else is ignored:
+Sabiá reads the following header tags. Anything else is ignored:
 
 | Tag | Required | Notes |
 |---|---|---|

@@ -6,7 +6,7 @@ use diesel::QueryResult;
 use diesel::prelude::*;
 use diesel::sqlite::SqliteConnection;
 
-use crate::error::NightingaleError;
+use crate::error::SabiaError;
 use crate::song::{Song, TranscriptSource};
 
 use super::connection::{with_conn, with_conn_mut};
@@ -33,7 +33,7 @@ struct NewSongRow {
 }
 
 impl NewSongRow {
-    fn from_song(song: &Song) -> Result<Self, NightingaleError> {
+    fn from_song(song: &Song) -> Result<Self, SabiaError> {
         Ok(Self {
             path: song.path.to_string_lossy().into_owned(),
             file_hash: song.file_hash.clone(),
@@ -55,7 +55,7 @@ impl NewSongRow {
     }
 }
 
-pub(crate) fn song_to_payload(song: &Song) -> Result<String, NightingaleError> {
+pub(crate) fn song_to_payload(song: &Song) -> Result<String, SabiaError> {
     Ok(serde_json::to_string(song)?)
 }
 
@@ -68,7 +68,7 @@ pub(crate) fn transcript_source_to_db(t: Option<TranscriptSource>) -> Option<Str
     })
 }
 
-fn deserialize_songs(payloads: Vec<String>) -> Result<Vec<Song>, NightingaleError> {
+fn deserialize_songs(payloads: Vec<String>) -> Result<Vec<Song>, SabiaError> {
     payloads
         .into_iter()
         .map(|payload| Ok(serde_json::from_str(&payload)?))
@@ -82,7 +82,7 @@ fn insert_song_row(conn: &mut SqliteConnection, row: &NewSongRow) -> QueryResult
     Ok(())
 }
 
-pub(crate) fn read_library_meta() -> Result<(String, usize), NightingaleError> {
+pub(crate) fn read_library_meta() -> Result<(String, usize), SabiaError> {
     with_conn(|conn| {
         let (folder, scan_count) = library_meta::table
             .find(1_i64)
@@ -92,7 +92,7 @@ pub(crate) fn read_library_meta() -> Result<(String, usize), NightingaleError> {
     })
 }
 
-pub(crate) fn update_library_meta(folder: &str, scan_count: usize) -> Result<(), NightingaleError> {
+pub(crate) fn update_library_meta(folder: &str, scan_count: usize) -> Result<(), SabiaError> {
     with_conn_mut(|conn| {
         diesel::update(library_meta::table.find(1_i64))
             .set((
@@ -104,7 +104,7 @@ pub(crate) fn update_library_meta(folder: &str, scan_count: usize) -> Result<(),
     })
 }
 
-pub(crate) fn load_song_path_strings() -> Result<HashSet<String>, NightingaleError> {
+pub(crate) fn load_song_path_strings() -> Result<HashSet<String>, SabiaError> {
     with_conn(|conn| {
         Ok(songs::table
             .select(songs::path)
@@ -114,7 +114,7 @@ pub(crate) fn load_song_path_strings() -> Result<HashSet<String>, NightingaleErr
     })
 }
 
-pub(super) fn append_songs(input: &[Song]) -> Result<(), NightingaleError> {
+pub(super) fn append_songs(input: &[Song]) -> Result<(), SabiaError> {
     if input.is_empty() {
         return Ok(());
     }
@@ -123,7 +123,7 @@ pub(super) fn append_songs(input: &[Song]) -> Result<(), NightingaleError> {
         .map(NewSongRow::from_song)
         .collect::<Result<Vec<_>, _>>()?;
     with_conn_mut(|conn| {
-        conn.transaction::<_, NightingaleError, _>(|conn| {
+        conn.transaction::<_, SabiaError, _>(|conn| {
             for row in &rows {
                 insert_song_row(conn, row)?;
             }
@@ -132,10 +132,7 @@ pub(super) fn append_songs(input: &[Song]) -> Result<(), NightingaleError> {
     })
 }
 
-pub(crate) fn append_songs_for_scan(
-    input: &[Song],
-    generation: u64,
-) -> Result<(), NightingaleError> {
+pub(crate) fn append_songs_for_scan(input: &[Song], generation: u64) -> Result<(), SabiaError> {
     if input.is_empty() || !scan_generation_is_current(generation) {
         return Ok(());
     }
@@ -163,13 +160,13 @@ pub(crate) fn append_songs_for_scan(
     })
 }
 
-pub(crate) fn replace_all_songs_sorted(input: &[Song]) -> Result<(), NightingaleError> {
+pub(crate) fn replace_all_songs_sorted(input: &[Song]) -> Result<(), SabiaError> {
     let rows = input
         .iter()
         .map(NewSongRow::from_song)
         .collect::<Result<Vec<_>, _>>()?;
     with_conn_mut(|conn| {
-        conn.transaction::<_, NightingaleError, _>(|conn| {
+        conn.transaction::<_, SabiaError, _>(|conn| {
             diesel::delete(songs::table).execute(conn)?;
             for row in &rows {
                 insert_song_row(conn, row)?;
@@ -179,7 +176,7 @@ pub(crate) fn replace_all_songs_sorted(input: &[Song]) -> Result<(), Nightingale
     })
 }
 
-pub(crate) fn delete_songs_not_in_paths(paths: &[String]) -> Result<(), NightingaleError> {
+pub(crate) fn delete_songs_not_in_paths(paths: &[String]) -> Result<(), SabiaError> {
     with_conn_mut(|conn| {
         if paths.is_empty() {
             diesel::delete(songs::table).execute(conn)?;
@@ -190,7 +187,7 @@ pub(crate) fn delete_songs_not_in_paths(paths: &[String]) -> Result<(), Nighting
     })
 }
 
-pub(crate) fn load_song_by_hash(file_hash: &str) -> Result<Option<Song>, NightingaleError> {
+pub(crate) fn load_song_by_hash(file_hash: &str) -> Result<Option<Song>, SabiaError> {
     with_conn(|conn| {
         let payload = songs::table
             .filter(songs::file_hash.eq(file_hash))
@@ -198,12 +195,12 @@ pub(crate) fn load_song_by_hash(file_hash: &str) -> Result<Option<Song>, Nightin
             .first::<String>(conn)
             .optional()?;
         payload
-            .map(|payload| serde_json::from_str(&payload).map_err(NightingaleError::from))
+            .map(|payload| serde_json::from_str(&payload).map_err(SabiaError::from))
             .transpose()
     })
 }
 
-pub(crate) fn load_songs_by_hashes(file_hashes: &[String]) -> Result<Vec<Song>, NightingaleError> {
+pub(crate) fn load_songs_by_hashes(file_hashes: &[String]) -> Result<Vec<Song>, SabiaError> {
     if file_hashes.is_empty() {
         return Ok(Vec::new());
     }
@@ -220,10 +217,10 @@ pub(crate) fn rekey_song(
     old_hash: &str,
     new_hash: &str,
     new_song: &Song,
-) -> Result<(), NightingaleError> {
+) -> Result<(), SabiaError> {
     let row = NewSongRow::from_song(new_song)?;
     with_conn_mut(|conn| {
-        conn.transaction::<_, NightingaleError, _>(|conn| {
+        conn.transaction::<_, SabiaError, _>(|conn| {
             diesel::update(songs::table.filter(songs::file_hash.eq(old_hash)))
                 .set((
                     songs::file_hash.eq(new_hash),
@@ -251,7 +248,7 @@ pub(crate) fn rekey_song(
     })
 }
 
-pub(crate) fn update_song_fields(file_hash: &str, song: &Song) -> Result<(), NightingaleError> {
+pub(crate) fn update_song_fields(file_hash: &str, song: &Song) -> Result<(), SabiaError> {
     let row = NewSongRow::from_song(song)?;
     with_conn_mut(|conn| {
         diesel::update(songs::table.filter(songs::file_hash.eq(file_hash)))
@@ -273,7 +270,7 @@ pub(crate) fn update_song_fields(file_hash: &str, song: &Song) -> Result<(), Nig
     })
 }
 
-pub(crate) fn load_all_songs() -> Result<Vec<Song>, NightingaleError> {
+pub(crate) fn load_all_songs() -> Result<Vec<Song>, SabiaError> {
     with_conn(|conn| {
         let payloads = songs::table
             .select(songs::payload)

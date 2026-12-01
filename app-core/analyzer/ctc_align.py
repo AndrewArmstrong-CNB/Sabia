@@ -130,7 +130,7 @@ def ctc_align(
 
         if len(segment_data[sdx]["clean_char"]) == 0:
             print(
-                f"[nightingale:LOG] ctc-align: no in-dictionary chars in segment "
+                f"[sabia:LOG] ctc-align: no in-dictionary chars in segment "
                 f"('{text[:60]}'), resorting to original",
                 flush=True,
             )
@@ -139,7 +139,7 @@ def ctc_align(
 
         if t1 >= max_duration:
             print(
-                f"[nightingale:LOG] ctc-align: segment start {t1:.1f}s beyond audio "
+                f"[sabia:LOG] ctc-align: segment start {t1:.1f}s beyond audio "
                 f"duration {max_duration:.1f}s, skipping",
                 flush=True,
             )
@@ -189,7 +189,7 @@ def ctc_align(
         char_segments = _forced_align_segment(emission, tokens, blank_id)
         if char_segments is None or len(char_segments) != len(text_clean):
             print(
-                f"[nightingale:LOG] ctc-align: forced_align failed for segment "
+                f"[sabia:LOG] ctc-align: forced_align failed for segment "
                 f"('{text[:60]}'), resorting to original",
                 flush=True,
             )
@@ -327,7 +327,7 @@ def _forced_align_segment(emission: torch.Tensor, tokens: list[int], blank_id: i
         aligned_tokens, scores = forced_align(emission.unsqueeze(0), targets, blank=blank_id)
         spans = merge_tokens(aligned_tokens[0], scores[0].exp(), blank=blank_id)
     except Exception as e:
-        print(f"[nightingale:LOG] ctc-align: forced_align raised: {e}", flush=True)
+        print(f"[sabia:LOG] ctc-align: forced_align raised: {e}", flush=True)
         return None
 
     return [{"start": s.start, "end": s.end, "score": s.score} for s in spans]

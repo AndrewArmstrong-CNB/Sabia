@@ -52,12 +52,12 @@ def detect_vocal_region(audio, sr: int = 16000, win_secs: float = 0.5,
     threshold = peak_rms * threshold_pct
     active = [rms >= threshold for rms in rms_values]
     active_count = sum(active)
-    print(f"[nightingale:LOG] Vocal detection: peak_rms={peak_rms:.5f}, threshold({threshold_pct*100:.0f}%)={threshold:.5f}, windows={len(rms_values)}, active={active_count}", flush=True)
+    print(f"[sabia:LOG] Vocal detection: peak_rms={peak_rms:.5f}, threshold({threshold_pct*100:.0f}%)={threshold:.5f}, windows={len(rms_values)}, active={active_count}", flush=True)
 
     top_windows = sorted(enumerate(rms_values), key=lambda x: x[1], reverse=True)[:10]
     for rank, (idx, rms) in enumerate(top_windows):
         t = idx * win_secs
-        print(f"[nightingale:LOG]   RMS top {rank+1}: t={t:.1f}s rms={rms:.5f} {'<<ACTIVE>>' if active[idx] else ''}", flush=True)
+        print(f"[sabia:LOG]   RMS top {rank+1}: t={t:.1f}s rms={rms:.5f} {'<<ACTIVE>>' if active[idx] else ''}", flush=True)
 
     vocal_start_win = 0
     for i in range(len(active) - min_consecutive + 1):
@@ -74,11 +74,11 @@ def detect_vocal_region(audio, sr: int = 16000, win_secs: float = 0.5,
 
     vocal_start = vocal_start_win * win_secs
     vocal_end = min((vocal_end_win + 1) * win_secs, duration_secs)
-    print(f"[nightingale:LOG] Sustained activity (>={min_consecutive} consecutive): first at win={vocal_start_win} ({vocal_start:.1f}s), last at win={vocal_end_win} ({vocal_end:.1f}s)", flush=True)
+    print(f"[sabia:LOG] Sustained activity (>={min_consecutive} consecutive): first at win={vocal_start_win} ({vocal_start:.1f}s), last at win={vocal_end_win} ({vocal_end:.1f}s)", flush=True)
 
     vocal_start = max(vocal_start - padding, 0.0)
     vocal_end = min(vocal_end + padding, duration_secs)
-    print(f"[nightingale:LOG] Vocal region (with {padding}s padding): {vocal_start:.1f}s - {vocal_end:.1f}s (song duration: {duration_secs:.1f}s)", flush=True)
+    print(f"[sabia:LOG] Vocal region (with {padding}s padding): {vocal_start:.1f}s - {vocal_end:.1f}s (song duration: {duration_secs:.1f}s)", flush=True)
 
     return vocal_start, vocal_end
 
@@ -115,7 +115,7 @@ def highpass_filter(audio, sr: int = 16000, cutoff_hz: float = 80.0):
     from scipy.signal import butter, sosfilt
     sos = butter(5, cutoff_hz, btype="high", fs=sr, output="sos")
     filtered = sosfilt(sos, audio.astype(np.float64)).astype(audio.dtype)
-    print(f"[nightingale:LOG] Applied highpass filter at {cutoff_hz}Hz", flush=True)
+    print(f"[sabia:LOG] Applied highpass filter at {cutoff_hz}Hz", flush=True)
     return filtered
 
 
@@ -125,5 +125,5 @@ def normalize_rms(audio, target_rms: float = 0.1, max_gain: float = 10.0):
     if raw_rms > 0:
         gain = min(target_rms / raw_rms, max_gain)
         audio = (audio * gain).astype(audio.dtype)
-        print(f"[nightingale:LOG] Normalized vocals: rms {raw_rms:.5f} -> {target_rms} (gain {gain:.2f}x)", flush=True)
+        print(f"[sabia:LOG] Normalized vocals: rms {raw_rms:.5f} -> {target_rms} (gain {gain:.2f}x)", flush=True)
     return audio

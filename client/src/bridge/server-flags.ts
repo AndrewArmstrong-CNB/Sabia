@@ -1,13 +1,13 @@
 /**
  * Operator-controlled deployment flags surfaced by the self-hosted server via
- * `/api/bootstrap` (seeded into `window.__NIGHTINGALE_SERVER_FLAGS__` before
+ * `/api/bootstrap` (seeded into `window.__SABIA_SERVER_FLAGS__` before
  * React mounts). The Tauri desktop build never sets these, so both default to
  * `false` there.
  */
 export type ServerFlags = {
-  /** Data folder is fixed via `NIGHTINGALE_DATA_PATH`; hide the data picker. */
+  /** Data folder is fixed via `SABIA_DATA_PATH`; hide the data picker. */
   dataPathPinned: boolean;
-  /** Library folder is fixed via `NIGHTINGALE_LIBRARY_PATH`; hide folder-select. */
+  /** Library folder is fixed via `SABIA_LIBRARY_PATH`; hide folder-select. */
   libraryPinned: boolean;
 };
 
@@ -18,5 +18,5 @@ export const getServerFlags = (): ServerFlags => {
     return defaults;
   }
 
-  return window.__NIGHTINGALE_SERVER_FLAGS__ ?? defaults;
+  return window.__SABIA_SERVER_FLAGS__ ?? defaults;
 };

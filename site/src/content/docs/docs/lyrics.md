@@ -2,7 +2,7 @@
 title: Lyrics & Transcription
 ---
 
-Nightingale provides word-level synchronized lyrics through two sources.
+Sabiá provides word-level synchronized lyrics through two sources.
 
 ## LRCLIB
 
@@ -10,7 +10,7 @@ Nightingale provides word-level synchronized lyrics through two sources.
 
 ## WhisperX Transcription
 
-When LRCLIB doesn't have lyrics for a song, Nightingale runs ASR over the isolated vocals to:
+When LRCLIB doesn't have lyrics for a song, Sabiá runs ASR over the isolated vocals to:
 
 1. **Transcribe** the audio into text
 2. **Align** each word to precise timestamps
@@ -34,7 +34,7 @@ Uses [WhisperX](https://github.com/m-bain/whisperX) with the `large-v3` model. B
 
 Parakeet is supported for the following 25 European languages: Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish, Ukrainian.
 
-If Parakeet is selected for an unsupported language, or it produces no usable words for a song, Nightingale falls back to Whisper for that file. Word-level alignment after Parakeet still uses wav2vec2 forced alignment, so timing accuracy is comparable.
+If Parakeet is selected for an unsupported language, or it produces no usable words for a song, Sabiá falls back to Whisper for that file. Word-level alignment after Parakeet still uses wav2vec2 forced alignment, so timing accuracy is comparable.
 
 ## Choosing the Forced-Alignment Backend
 
@@ -52,7 +52,7 @@ If the kernel fails for a segment (for example the audio is too short for the nu
 
 ### Qwen aligner (experimental)
 
-Replaces wav2vec2 forced alignment entirely with [Qwen3-ForcedAligner-0.6B](https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B-hf) (Apache-2.0), a non-autoregressive model that predicts a start/end timestamp for every token in a single forward pass from the audio and transcript together — no CTC, no phonetic conversion. It tokenizes the display text itself (Japanese via [nagisa](https://github.com/taishi-i/nagisa), Korean via [soynlp](https://github.com/lovit/soynlp), Chinese per character, space-delimited words otherwise) and drops punctuation, so Nightingale only attaches the romanized reading on top; the elaborate wav2vec2 CJK reattribution path is not needed here.
+Replaces wav2vec2 forced alignment entirely with [Qwen3-ForcedAligner-0.6B](https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B-hf) (Apache-2.0), a non-autoregressive model that predicts a start/end timestamp for every token in a single forward pass from the audio and transcript together — no CTC, no phonetic conversion. It tokenizes the display text itself (Japanese via [nagisa](https://github.com/taishi-i/nagisa), Korean via [soynlp](https://github.com/lovit/soynlp), Chinese per character, space-delimited words otherwise) and drops punctuation, so Sabiá only attaches the romanized reading on top; the elaborate wav2vec2 CJK reattribution path is not needed here.
 
 Notes:
 
@@ -63,11 +63,11 @@ Notes:
 
 ## Language Support
 
-The language is auto-detected from the audio. You can override it per song from the song-list controls. Nightingale includes Noto Sans CJK fonts for Chinese, Cantonese, Japanese, and Korean lyrics.
+The language is auto-detected from the audio. You can override it per song from the song-list controls. Sabiá includes Noto Sans CJK fonts for Chinese, Cantonese, Japanese, and Korean lyrics.
 
 ## CJK Languages
 
-Japanese (`ja`), Chinese (`zh`), and Cantonese (`yue`) take a dedicated forced-alignment path because their wav2vec2 alignment models are character-level CTC checkpoints, not word/space-segmented. Nightingale:
+Japanese (`ja`), Chinese (`zh`), and Cantonese (`yue`) take a dedicated forced-alignment path because their wav2vec2 alignment models are character-level CTC checkpoints, not word/space-segmented. Sabiá:
 
 1. **Transcribes** with Whisper or Parakeet as usual.
 2. **Cleans** the text down to the alignment vocab (drops punctuation and other out-of-vocab symbols).

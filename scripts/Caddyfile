@@ -1,8 +1,8 @@
-# managed-by: nightingale-installer
+# managed-by: sabia-installer
 #
-# Nightingale LAN front-door for self-hosted web mode.
+# Sabiá LAN front-door for self-hosted web mode.
 #
-# Both HTTP and HTTPS proxy to the same plain-HTTP nightingale.service on
+# Both HTTP and HTTPS proxy to the same plain-HTTP sabia.service on
 # 127.0.0.1:8080. HTTP is the default reachable URL: pages load on every
 # device with no per-device setup, but browsers will tag the origin
 # "Not Secure" because `*.local` is NOT a secure context per the W3C
@@ -53,7 +53,7 @@
 http:// {
 	handle /root.crt {
 		root * /etc/caddy
-		rewrite * /nightingale-root.crt
+		rewrite * /sabia-root.crt
 		file_server
 	}
 	handle {

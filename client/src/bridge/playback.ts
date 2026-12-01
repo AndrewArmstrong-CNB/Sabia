@@ -43,7 +43,7 @@ const ensureEndpoint = async (): Promise<MediaEndpoint> => {
   if (cachedEndpoint) {
     return cachedEndpoint;
   }
-  cachedEndpoint = window.__NIGHTINGALE_MEDIA_ENDPOINT__ ?? (await tauriGetMediaEndpoint());
+  cachedEndpoint = window.__SABIA_MEDIA_ENDPOINT__ ?? (await tauriGetMediaEndpoint());
   return cachedEndpoint;
 };
 

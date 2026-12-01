@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use diesel::prelude::*;
 
-use crate::error::NightingaleError;
+use crate::error::SabiaError;
 use crate::song::Song;
 
 use super::connection::{with_conn, with_conn_mut};
@@ -13,7 +13,7 @@ use super::schema::songs;
 use super::songs::update_song_fields;
 use super::sql_functions::json_extract_text;
 
-pub(crate) fn load_remote_item_ids(kind: &str) -> Result<HashSet<String>, NightingaleError> {
+pub(crate) fn load_remote_item_ids(kind: &str) -> Result<HashSet<String>, SabiaError> {
     with_conn(|conn| {
         let ids = songs::table
             .filter(json_extract_text(songs::payload, "$.origin.kind").eq(kind))
@@ -25,7 +25,7 @@ pub(crate) fn load_remote_item_ids(kind: &str) -> Result<HashSet<String>, Nighti
 
 pub(crate) fn load_remote_cover_tags(
     kind: &str,
-) -> Result<HashMap<String, Option<String>>, NightingaleError> {
+) -> Result<HashMap<String, Option<String>>, SabiaError> {
     with_conn(|conn| {
         let rows = songs::table
             .filter(json_extract_text(songs::payload, "$.origin.kind").eq(kind))
@@ -45,7 +45,7 @@ pub(crate) fn refresh_remote_cover_for_item<F>(
     kind: &str,
     item_id: &str,
     fetch: F,
-) -> Result<(), NightingaleError>
+) -> Result<(), SabiaError>
 where
     F: FnOnce(&str) -> Option<PathBuf>,
 {
@@ -77,7 +77,7 @@ where
 pub(crate) fn delete_remote_songs_not_in_item_ids(
     kind: &str,
     item_ids: &[String],
-) -> Result<(), NightingaleError> {
+) -> Result<(), SabiaError> {
     with_conn_mut(|conn| {
         let matching_kind = json_extract_text(songs::payload, "$.origin.kind").eq(kind);
         if item_ids.is_empty() {

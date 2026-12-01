@@ -1,4 +1,4 @@
-"""PyTorch / device compatibility helpers for Nightingale analyzer."""
+"""PyTorch / device compatibility helpers for Sabiá analyzer."""
 
 import torch
 
@@ -16,7 +16,7 @@ torch.load = _patched_torch_load
 
 
 def _default_progress_sink(pct: int, msg: str):
-    print(f"[nightingale:PROGRESS:{pct}] {msg}", flush=True)
+    print(f"[sabia:PROGRESS:{pct}] {msg}", flush=True)
 
 
 _progress_sink = _default_progress_sink
@@ -90,7 +90,7 @@ def load_whisper_model(model_name, device, compute_type, **kwargs):
 
         if ctranslate2.get_cuda_device_count() == 0:
             print(
-                "[nightingale:LOG] CTranslate2 has no CUDA support; running Whisper on CPU (int8)",
+                "[sabia:LOG] CTranslate2 has no CUDA support; running Whisper on CPU (int8)",
                 flush=True,
             )
             device, compute_type = "cpu", "int8"
@@ -113,13 +113,13 @@ def _run_align(raw_segments, audio, language, device, model_name=None):
     with gpu_model(f"wav2vec2:{key_suffix}:{device}") as held:
         if model_name:
             print(
-                f"[nightingale:LOG] Loading align model '{model_name}' for "
+                f"[sabia:LOG] Loading align model '{model_name}' for "
                 f"language='{language}' on device='{device}'",
                 flush=True,
             )
         else:
             print(
-                f"[nightingale:LOG] Loading align model for language='{language}' on device='{device}'",
+                f"[sabia:LOG] Loading align model for language='{language}' on device='{device}'",
                 flush=True,
             )
         align_model, metadata = whisperx.load_align_model(
@@ -131,7 +131,7 @@ def _run_align(raw_segments, audio, language, device, model_name=None):
             try:
                 import ctc_align
                 print(
-                    f"[nightingale:LOG] Aligning with torchaudio forced_align (ctc) on {device}",
+                    f"[sabia:LOG] Aligning with torchaudio forced_align (ctc) on {device}",
                     flush=True,
                 )
                 return ctc_align.ctc_align(
@@ -144,7 +144,7 @@ def _run_align(raw_segments, audio, language, device, model_name=None):
                     # CPU) instead of silently switching to the slow whisperx path.
                     raise
                 print(
-                    f"[nightingale:LOG] ctc align backend failed ({e}); "
+                    f"[sabia:LOG] ctc align backend failed ({e}); "
                     f"falling back to whisperx.align",
                     flush=True,
                 )
@@ -167,7 +167,7 @@ def align_with_fallback(raw_segments, audio, language, device, pre_align_cleanup
 
     if pre_align_cleanup:
         print(
-            f"[nightingale:LOG] Alignment OOM, freeing other models and retrying on {device}",
+            f"[sabia:LOG] Alignment OOM, freeing other models and retrying on {device}",
             flush=True,
         )
         try:
@@ -181,5 +181,5 @@ def align_with_fallback(raw_segments, audio, language, device, pre_align_cleanup
                 raise
             log_vram("oom:align_attempt2")
 
-    print("[nightingale:LOG] Alignment OOM, falling back to CPU", flush=True)
+    print("[sabia:LOG] Alignment OOM, falling back to CPU", flush=True)
     return _run_align(raw_segments, audio, language, "cpu", model_name=model_name)

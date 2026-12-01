@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Build and push the Nightingale Docker images (CPU + CUDA) to GHCR and Docker Hub.
+# Build and push the Sabiá Docker images (CPU + CUDA) to GHCR and Docker Hub.
 #
 # Replaces the removed `publish-docker` CI job — run it locally instead.
 #
@@ -9,8 +9,8 @@
 #
 # Environment variables:
 #   VERSION            (required) release version, e.g. 1.2.3 (tag without the leading v)
-#   GHCR_IMAGE         GHCR image name        (default: ghcr.io/rzru/nightingale)
-#   DOCKERHUB_IMAGE    Docker Hub image name  (default: razzaru/nightingale)
+#   GHCR_IMAGE         GHCR image name        (default: ghcr.io/andrewarmstrong-cnb/sabia)
+#   DOCKERHUB_IMAGE    Docker Hub image name  (default: andrewarmstrong-cnb/sabia)
 #   PIXABAY_API_KEY    optional; baked into the binary for video backgrounds
 #   PLATFORMS_CPU      CPU target platforms   (default: linux/amd64,linux/arm64)
 #   RUNTIME_BASE_CUDA  CUDA runtime base      (default: nvidia/cuda:12.6.2-runtime-ubuntu24.04)
@@ -35,8 +35,8 @@ DOCKERFILE="$REPO_ROOT/docker/Dockerfile"
 # ── Config ────────────────────────────────────────────────────────────────
 : "${VERSION:?VERSION is required (e.g. VERSION=1.2.3 $0)}"
 
-GHCR_IMAGE="${GHCR_IMAGE:-ghcr.io/rzru/nightingale}"
-DOCKERHUB_IMAGE="${DOCKERHUB_IMAGE:-razzaru/nightingale}"
+GHCR_IMAGE="${GHCR_IMAGE:-ghcr.io/andrewarmstrong-cnb/sabia}"
+DOCKERHUB_IMAGE="${DOCKERHUB_IMAGE:-andrewarmstrong-cnb/sabia}"
 PIXABAY_API_KEY="${PIXABAY_API_KEY:-}"
 PLATFORMS_CPU="${PLATFORMS_CPU:-linux/amd64,linux/arm64}"
 RUNTIME_BASE_CUDA="${RUNTIME_BASE_CUDA:-nvidia/cuda:12.6.2-runtime-ubuntu24.04}"

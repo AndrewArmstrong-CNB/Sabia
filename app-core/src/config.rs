@@ -12,7 +12,7 @@ use crate::{
     playback_session::PlaybackPlayer,
 };
 
-/// Where the user wants Nightingale to source songs from. Persisted in
+/// Where the user wants Sabiá to source songs from. Persisted in
 /// `config.json` and consumed by both the scanner and the analyzer.
 #[derive(Clone, Serialize, Deserialize, TS, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -329,7 +329,7 @@ pub struct WindowState {
 
 impl AppConfig {
     pub fn default_data_path() -> PathBuf {
-        crate::cache::default_nightingale_dir()
+        crate::cache::default_sabia_dir()
     }
 
     pub fn effective_data_path(&self) -> PathBuf {

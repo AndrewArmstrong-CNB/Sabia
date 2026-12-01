@@ -2,7 +2,7 @@
 title: Song Bundles (.nge)
 ---
 
-A song bundle is one `.nge` file that holds a song together with everything Nightingale prepared for it: the separated audio, the cover, the timed lyrics, and the video background when the source had one. It plays straight from the file — nothing is unpacked and no analysis run is needed to play it.
+A song bundle is one `.nge` file that holds a song together with everything Sabiá prepared for it: the separated audio, the cover, the timed lyrics, and the video background when the source had one. It plays straight from the file — nothing is unpacked and no analysis run is needed to play it.
 
 ## What is inside
 

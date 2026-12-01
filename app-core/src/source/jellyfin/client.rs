@@ -2,7 +2,7 @@
 //!
 //! Wraps a single `ureq::Agent` with sensible timeouts and centralises the
 //! `X-Emby-Authorization` / `X-Emby-Token` headers so every call site stops
-//! re-deriving them. All errors get wrapped in `NightingaleError::Jellyfin
+//! re-deriving them. All errors get wrapped in `SabiaError::Jellyfin
 //! { stage, source }` so the user-facing message format is consistent
 //! regardless of which endpoint failed.
 
@@ -15,10 +15,10 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use ureq::Agent;
 
-use crate::error::NightingaleError;
+use crate::error::SabiaError;
 use crate::source::StreamResponse;
 
-const CLIENT_NAME: &str = "Nightingale";
+const CLIENT_NAME: &str = "Sabia";
 const CLIENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Identifies this install to Jellyfin. The `token` is the only auth scrap
@@ -136,14 +136,14 @@ impl JellyfinClient {
         stage: &'static str,
         path: &str,
         query: &[(&str, &str)],
-    ) -> Result<T, NightingaleError> {
+    ) -> Result<T, SabiaError> {
         let resp = self
             .authed_get(path, query)
             .call()
-            .map_err(|e| NightingaleError::jellyfin(stage, e))?;
+            .map_err(|e| SabiaError::jellyfin(stage, e))?;
         resp.into_body()
             .read_json()
-            .map_err(|e| NightingaleError::jellyfin(stage, e))
+            .map_err(|e| SabiaError::jellyfin(stage, e))
     }
 
     pub fn post_json<B: Serialize, T: DeserializeOwned>(
@@ -151,7 +151,7 @@ impl JellyfinClient {
         stage: &'static str,
         path: &str,
         body: &B,
-    ) -> Result<T, NightingaleError> {
+    ) -> Result<T, SabiaError> {
         let mut req = self
             .agent
             .post(self.endpoint(path))
@@ -163,10 +163,10 @@ impl JellyfinClient {
         }
         let resp = req
             .send_json(body)
-            .map_err(|e| NightingaleError::jellyfin(stage, e))?;
+            .map_err(|e| SabiaError::jellyfin(stage, e))?;
         resp.into_body()
             .read_json()
-            .map_err(|e| NightingaleError::jellyfin(stage, e))
+            .map_err(|e| SabiaError::jellyfin(stage, e))
     }
 
     pub fn download_to_vec(
@@ -174,11 +174,11 @@ impl JellyfinClient {
         stage: &'static str,
         path: &str,
         query: &[(&str, &str)],
-    ) -> Result<Vec<u8>, NightingaleError> {
+    ) -> Result<Vec<u8>, SabiaError> {
         let resp = self
             .authed_get(path, query)
             .call()
-            .map_err(|e| NightingaleError::jellyfin(stage, e))?;
+            .map_err(|e| SabiaError::jellyfin(stage, e))?;
         let mut body = resp.into_body();
         let mut reader = body.as_reader();
         let mut bytes = Vec::new();
@@ -194,14 +194,14 @@ impl JellyfinClient {
         path: &str,
         query: &[(&str, &str)],
         dest: &Path,
-    ) -> Result<PathBuf, NightingaleError> {
+    ) -> Result<PathBuf, SabiaError> {
         if let Some(parent) = dest.parent() {
             std::fs::create_dir_all(parent)?;
         }
         let resp = self
             .authed_get(path, query)
             .call()
-            .map_err(|e| NightingaleError::jellyfin(stage, e))?;
+            .map_err(|e| SabiaError::jellyfin(stage, e))?;
         let tmp = dest.with_extension("part");
         {
             let mut body = resp.into_body();
@@ -223,14 +223,12 @@ impl JellyfinClient {
         path: &str,
         query: &[(&str, &str)],
         range: Option<&str>,
-    ) -> Result<StreamResponse, NightingaleError> {
+    ) -> Result<StreamResponse, SabiaError> {
         let mut req = self.authed_get(path, query);
         if let Some(r) = range {
             req = req.header("Range", r);
         }
-        let resp = req
-            .call()
-            .map_err(|e| NightingaleError::jellyfin(stage, e))?;
+        let resp = req.call().map_err(|e| SabiaError::jellyfin(stage, e))?;
 
         let status = resp.status().as_u16();
         let pick = |h: &str| -> Option<String> {

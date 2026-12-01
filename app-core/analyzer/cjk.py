@@ -1,7 +1,7 @@
 """CJK (Japanese / Chinese / Korean) tokenization, romanization, and
 char-timing reattribution helpers.
 
-The wav2vec2 alignment models nightingale uses for ja/zh
+The wav2vec2 alignment models sabia uses for ja/zh
 (``jonatasgrosman/wav2vec2-large-xlsr-53-{japanese,chinese-zh-cn}``) are
 character-level CTC checkpoints whose vocabs hold only kana+kanji / hanzi —
 no punctuation, no romaji. ``clean_for_alignment`` mirrors their

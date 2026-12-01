@@ -95,6 +95,6 @@ def remove_hallucinated_words(all_words: list[dict]) -> list[dict]:
 
     if to_remove:
         removed_text = " ".join(all_words[i]["word"] for i in sorted(to_remove))
-        print(f"[nightingale:LOG] Removed hallucination ({len(to_remove)} words): {removed_text}", flush=True)
+        print(f"[sabia:LOG] Removed hallucination ({len(to_remove)} words): {removed_text}", flush=True)
 
     return [w for i, w in enumerate(all_words) if i not in to_remove]

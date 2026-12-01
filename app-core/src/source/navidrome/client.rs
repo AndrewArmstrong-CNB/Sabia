@@ -1,7 +1,7 @@
 //! Thin Subsonic HTTP client.
 //!
 //! Subsonic auth is stateless per-request: every URL carries
-//! `?u=<user>&t=MD5(password+salt)&s=<salt>&v=1.16.1&c=Nightingale&f=json`
+//! `?u=<user>&t=MD5(password+salt)&s=<salt>&v=1.16.1&c=Sabiá&f=json`
 //! (see <https://www.subsonic.org/pages/api.jsp>). We persist the password
 //! in the secret-at-rest envelope and generate a fresh salt+token for each
 //! call, so the on-the-wire token never reaches the disk.
@@ -11,7 +11,7 @@
 //! { "subsonic-response": { "status": "ok|failed", "version": "...", ... } }
 //! ```
 //! `get_json` unwraps that envelope, surfaces `status == "failed"` via
-//! `NightingaleError::Navidrome`, and otherwise hands the inner payload to
+//! `SabiaError::Navidrome`, and otherwise hands the inner payload to
 //! whoever asked.
 
 use std::io::{Read, Write};
@@ -24,11 +24,11 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use ureq::Agent;
 
-use crate::error::NightingaleError;
+use crate::error::SabiaError;
 use crate::source::StreamResponse;
 
 const API_VERSION: &str = "1.16.1";
-const CLIENT_NAME: &str = "Nightingale";
+const CLIENT_NAME: &str = "Sabia";
 
 /// Credentials needed to derive the per-request auth params. Cloning is cheap
 /// — both fields are `Arc<str>` — so each `SubsonicClient` keeps its own copy.
@@ -147,21 +147,21 @@ impl SubsonicClient {
 
     /// Call a JSON endpoint and unwrap the `subsonic-response` envelope.
     /// Server-reported failures (`status: "failed"`) surface as
-    /// `NightingaleError::Navidrome`; transport / parse errors do the same.
+    /// `SabiaError::Navidrome`; transport / parse errors do the same.
     pub fn get_json<T: DeserializeOwned>(
         &self,
         stage: &'static str,
         path: &str,
         query: &[(&str, &str)],
-    ) -> Result<T, NightingaleError> {
+    ) -> Result<T, SabiaError> {
         let resp = self
             .authed_get(path, query)
             .call()
-            .map_err(|e| NightingaleError::navidrome(stage, e))?;
+            .map_err(|e| SabiaError::navidrome(stage, e))?;
         let envelope: Envelope<T> = resp
             .into_body()
             .read_json()
-            .map_err(|e| NightingaleError::navidrome(stage, e))?;
+            .map_err(|e| SabiaError::navidrome(stage, e))?;
         envelope.unwrap(stage)
     }
 
@@ -170,11 +170,11 @@ impl SubsonicClient {
         stage: &'static str,
         path: &str,
         query: &[(&str, &str)],
-    ) -> Result<Vec<u8>, NightingaleError> {
+    ) -> Result<Vec<u8>, SabiaError> {
         let resp = self
             .authed_get(path, query)
             .call()
-            .map_err(|e| NightingaleError::navidrome(stage, e))?;
+            .map_err(|e| SabiaError::navidrome(stage, e))?;
         let mut body = resp.into_body();
         let mut reader = body.as_reader();
         let mut bytes = Vec::new();
@@ -190,14 +190,14 @@ impl SubsonicClient {
         path: &str,
         query: &[(&str, &str)],
         dest: &Path,
-    ) -> Result<PathBuf, NightingaleError> {
+    ) -> Result<PathBuf, SabiaError> {
         if let Some(parent) = dest.parent() {
             std::fs::create_dir_all(parent)?;
         }
         let resp = self
             .authed_get(path, query)
             .call()
-            .map_err(|e| NightingaleError::navidrome(stage, e))?;
+            .map_err(|e| SabiaError::navidrome(stage, e))?;
         let tmp = dest.with_extension("part");
         {
             let mut body = resp.into_body();
@@ -220,14 +220,12 @@ impl SubsonicClient {
         path: &str,
         query: &[(&str, &str)],
         range: Option<&str>,
-    ) -> Result<StreamResponse, NightingaleError> {
+    ) -> Result<StreamResponse, SabiaError> {
         let mut req = self.authed_get(path, query);
         if let Some(r) = range {
             req = req.header("Range", r);
         }
-        let resp = req
-            .call()
-            .map_err(|e| NightingaleError::navidrome(stage, e))?;
+        let resp = req.call().map_err(|e| SabiaError::navidrome(stage, e))?;
 
         let status = resp.status().as_u16();
         let pick = |h: &str| -> Option<String> {
@@ -309,7 +307,7 @@ impl std::fmt::Display for SubsonicError {
 impl std::error::Error for SubsonicError {}
 
 impl<T> Envelope<T> {
-    fn unwrap(self, stage: &'static str) -> Result<T, NightingaleError> {
+    fn unwrap(self, stage: &'static str) -> Result<T, SabiaError> {
         if self.response.status == "ok" {
             return Ok(self.response.payload);
         }
@@ -317,6 +315,6 @@ impl<T> Envelope<T> {
             code: 0,
             message: "missing error block".into(),
         });
-        Err(NightingaleError::navidrome(stage, err))
+        Err(SabiaError::navidrome(stage, err))
     }
 }

@@ -36,8 +36,7 @@ struct TemporaryUpload {
 impl TemporaryUpload {
     fn new() -> Self {
         Self {
-            path: std::env::temp_dir()
-                .join(format!("nightingale-background-{:032x}.upload", rand_id())),
+            path: std::env::temp_dir().join(format!("sabia-background-{:032x}.upload", rand_id())),
         }
     }
 }

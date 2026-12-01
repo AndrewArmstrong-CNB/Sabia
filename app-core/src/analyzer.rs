@@ -12,7 +12,7 @@ use ts_rs::TS;
 
 use crate::cache::{CacheDir, models_dir};
 use crate::config::AppConfig;
-use crate::error::NightingaleError;
+use crate::error::SabiaError;
 use crate::library_db;
 use crate::library_model::{LibraryMenuFilters, SongTarget};
 use crate::lyrics::{fetch_lrclib_lyrics, write_lyrics_file};
@@ -141,13 +141,13 @@ fn drain_lines_to_log<R: BufRead + Send + 'static>(mut reader: R, label: &'stati
     });
 }
 
-fn read_ready_handshake<R: BufRead>(reader: &mut R) -> Result<ReadyHandshake, NightingaleError> {
+fn read_ready_handshake<R: BufRead>(reader: &mut R) -> Result<ReadyHandshake, SabiaError> {
     let mut line = String::new();
     loop {
         line.clear();
         let bytes = reader.read_line(&mut line)?;
         if bytes == 0 {
-            return Err(NightingaleError::Other(
+            return Err(SabiaError::Other(
                 "Analyzer server exited before handshake".into(),
             ));
         }
@@ -157,9 +157,8 @@ fn read_ready_handshake<R: BufRead>(reader: &mut R) -> Result<ReadyHandshake, Ni
         }
         match serde_json::from_str::<serde_json::Value>(trimmed) {
             Ok(value) if value.get("event").and_then(|v| v.as_str()) == Some("ready") => {
-                return serde_json::from_value::<ReadyHandshake>(value).map_err(|e| {
-                    NightingaleError::Other(format!("Malformed ready handshake: {e}"))
-                });
+                return serde_json::from_value::<ReadyHandshake>(value)
+                    .map_err(|e| SabiaError::Other(format!("Malformed ready handshake: {e}")));
             }
             _ => {
                 info!("[analyzer stdout] {trimmed}");
@@ -171,18 +170,17 @@ fn read_ready_handshake<R: BufRead>(reader: &mut R) -> Result<ReadyHandshake, Ni
 fn connect_and_authenticate(
     port: u16,
     token: &str,
-) -> Result<(BufReader<TcpStream>, BufWriter<TcpStream>), NightingaleError> {
+) -> Result<(BufReader<TcpStream>, BufWriter<TcpStream>), SabiaError> {
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
-    let stream = TcpStream::connect_timeout(&addr, HANDSHAKE_TIMEOUT).map_err(|e| {
-        NightingaleError::Other(format!("Failed to connect to analyzer server: {e}"))
-    })?;
+    let stream = TcpStream::connect_timeout(&addr, HANDSHAKE_TIMEOUT)
+        .map_err(|e| SabiaError::Other(format!("Failed to connect to analyzer server: {e}")))?;
     stream.set_nodelay(true).ok();
     stream.set_read_timeout(Some(HANDSHAKE_TIMEOUT))?;
     stream.set_write_timeout(Some(HANDSHAKE_TIMEOUT))?;
 
     let writer_stream = stream
         .try_clone()
-        .map_err(|e| NightingaleError::Other(format!("Failed to clone analyzer socket: {e}")))?;
+        .map_err(|e| SabiaError::Other(format!("Failed to clone analyzer socket: {e}")))?;
     let mut reader = BufReader::new(stream);
     let mut writer = BufWriter::new(writer_stream);
 
@@ -194,13 +192,13 @@ fn connect_and_authenticate(
     let mut line = String::new();
     let bytes = reader.read_line(&mut line)?;
     if bytes == 0 {
-        return Err(NightingaleError::Other(
+        return Err(SabiaError::Other(
             "Analyzer server closed connection during handshake".into(),
         ));
     }
     let value: serde_json::Value = serde_json::from_str(line.trim())?;
     if value.get("type").and_then(|v| v.as_str()) != Some("hello_ack") {
-        return Err(NightingaleError::Other(format!(
+        return Err(SabiaError::Other(format!(
             "Analyzer auth failed: {}",
             line.trim()
         )));
@@ -216,7 +214,7 @@ fn connect_and_authenticate(
     Ok((reader, writer))
 }
 
-fn spawn_server() -> Result<ServerProcess, NightingaleError> {
+fn spawn_server() -> Result<ServerProcess, SabiaError> {
     let python = python_path();
     let script = analyzer_dir().join("server.py");
     let models = models_dir();
@@ -250,7 +248,7 @@ fn spawn_server() -> Result<ServerProcess, NightingaleError> {
 
     let mut child = cmd
         .spawn()
-        .map_err(|e| NightingaleError::Other(format!("Failed to start analyzer server: {e}")))?;
+        .map_err(|e| SabiaError::Other(format!("Failed to start analyzer server: {e}")))?;
     let pid = child.id();
     info!("[analyzer] Server process spawned (pid={pid})");
 
@@ -259,9 +257,7 @@ fn spawn_server() -> Result<ServerProcess, NightingaleError> {
         None => {
             let _ = child.kill();
             let _ = child.wait();
-            return Err(NightingaleError::Other(
-                "Failed to capture server stdout".into(),
-            ));
+            return Err(SabiaError::Other("Failed to capture server stdout".into()));
         }
     };
     let mut stdout_reader = BufReader::new(stdout);
@@ -314,9 +310,7 @@ fn spawn_server() -> Result<ServerProcess, NightingaleError> {
     })
 }
 
-fn ensure_server(
-    guard: &mut MutexGuard<'_, Option<ServerProcess>>,
-) -> Result<(), NightingaleError> {
+fn ensure_server(guard: &mut MutexGuard<'_, Option<ServerProcess>>) -> Result<(), SabiaError> {
     spawn_idle_watchdog();
     if guard.is_some() {
         return Ok(());
@@ -485,7 +479,7 @@ pub(crate) fn is_usdx_song(file_hash: &str) -> bool {
 
 fn resolve_target<F>(target: SongTarget, filtered: F) -> Result<Vec<String>, String>
 where
-    F: FnOnce(&LibraryMenuFilters) -> Result<Vec<String>, NightingaleError>,
+    F: FnOnce(&LibraryMenuFilters) -> Result<Vec<String>, SabiaError>,
 {
     let mut hashes = match target {
         SongTarget::Hashes { hashes } => hashes,
@@ -498,7 +492,7 @@ where
 
 fn run_for_target<Q, A>(target: SongTarget, filtered: Q, mut action: A) -> Result<usize, String>
 where
-    Q: FnOnce(&LibraryMenuFilters) -> Result<Vec<String>, NightingaleError>,
+    Q: FnOnce(&LibraryMenuFilters) -> Result<Vec<String>, SabiaError>,
     A: FnMut(&str) -> Result<bool, String>,
 {
     let hashes = resolve_target(target, filtered)?;
@@ -1109,10 +1103,10 @@ fn finalize_song(file_hash: &str, cache: &CacheDir) {
 /// The musical key is then detected on a background thread (which contends on
 /// the analyzer server) and patched in once it lands, so the key/tempo controls
 /// unlock later without blocking playback.
-pub(crate) fn prepare_lrc_no_stems(file_hash: &str) -> Result<(), NightingaleError> {
+pub(crate) fn prepare_lrc_no_stems(file_hash: &str) -> Result<(), SabiaError> {
     let cache = CacheDir::new();
     let Some(song) = library_db::load_song_by_hash(file_hash).ok().flatten() else {
-        return Err(NightingaleError::Other("Song not found".into()));
+        return Err(SabiaError::Other("Song not found".into()));
     };
 
     // Materialize the audio and, for remote sources, rekey the row to the
@@ -1139,7 +1133,7 @@ pub(crate) fn prepare_lrc_no_stems(file_hash: &str) -> Result<(), NightingaleErr
     song.key_offset = 0;
     song.no_stems = true;
     library_db::update_song_fields(&real_hash, &song)
-        .map_err(|e| NightingaleError::Other(e.to_string()))?;
+        .map_err(|e| SabiaError::Other(e.to_string()))?;
     let _ = crate::playback::ensure_playable_source_video(&real_hash);
 
     // Detect the key off-queue in the background; patch it onto the row once it
@@ -1163,11 +1157,7 @@ pub(crate) fn prepare_lrc_no_stems(file_hash: &str) -> Result<(), NightingaleErr
 /// Run a key-only analysis pass (no transcription, no stem separation) against
 /// the running analyzer server, keeping it off the status queue. On success the
 /// detected key is patched into the existing transcript by the pipeline.
-fn run_key_pass(
-    cache: &CacheDir,
-    local_path: &Path,
-    file_hash: &str,
-) -> Result<(), NightingaleError> {
+fn run_key_pass(cache: &CacheDir, local_path: &Path, file_hash: &str) -> Result<(), SabiaError> {
     let config = AppConfig::load();
     let cmd_json = serde_json::json!({
         "type": "analyze",
@@ -1193,12 +1183,12 @@ fn run_key_pass(
         ensure_server(&mut guard)?;
         let server = guard
             .as_mut()
-            .ok_or_else(|| NightingaleError::Other("analyzer server unavailable".into()))?;
+            .ok_or_else(|| SabiaError::Other("analyzer server unavailable".into()))?;
         // `None` progress hash keeps this off the status pipe (no queue rows).
         match send_and_monitor(server, &json_str, None, None) {
             Ok(SongResult::Done) => return Ok(()),
             Ok(SongResult::Cancelled) => {
-                return Err(NightingaleError::Other("key detection cancelled".into()));
+                return Err(SabiaError::Other("key detection cancelled".into()));
             }
             Ok(SongResult::Oom) | Err(_) => {
                 *guard = None;
@@ -1206,10 +1196,10 @@ fn run_key_pass(
                     retried = true;
                     continue;
                 }
-                return Err(NightingaleError::Other("key detection failed".into()));
+                return Err(SabiaError::Other("key detection failed".into()));
             }
             Ok(SongResult::Error(msg)) => {
-                return Err(NightingaleError::Other(msg));
+                return Err(SabiaError::Other(msg));
             }
         }
     }
@@ -1226,14 +1216,14 @@ fn run_key_pass(
 fn prepare_audio_for_analysis(
     song: &Song,
     cache: &CacheDir,
-) -> Result<(Song, PathBuf, String), NightingaleError> {
+) -> Result<(Song, PathBuf, String), SabiaError> {
     match &song.origin {
         SongOrigin::LocalFile => Ok((song.clone(), song.path.clone(), song.file_hash.clone())),
         // Both remote origins go through the active source's
         // `ensure_local_media` and then get rekeyed to the true Blake3 hash.
         SongOrigin::Jellyfin { .. } | SongOrigin::Navidrome { .. } | SongOrigin::Plex { .. } => {
             let source = active_source()?
-                .ok_or_else(|| NightingaleError::Other("no active library source".into()))?;
+                .ok_or_else(|| SabiaError::Other("no active library source".into()))?;
             let downloaded_path = source.ensure_local_media(song, cache)?;
 
             let real_hash = compute_file_hash(&downloaded_path)?;
@@ -1265,9 +1255,8 @@ fn prepare_audio_for_analysis(
             updated.file_hash = real_hash.clone();
             updated.path = new_source_path.clone();
 
-            library_db::rekey_song(&song.file_hash, &real_hash, &updated).map_err(|e| {
-                NightingaleError::Other(format!("failed to rekey remote song: {e}"))
-            })?;
+            library_db::rekey_song(&song.file_hash, &real_hash, &updated)
+                .map_err(|e| SabiaError::Other(format!("failed to rekey remote song: {e}")))?;
 
             Ok((updated, new_source_path, real_hash))
         }
@@ -1307,7 +1296,7 @@ fn send_and_monitor(
     json_cmd: &str,
     progress_hash: Option<&str>,
     initial_hash: Option<&str>,
-) -> Result<SongResult, NightingaleError> {
+) -> Result<SongResult, SabiaError> {
     server.writer.write_all(json_cmd.as_bytes())?;
     server.writer.write_all(b"\n")?;
     server.writer.flush()?;

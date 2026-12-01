@@ -5,7 +5,7 @@ interface Props {
 }
 
 const {
-  title = "Nightingale — Karaoke from your music library",
+  title = "Sabiá — Karaoke from your music library",
   description = "Turn any song into karaoke with neural network-powered stem separation, word-level lyrics, pitch scoring, and dynamic backgrounds. Ships as a single binary.",
 } = Astro.props;
 
@@ -36,7 +36,7 @@ const ogImage = new URL("/og-image.png", Astro.site);
     <meta property="og:image" content={ogImage.href} />
     <meta property="og:url" content={canonicalURL.href} />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Nightingale" />
+    <meta property="og:site_name" content="Sabiá" />
     <meta property="og:locale" content="en_US" />
 
     <meta name="twitter:card" content="summary_large_image" />
@@ -50,7 +50,7 @@ const ogImage = new URL("/og-image.png", Astro.site);
     <script type="application/ld+json" set:html={JSON.stringify({
       "@context": "https://schema.org",
       "@type": "SoftwareApplication",
-      "name": "Nightingale",
+      "name": "Sabiá",
       "description": description,
       "applicationCategory": "MultimediaApplication",
       "operatingSystem": "Linux, macOS, Windows",

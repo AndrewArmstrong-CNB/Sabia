@@ -86,7 +86,7 @@ def transcribe(
         w["end"] = round(w["end"], 3)
 
     print(
-        f"[nightingale:LOG] Parakeet ({backend}) produced {len(words)} words for lang='{language}'",
+        f"[sabia:LOG] Parakeet ({backend}) produced {len(words)} words for lang='{language}'",
         flush=True,
     )
 
@@ -112,7 +112,7 @@ def _transcribe_nemo_with_fallback(
                 raise
             log_vram(f"oom:parakeet_nemo_attempt{attempt}")
             print(
-                f"[nightingale:LOG] Parakeet NeMo OOM on attempt {attempt} (batch={current_batch}); "
+                f"[sabia:LOG] Parakeet NeMo OOM on attempt {attempt} (batch={current_batch}); "
                 f"freeing models and retrying",
                 flush=True,
             )
@@ -125,7 +125,7 @@ def _transcribe_nemo_with_fallback(
             current_batch = max(1, current_batch // 2)
 
     print(
-        "[nightingale:LOG] Parakeet NeMo OOM'd twice; falling back to ONNX on CPU",
+        "[sabia:LOG] Parakeet NeMo OOM'd twice; falling back to ONNX on CPU",
         flush=True,
     )
     progress(60, "Transcribing with Parakeet v3 (onnx, CPU fallback)...")
@@ -147,7 +147,7 @@ def _ensure_wav_16k_mono(src_path: str, work_dir: str) -> str:
 def _load_nemo():
     import nemo.collections.asr as nemo_asr
 
-    print(f"[nightingale:LOG] Loading NeMo model {NEMO_MODEL_ID}", flush=True)
+    print(f"[sabia:LOG] Loading NeMo model {NEMO_MODEL_ID}", flush=True)
     model = nemo_asr.models.ASRModel.from_pretrained(model_name=NEMO_MODEL_ID)
     model.eval()
     model.cuda()
@@ -159,7 +159,7 @@ def _transcribe_nemo(vocals_path: str, batch_size: int = 8) -> list[dict]:
         model = _load_nemo()
         held.append(model)
 
-        with tempfile.TemporaryDirectory(prefix="nightingale_parakeet_") as work_dir:
+        with tempfile.TemporaryDirectory(prefix="sabia_parakeet_") as work_dir:
             wav_path = _ensure_wav_16k_mono(vocals_path, work_dir)
             outputs = model.transcribe([wav_path], timestamps=True, batch_size=batch_size)
 
@@ -183,7 +183,7 @@ def _transcribe_nemo(vocals_path: str, batch_size: int = 8) -> list[dict]:
 def _load_onnx():
     import onnx_asr
 
-    print(f"[nightingale:LOG] Loading ONNX model {ONNX_MODEL_ID} (CPU)", flush=True)
+    print(f"[sabia:LOG] Loading ONNX model {ONNX_MODEL_ID} (CPU)", flush=True)
     cpu_providers = ["CPUExecutionProvider"]
     try:
         return onnx_asr.load_model(
@@ -201,7 +201,7 @@ def _transcribe_onnx(vocals_path: str) -> list[dict]:
         model = _load_onnx()
         held.append(model)
 
-        with tempfile.TemporaryDirectory(prefix="nightingale_parakeet_") as work_dir:
+        with tempfile.TemporaryDirectory(prefix="sabia_parakeet_") as work_dir:
             wav_path = _ensure_wav_16k_mono(vocals_path, work_dir)
             result = model.recognize(wav_path, timestamps=True)
 

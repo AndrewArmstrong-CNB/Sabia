@@ -1,12 +1,12 @@
-# Contributing to Nightingale
+# Contributing to Sabiá
 
-Thanks for your interest in improving Nightingale! To keep the project focused
+Thanks for your interest in improving Sabiá! To keep the project focused
 and maintainable, contributions follow a **discussion-first** process. Please
 read this before opening a pull request.
 
 ## Discussion-first workflow
 
-Nightingale is built and maintained by one person. Every feature adds long-term
+Sabiá is built and maintained by one person. Every feature adds long-term
 maintenance cost, so the direction of the app is decided deliberately. **Do not
 start writing code for a new feature or change before it has been discussed and
 approved.**
@@ -14,7 +14,7 @@ approved.**
 The process is:
 
 1. **Start a discussion thread.** Open a thread in
-   [GitHub Discussions](https://github.com/rzru/nightingale/discussions)
+   [GitHub Discussions](https://github.com/AndrewArmstrong-CNB/sabia/discussions)
    describing what you'd like to add or change and why. Include:
    - the problem you're trying to solve or the feature you want,
    - your proposed approach (if you have one),
@@ -22,7 +22,7 @@ The process is:
 
 2. **Wait for the discussion to be reviewed.** The maintainer will decide
    whether the change fits the app's scope and direction. This is where we
-   figure out *together* whether the feature belongs in Nightingale — not every
+   figure out *together* whether the feature belongs in Sabiá — not every
    good idea is a good fit for this project, and that's okay.
 
 3. **Wait for the "approved" status.** A discussion is only ready for

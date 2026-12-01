@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Nightingale uses your microphone for real-time pitch detection during karaoke scoring.</string>
+	<string>Sabiá uses your microphone for real-time pitch detection during karaoke scoring.</string>
 </dict>
 </plist>

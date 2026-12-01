@@ -89,7 +89,7 @@ def separate_and_cache(audio_path, output_dir, file_hash, separator, device, key
             convert_to_mp3(legacy_i, final_instrumental)
             return final_vocals
 
-    with tempfile.TemporaryDirectory(prefix="nightingale_") as work_dir:
+    with tempfile.TemporaryDirectory(prefix="sabia_") as work_dir:
         if separator == "karaoke":
             torch_home = os.environ.get("TORCH_HOME", "")
             models_base = os.path.dirname(torch_home) if torch_home else output_dir
@@ -117,7 +117,7 @@ def transcribe_or_align(
 ):
     """Choose between lyrics alignment and full transcription."""
     if lyrics_path and os.path.isfile(lyrics_path):
-        print(f"[nightingale:LOG] Using pre-fetched lyrics: {lyrics_path}", flush=True)
+        print(f"[sabia:LOG] Using pre-fetched lyrics: {lyrics_path}", flush=True)
         return align_lyrics(
             lyrics_path, vocals_path, device,
             model_name=model_name,
@@ -188,7 +188,7 @@ def run_pipeline(
                     with open(transcript_path, "r", encoding="utf-8") as f:
                         transcript = json.load(f)
                 except (OSError, ValueError) as e:
-                    print(f"[nightingale:LOG] Failed to read provided transcript: {e}", flush=True)
+                    print(f"[sabia:LOG] Failed to read provided transcript: {e}", flush=True)
             transcript["key"] = detected_key
             transcript["tempo"] = normalize_tempo(tempo)
             progress(95, "Writing transcript...")

@@ -220,10 +220,10 @@ jobs:
       - name: Package server tarball
         run: |
           mkdir -p dist
-          cp target/${{ matrix.target }}/release/server dist/nightingale
-          tar -C dist -czf nightingale-server-${{ matrix.target }}.tar.gz nightingale
-          sha256sum nightingale-server-${{ matrix.target }}.tar.gz \
-            > nightingale-server-${{ matrix.target }}.tar.gz.sha256
+          cp target/${{ matrix.target }}/release/server dist/sabia
+          tar -C dist -czf sabia-server-${{ matrix.target }}.tar.gz sabia
+          sha256sum sabia-server-${{ matrix.target }}.tar.gz \
+            > sabia-server-${{ matrix.target }}.tar.gz.sha256
 
       - name: Upload to draft release
         uses: softprops/action-gh-release@v2
@@ -231,5 +231,5 @@ jobs:
           tag_name: ${{ github.ref_name }}
           draft: true
           files: |
-            nightingale-server-${{ matrix.target }}.tar.gz
-            nightingale-server-${{ matrix.target }}.tar.gz.sha256
+            sabia-server-${{ matrix.target }}.tar.gz
+            sabia-server-${{ matrix.target }}.tar.gz.sha256

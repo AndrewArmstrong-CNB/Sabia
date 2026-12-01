@@ -21,7 +21,7 @@ pub struct RemoteAddress {
     /// The listener only accepts loopback traffic, so no LAN address can reach
     /// it. Advertising one would hand phones a URL that cannot connect.
     loopback_only: bool,
-    /// Operator-pinned base URL (`NIGHTINGALE_REMOTE_URL`). Wins over detection
+    /// Operator-pinned base URL (`SABIA_REMOTE_URL`). Wins over detection
     /// for deployments a LAN address cannot describe, e.g. a container port
     /// mapping or a reverse proxy forwarding to a loopback bind.
     base: Option<String>,
@@ -130,7 +130,7 @@ impl AppState {
 
     /// Builds the QR for the request that asked for it. An IP host is kept
     /// verbatim (that is how the operator reached the server, so a phone on
-    /// the same network can use it too). A hostname such as `nightingale.local`
+    /// the same network can use it too). A hostname such as `sabia.local`
     /// is replaced with the machine's LAN address, and the operator pin wins
     /// over both.
     pub fn remote_info_for(&self, headers: &HeaderMap) -> RemoteInfo {
@@ -201,7 +201,7 @@ impl AppState {
 }
 
 /// Phone links stay plain HTTP: self-hosted TLS usually comes from a local CA
-/// that phones do not trust. Pin `NIGHTINGALE_REMOTE_URL` for a real HTTPS
+/// that phones do not trust. Pin `SABIA_REMOTE_URL` for a real HTTPS
 /// deployment.
 fn http_port(scheme: &str, port: Option<u16>) -> Option<u16> {
     if scheme == "http" {

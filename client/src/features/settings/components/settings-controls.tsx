@@ -141,7 +141,7 @@ export function PageHeader() {
     <div className="space-y-1">
       <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{t('common.settings')}</h1>
       <p className="text-sm text-muted-foreground">
-        {t('settings.settingsControls.setHowNightingaleLooksAndDescription')}
+        {t('settings.settingsControls.setHowSabiaLooksAndDescription')}
       </p>
     </div>
   );

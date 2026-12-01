@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Nightingale Song Analyzer
+Sabiá Song Analyzer
 Separates vocals/instrumentals with Demucs and transcribes lyrics with WhisperX.
 
 Usage:
@@ -12,7 +12,7 @@ Outputs (in output_dir):
     {hash}_transcript.json
 
 Progress protocol (parsed by Rust app):
-    [nightingale:PROGRESS:<percent>] <message>
+    [sabia:PROGRESS:<percent>] <message>
 """
 
 import argparse
@@ -35,7 +35,7 @@ def compute_hash(path: str) -> str:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Nightingale Song Analyzer")
+    parser = argparse.ArgumentParser(description="Sabiá Song Analyzer")
     parser.add_argument("audio_path", help="Path to the audio file")
     parser.add_argument("output_dir", help="Directory to write output files")
     parser.add_argument("--hash", dest="file_hash", help="Pre-computed file hash")
@@ -62,7 +62,7 @@ def main():
     output_dir = os.path.abspath(args.output_dir)
 
     if not os.path.isfile(audio_path):
-        print(f"[nightingale] ERROR: File not found: {audio_path}", file=sys.stderr)
+        print(f"[sabia] ERROR: File not found: {audio_path}", file=sys.stderr)
         sys.exit(1)
 
     file_hash = args.file_hash or compute_hash(audio_path)

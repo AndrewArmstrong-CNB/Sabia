@@ -7,7 +7,7 @@
 //!    `127.0.0.1:<port>`) from enumerating files, every URL is prefixed with
 //!    `/s/<random session token>/`. The token is generated once per process,
 //!    handed to the renderer through the same init-script channel as
-//!    `__NIGHTINGALE_APP_CONFIG__`, and never logged.
+//!    `__SABIA_APP_CONFIG__`, and never logged.
 //!  - The local-file route (`/s/<token>/local/<urlencoded-path>`) resolves the
 //!    requested path against [`local_media_roots`] — the same list the
 //!    self-hosted media routes use — and refuses anything outside.
@@ -233,9 +233,9 @@ fn resolve_within_allowed_roots(input: &Path) -> Option<PathBuf> {
 pub fn local_media_roots() -> Vec<PathBuf> {
     let config = AppConfig::load();
     let mut roots = vec![
-        crate::cache::nightingale_dir(),
+        crate::cache::sabia_dir(),
         // Default location, kept even when `data_path` points elsewhere.
-        crate::cache::default_nightingale_dir(),
+        crate::cache::default_sabia_dir(),
         config.effective_data_path(),
         // Stems, transcripts, lyrics, covers, key/tempo variants, and
         // transcoded source video.

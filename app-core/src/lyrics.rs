@@ -113,11 +113,7 @@ pub(crate) fn lrclib_candidates(song: &Song) -> Vec<LrclibCandidate> {
         urlencoding::encode(title),
         urlencoding::encode(artist),
     );
-    let resp = match agent
-        .get(&url)
-        .header("User-Agent", "Nightingale/1.0")
-        .call()
-    {
+    let resp = match agent.get(&url).header("User-Agent", "Sabia/1.0").call() {
         Ok(r) => r,
         Err(e) => {
             warn!("[lrclib] Search request failed: {e}");

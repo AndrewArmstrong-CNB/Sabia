@@ -102,7 +102,7 @@ impl RemoteControl {
 }
 
 fn path() -> PathBuf {
-    crate::cache::default_nightingale_dir().join("remote-control.json")
+    crate::cache::default_sabia_dir().join("remote-control.json")
 }
 
 fn new_token() -> String {

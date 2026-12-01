@@ -1,5 +1,5 @@
 /**
- * Browser sign-in for the self-hosted server (`NIGHTINGALE_AUTH=true`). The
+ * Browser sign-in for the self-hosted server (`SABIA_AUTH=true`). The
  * desktop build never talks to these endpoints, and a server without
  * authentication reports `enabled: false`.
  */

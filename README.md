@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="client/src/assets/images/logo.png" alt="Nightingale" width="400">
+  <img src="client/src/assets/images/logo.png" alt="Sabiá" width="400">
 </p>
 
 <p align="center">
@@ -7,17 +7,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/rzru/nightingale/actions/workflows/release.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/rzru/nightingale/release.yml?style=flat-square&label=build"></a>
-  <a href="https://hub.docker.com/r/razzaru/nightingale"><img alt="Docker Pulls" src="https://img.shields.io/docker/pulls/razzaru/nightingale?style=flat-square&logo=docker&logoColor=white&label=docker%20pulls"></a>
-  <a href="https://github.com/rzru/nightingale/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/rzru/nightingale?style=flat-square"></a>
+  Sabiá is a fork of <a href="https://github.com/rzru/nightingale">Nightingale</a> by rzru, distributed under the same GPL-3.0 license.
+</p>
+
+<p align="center">
+  <a href="https://github.com/AndrewArmstrong-CNB/sabia/actions/workflows/release.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/AndrewArmstrong-CNB/sabia/release.yml?style=flat-square&label=build"></a>
+  <a href="https://github.com/AndrewArmstrong-CNB/sabia/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/AndrewArmstrong-CNB/sabia?style=flat-square"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat-square"></a>
-  <a href="https://www.patreon.com/cw/nightingalekaraoke"><img alt="Patreon" src="https://img.shields.io/badge/Patreon-Support-FF424D?style=flat-square&logo=patreon&logoColor=white"></a>
-  <a href="https://ko-fi.com/nightingalekaraoke"><img alt="Ko-fi" src="https://img.shields.io/badge/Ko--fi-Buy_a_coffee-FF5E5B?style=flat-square&logo=ko-fi&logoColor=white"></a>
 </p>
 
 <p align="center">
   <a href="https://nightingale.cafe/">Website</a> ·
-  <a href="https://github.com/rzru/nightingale/releases/latest">Downloads</a> ·
+  <a href="https://github.com/AndrewArmstrong-CNB/sabia/releases/latest">Downloads</a> ·
   <a href="https://nightingale.cafe/docs/">Documentation</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
   <a href="https://discord.gg/68Vgng9vYp">Discord</a>
@@ -25,7 +26,7 @@
 
 ---
 
-Nightingale turns music you already have into karaoke. It can separate lead vocals, find or produce word-timed lyrics, and play tracks with synchronized highlighting, pitch scoring, key and tempo controls, multiplayer, and dynamic backgrounds. Use the native desktop app on Linux, macOS, or Windows, or run the same experience as a self-hosted web app.
+Sabiá turns music you already have into karaoke. It can separate lead vocals, find or produce word-timed lyrics, and play tracks with synchronized highlighting, pitch scoring, key and tempo controls, multiplayer, and dynamic backgrounds. Use the native desktop app on Linux, macOS, or Windows, or run the same experience as a self-hosted web app.
 
 ## Highlights
 
@@ -38,11 +39,11 @@ Nightingale turns music you already have into karaoke. It can separate lead voca
 
 Detailed behavior, supported media formats, controls, analyzer options, and current limitations live in the [user guide](https://nightingale.cafe/docs/).
 
-## Get Nightingale
+## Get Sabiá
 
 | Mode | Start here |
 | --- | --- |
-| Desktop | [Download the latest release](https://github.com/rzru/nightingale/releases/latest) |
+| Desktop | [Download the latest release](https://github.com/AndrewArmstrong-CNB/sabia/releases/latest) |
 | Self-hosted Linux | [Installation guide](https://nightingale.cafe/docs/self-hosted.html) |
 | Docker | [CPU and CUDA images](https://nightingale.cafe/docs/docker.html) |
 
@@ -108,8 +109,8 @@ Platform build packages, including Windows ASIO and Linux WebKit requirements, a
 ### Run the desktop app
 
 ```bash
-git clone https://github.com/rzru/nightingale.git
-cd nightingale
+git clone https://github.com/AndrewArmstrong-CNB/sabia.git
+cd sabia
 pnpm --dir client install --frozen-lockfile
 cargo desktop dev
 ```
@@ -131,7 +132,7 @@ Website and guide tooling runs separately from `site/`; use `pnpm --dir site bui
 
 ## Contributing
 
-Nightingale follows a discussion-first workflow. Before implementing a feature or behavior change, open a [GitHub Discussion](https://github.com/rzru/nightingale/discussions) and wait for it to be approved. Small documentation corrections and obvious bug fixes can go directly to a pull request. Read [CONTRIBUTING.md](CONTRIBUTING.md) before starting.
+Sabiá follows a discussion-first workflow. Before implementing a feature or behavior change, open a [GitHub Discussion](https://github.com/AndrewArmstrong-CNB/sabia/discussions) and wait for it to be approved. Small documentation corrections and obvious bug fixes can go directly to a pull request. Read [CONTRIBUTING.md](CONTRIBUTING.md) before starting.
 
 ## Releasing
 
@@ -144,9 +145,11 @@ git push origin v<version>
 
 The workflow and its helper scripts are the canonical source for artifact and signing details.
 
-## Support the project
+## Fork notes
 
-Nightingale is free, open source, and maintained in spare time. Support ongoing development through [Patreon](https://www.patreon.com/cw/nightingalekaraoke) or [Ko-fi](https://ko-fi.com/nightingalekaraoke).
+- Sabiá keeps its data in `~/.sabia` (override with `SABIA_DATA_PATH`) and reads `SABIA_*` environment variables. It does not read an existing `~/.nightingale` folder: move it yourself if you want to keep your library, caches, and models, and fix the absolute paths saved inside `config.json`.
+- Automatic updates are off until this fork publishes its own signed releases.
+- The upstream user guide at nightingale.cafe describes the original app; names of settings and variables differ where noted above.
 
 ## License
 

@@ -42,7 +42,7 @@ def transcribe_vocals(
     progress(55, f"Loading audio ({vocals_path})...")
     full_audio = whisperx.load_audio(vocals_path)
     duration_secs = len(full_audio) / 16000
-    print(f"[nightingale:LOG] Audio loaded: {len(full_audio)} samples ({duration_secs:.1f}s) from {vocals_path}", flush=True)
+    print(f"[sabia:LOG] Audio loaded: {len(full_audio)} samples ({duration_secs:.1f}s) from {vocals_path}", flush=True)
 
     progress(56, "Detecting vocal region...")
     vocal_start, vocal_end = detect_vocal_region(full_audio)
@@ -50,11 +50,11 @@ def transcribe_vocals(
     trim_end_samples = int(vocal_end * 16000)
     audio = full_audio[trim_start_samples:trim_end_samples]
     trimmed_duration = len(audio) / 16000
-    print(f"[nightingale:LOG] Trimmed to vocal region: {vocal_start:.1f}s-{vocal_end:.1f}s ({trimmed_duration:.1f}s)", flush=True)
+    print(f"[sabia:LOG] Trimmed to vocal region: {vocal_start:.1f}s-{vocal_end:.1f}s ({trimmed_duration:.1f}s)", flush=True)
 
     audio = highpass_filter(audio)
     audio = normalize_rms(audio)
-    print(f"[nightingale:LOG] Settings: engine={engine}, model={model_name}, beam_size={beam_size}, batch_size={batch_size}", flush=True)
+    print(f"[sabia:LOG] Settings: engine={engine}, model={model_name}, beam_size={beam_size}, batch_size={batch_size}", flush=True)
 
     if engine == "parakeet":
         payload, language, engine_used = _transcribe_parakeet_or_fallback(
@@ -100,13 +100,13 @@ def _build_result_from_raw_segments(
 ) -> dict:
     """Whisper path: filter hallucinations, run wav2vec2 forced alignment, build segments."""
     total_raw_words = sum(len(s.get("text", "").split()) for s in raw_segments)
-    print(f"[nightingale:LOG] Transcription ({engine_used}): language='{language}', segments={len(raw_segments)}, ~{total_raw_words} words", flush=True)
+    print(f"[sabia:LOG] Transcription ({engine_used}): language='{language}', segments={len(raw_segments)}, ~{total_raw_words} words", flush=True)
 
     for i, seg in enumerate(raw_segments):
         duration = seg.get("end", 0) - seg.get("start", 0)
         words = len(seg.get("text", "").split())
         wps = words / duration if duration > 0 else 0
-        print(f"[nightingale:LOG] Seg {i}: [{seg.get('start',0):.1f}-{seg.get('end',0):.1f}] ({duration:.1f}s, {words}w, {wps:.1f}w/s) {seg.get('text','')[:80]}", flush=True)
+        print(f"[sabia:LOG] Seg {i}: [{seg.get('start',0):.1f}-{seg.get('end',0):.1f}] ({duration:.1f}s, {words}w, {wps:.1f}w/s) {seg.get('text','')[:80]}", flush=True)
 
     raw_segments = _filter_hallucinations(raw_segments, duration_secs)
 
@@ -124,12 +124,12 @@ def _build_result_from_words(
     words: list[dict], language: str, duration_secs: float, engine_used: str,
 ) -> dict:
     """Parakeet path: skip wav2vec2 alignment, build segments straight from word timestamps."""
-    print(f"[nightingale:LOG] Transcription ({engine_used}): language='{language}', words={len(words)}", flush=True)
+    print(f"[sabia:LOG] Transcription ({engine_used}): language='{language}', words={len(words)}", flush=True)
 
     if words:
         covered = words[-1]["end"] - words[0]["start"]
         pct = (covered / duration_secs * 100) if duration_secs else 0
-        print(f"[nightingale:LOG] Coverage: {covered:.1f}s / {duration_secs:.1f}s ({pct:.0f}%)", flush=True)
+        print(f"[sabia:LOG] Coverage: {covered:.1f}s / {duration_secs:.1f}s ({pct:.0f}%)", flush=True)
 
     progress(75, f"Language: {language}")
     progress(80, "Building segments from Parakeet word timestamps...")
@@ -138,10 +138,10 @@ def _build_result_from_words(
     progress(90, f"Transcription complete: {len(segments)} segments, lang={language}")
 
     if segments:
-        print(f"[nightingale:LOG] First segment: '{segments[0]['text'][:100]}'", flush=True)
+        print(f"[sabia:LOG] First segment: '{segments[0]['text'][:100]}'", flush=True)
         if segments[0].get("words"):
-            print(f"[nightingale:LOG] First word: '{segments[0]['words'][0]}'", flush=True)
-        print(f"[nightingale:LOG] Last segment: '{segments[-1]['text'][:100]}'", flush=True)
+            print(f"[sabia:LOG] First word: '{segments[0]['words'][0]}'", flush=True)
+        print(f"[sabia:LOG] Last segment: '{segments[-1]['text'][:100]}'", flush=True)
 
     return {"language": language, "segments": segments, "source": "generated"}
 
@@ -184,7 +184,7 @@ def _transcribe_whisper(
     with gpu_model(f"whisper:{model_name}") as held:
         if language_override:
             language = language_override
-            print(f"[nightingale:LOG] Using language override: '{language}'", flush=True)
+            print(f"[sabia:LOG] Using language override: '{language}'", flush=True)
             progress(59, f"Language override: {language}")
             model = load_whisper_model(
                 model_name, device, compute_type,
@@ -200,10 +200,10 @@ def _transcribe_whisper(
             )
             held.append(model)
             language = detect_language_multiwindow(model, full_audio)
-            print(f"[nightingale:LOG] Final detected language: '{language}'", flush=True)
+            print(f"[sabia:LOG] Final detected language: '{language}'", flush=True)
             progress(59, f"Detected language: {language}")
 
-        print(f"[nightingale:LOG] Model ready for lang={language}", flush=True)
+        print(f"[sabia:LOG] Model ready for lang={language}", flush=True)
 
         progress(60, "Transcribing vocals...")
         result = model.transcribe(
@@ -232,7 +232,7 @@ def _transcribe_parakeet_or_fallback(
 
     if language_override:
         language = language_override
-        print(f"[nightingale:LOG] Using language override: '{language}'", flush=True)
+        print(f"[sabia:LOG] Using language override: '{language}'", flush=True)
         progress(59, f"Language override: {language}")
     else:
         progress(58, "Detecting language with whisper-tiny...")
@@ -244,12 +244,12 @@ def _transcribe_parakeet_or_fallback(
             )
             held.append(tiny)
             language = detect_language_multiwindow(tiny, full_audio)
-        print(f"[nightingale:LOG] Final detected language: '{language}'", flush=True)
+        print(f"[sabia:LOG] Final detected language: '{language}'", flush=True)
         progress(59, f"Detected language: {language}")
 
     if not parakeet.is_supported(language):
         print(
-            f"[nightingale:LOG] Language '{language}' not in Parakeet's supported set; falling back to Whisper",
+            f"[sabia:LOG] Language '{language}' not in Parakeet's supported set; falling back to Whisper",
             flush=True,
         )
         hard_free_gpu("parakeet_unsupported_lang")
@@ -271,7 +271,7 @@ def _transcribe_parakeet_or_fallback(
         )
     except parakeet.ParakeetEmptyOutputError as e:
         print(
-            f"[nightingale:LOG] {e}; falling back to Whisper for this song",
+            f"[sabia:LOG] {e}; falling back to Whisper for this song",
             flush=True,
         )
         hard_free_gpu("parakeet_empty_output")
@@ -300,11 +300,11 @@ def _filter_hallucinations(raw_segments: list[dict], duration_secs: float) -> li
     if hallucinated:
         for seg in hallucinated:
             dur = seg.get("end", 0) - seg.get("start", 0)
-            print(f"[nightingale:LOG] Discarded hallucination [{seg.get('start',0):.1f}-{seg.get('end',0):.1f}] ({dur:.1f}s): {seg.get('text','')[:80]}", flush=True)
-        print(f"[nightingale:LOG] Kept {len(good_segments)} segments, discarded {len(hallucinated)} hallucinations", flush=True)
+            print(f"[sabia:LOG] Discarded hallucination [{seg.get('start',0):.1f}-{seg.get('end',0):.1f}] ({dur:.1f}s): {seg.get('text','')[:80]}", flush=True)
+        print(f"[sabia:LOG] Kept {len(good_segments)} segments, discarded {len(hallucinated)} hallucinations", flush=True)
 
     covered = sum(s.get("end", 0) - s.get("start", 0) for s in good_segments)
-    print(f"[nightingale:LOG] Coverage: {covered:.1f}s / {duration_secs:.1f}s ({covered/duration_secs*100:.0f}%)", flush=True)
+    print(f"[sabia:LOG] Coverage: {covered:.1f}s / {duration_secs:.1f}s ({covered/duration_secs*100:.0f}%)", flush=True)
 
     return good_segments
 
@@ -320,7 +320,7 @@ def _align_and_build(raw_segments: list[dict], audio, language: str, device: str
         if qwen_result is not None:
             return qwen_result
         print(
-            "[nightingale:LOG] Qwen alignment unavailable; falling back to wav2vec2 path",
+            "[sabia:LOG] Qwen alignment unavailable; falling back to wav2vec2 path",
             flush=True,
         )
 
@@ -337,13 +337,13 @@ def _align_and_build(raw_segments: list[dict], audio, language: str, device: str
             cleaned.append(seg)
         raw_segments = cleaned
         print(
-            f"[nightingale:LOG] CJK pre-clean: {len(raw_segments)} segments after dropping punct-only "
+            f"[sabia:LOG] CJK pre-clean: {len(raw_segments)} segments after dropping punct-only "
             f"(lang={language}, model={cjk.align_model_for(language) or 'default'})",
             flush=True,
         )
 
     total_input_words = sum(len(s.get("text", "").split()) for s in raw_segments)
-    print(f"[nightingale:LOG] Pre-alignment: {len(raw_segments)} segments, {total_input_words} words total", flush=True)
+    print(f"[sabia:LOG] Pre-alignment: {len(raw_segments)} segments, {total_input_words} words total", flush=True)
 
     progress(80, f"Aligning word timestamps (lang={language})...")
     result = align_with_fallback(
@@ -353,7 +353,7 @@ def _align_and_build(raw_segments: list[dict], audio, language: str, device: str
 
     output_segments = result.get("segments", [])
     total_output_words = sum(len(s.get("words", [])) for s in output_segments)
-    print(f"[nightingale:LOG] Post-alignment: {len(output_segments)} segments, {total_output_words} words total", flush=True)
+    print(f"[sabia:LOG] Post-alignment: {len(output_segments)} segments, {total_output_words} words total", flush=True)
 
     if is_cjk:
         all_words = _retokenize_cjk(raw_segments, output_segments, language)
@@ -368,10 +368,10 @@ def _align_and_build(raw_segments: list[dict], audio, language: str, device: str
 
     progress(90, f"Transcription complete: {len(segments)} segments, lang={language}")
     if segments:
-        print(f"[nightingale:LOG] First segment: '{segments[0]['text'][:100]}'", flush=True)
+        print(f"[sabia:LOG] First segment: '{segments[0]['text'][:100]}'", flush=True)
         if segments[0].get("words"):
-            print(f"[nightingale:LOG] First word: '{segments[0]['words'][0]}'", flush=True)
-        print(f"[nightingale:LOG] Last segment: '{segments[-1]['text'][:100]}'", flush=True)
+            print(f"[sabia:LOG] First word: '{segments[0]['words'][0]}'", flush=True)
+        print(f"[sabia:LOG] Last segment: '{segments[-1]['text'][:100]}'", flush=True)
 
     return {"language": language, "segments": segments}
 
@@ -394,10 +394,10 @@ def _align_and_build_qwen(raw_segments: list[dict], audio, language: str, pre_al
             raw_segments, audio, language, pre_align_cleanup,
         )
     except qwen_align.QwenUnsupportedError as e:
-        print(f"[nightingale:LOG] Qwen aligner unsupported: {e}", flush=True)
+        print(f"[sabia:LOG] Qwen aligner unsupported: {e}", flush=True)
         return None
     except Exception as e:
-        print(f"[nightingale:LOG] Qwen aligner failed: {e}", flush=True)
+        print(f"[sabia:LOG] Qwen aligner failed: {e}", flush=True)
         return None
 
     all_words: list[dict] = []
@@ -421,10 +421,10 @@ def _align_and_build_qwen(raw_segments: list[dict], audio, language: str, pre_al
     segments = _build_segments(all_words, is_cjk=cjk.is_cjk(language))
     progress(90, f"Transcription complete: {len(segments)} segments, lang={language}")
     if segments:
-        print(f"[nightingale:LOG] First segment: '{segments[0]['text'][:100]}'", flush=True)
+        print(f"[sabia:LOG] First segment: '{segments[0]['text'][:100]}'", flush=True)
         if segments[0].get("words"):
-            print(f"[nightingale:LOG] First word: '{segments[0]['words'][0]}'", flush=True)
-        print(f"[nightingale:LOG] Last segment: '{segments[-1]['text'][:100]}'", flush=True)
+            print(f"[sabia:LOG] First word: '{segments[0]['words'][0]}'", flush=True)
+        print(f"[sabia:LOG] Last segment: '{segments[-1]['text'][:100]}'", flush=True)
 
     return {"language": language, "segments": segments}
 
@@ -439,7 +439,7 @@ def _retokenize_cjk(raw_segments: list[dict], aligned_segments: list[dict], lang
     """
     if len(raw_segments) != len(aligned_segments):
         print(
-            f"[nightingale:LOG] CJK retokenize: segment count mismatch "
+            f"[sabia:LOG] CJK retokenize: segment count mismatch "
             f"(raw={len(raw_segments)}, aligned={len(aligned_segments)})",
             flush=True,
         )
@@ -502,7 +502,7 @@ def _retokenize_cjk(raw_segments: list[dict], aligned_segments: list[dict], lang
         all_words.extend(valid)
 
     print(
-        f"[nightingale:LOG] CJK retokenize: {total_chars} aligned chars -> {total_tokens} tokens",
+        f"[sabia:LOG] CJK retokenize: {total_chars} aligned chars -> {total_tokens} tokens",
         flush=True,
     )
     return all_words
@@ -516,7 +516,7 @@ def _recover_dropped_words(raw_segments: list[dict], aligned_segments: list[dict
     """Compare input vs aligned output and re-inject words the aligner silently dropped."""
     if len(raw_segments) != len(aligned_segments):
         print(
-            f"[nightingale:LOG] Segment count mismatch (raw={len(raw_segments)}, "
+            f"[sabia:LOG] Segment count mismatch (raw={len(raw_segments)}, "
             f"aligned={len(aligned_segments)}), skipping word recovery",
             flush=True,
         )
@@ -557,7 +557,7 @@ def _recover_dropped_words(raw_segments: list[dict], aligned_segments: list[dict
         seg_end = aligned_seg.get("end", raw_seg.get("end", 0))
         missing_text = " ".join(raw_words[i] for i in missing_indices)
         print(
-            f"[nightingale:LOG] Recovering {len(missing_indices)} dropped words in segment "
+            f"[sabia:LOG] Recovering {len(missing_indices)} dropped words in segment "
             f"[{seg_start:.1f}-{seg_end:.1f}]: {missing_text}",
             flush=True,
         )
@@ -581,7 +581,7 @@ def _recover_dropped_words(raw_segments: list[dict], aligned_segments: list[dict
         aligned_seg["words"] = aligned_words
 
     if total_recovered > 0:
-        print(f"[nightingale:LOG] Total recovered words: {total_recovered}", flush=True)
+        print(f"[sabia:LOG] Total recovered words: {total_recovered}", flush=True)
 
 
 def _interpolate_words(output_segments: list[dict]) -> list[dict]:
@@ -643,11 +643,11 @@ def _interpolate_words(output_segments: list[dict]) -> list[dict]:
         total_interpolated += seg_interpolated
 
         if seg_interpolated > 0:
-            print(f"[nightingale:LOG] Interpolated {seg_interpolated}/{len(entries)} words in segment [{seg_start:.1f}-{seg_end:.1f}]", flush=True)
+            print(f"[sabia:LOG] Interpolated {seg_interpolated}/{len(entries)} words in segment [{seg_start:.1f}-{seg_end:.1f}]", flush=True)
 
         for e in entries:
             if e["start"] is None or e["end"] is None:
-                print(f"[nightingale:LOG] WARNING: Dropping word with no timestamps: '{e['word']}'", flush=True)
+                print(f"[sabia:LOG] WARNING: Dropping word with no timestamps: '{e['word']}'", flush=True)
                 continue
             word_entry = {
                 "word": e["word"],
@@ -660,7 +660,7 @@ def _interpolate_words(output_segments: list[dict]) -> list[dict]:
                 word_entry["estimated"] = True
             all_words.append(word_entry)
 
-    print(f"[nightingale:LOG] Word stats: {total_aligned} aligned, {total_interpolated} interpolated, {len(all_words)} total", flush=True)
+    print(f"[sabia:LOG] Word stats: {total_aligned} aligned, {total_interpolated} interpolated, {len(all_words)} total", flush=True)
     return all_words
 
 
@@ -747,7 +747,7 @@ def _build_segments(all_words: list[dict], is_cjk: bool = False) -> list[dict]:
                 i += 1
 
     for seg in segments:
-        print(f"[nightingale:LOG] Segment [{seg['start']:.1f}-{seg['end']:.1f}]: {seg['text'][:80]}", flush=True)
+        print(f"[sabia:LOG] Segment [{seg['start']:.1f}-{seg['end']:.1f}]: {seg['text'][:80]}", flush=True)
 
     MAX_WORDS_PER_LINE = 10
     MIN_SPLIT_SIZE = 4
@@ -773,6 +773,6 @@ def _build_segments(all_words: list[dict], is_cjk: bool = False) -> list[dict]:
             split_segments.append(_flush(remaining))
 
     if len(split_segments) != len(segments):
-        print(f"[nightingale:LOG] Split long lines: {len(segments)} -> {len(split_segments)} segments (max {MAX_WORDS_PER_LINE} words/line)", flush=True)
+        print(f"[sabia:LOG] Split long lines: {len(segments)} -> {len(split_segments)} segments (max {MAX_WORDS_PER_LINE} words/line)", flush=True)
 
     return split_segments

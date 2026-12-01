@@ -15,8 +15,8 @@ title: Building from Source
 ## Development
 
 ```bash
-git clone <repo-url> nightingale
-cd nightingale
+git clone <repo-url> sabia
+cd sabia
 cargo desktop dev
 ```
 

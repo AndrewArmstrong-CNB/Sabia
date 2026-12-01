@@ -11,7 +11,6 @@ export type DialogMode =
   | 'leaderboards'
   | 'about'
   | 'update'
-  | 'donate'
   | 'clear-playback-queue'
   | 'folder-source-confirm'
   | 'jellyfin-connect'

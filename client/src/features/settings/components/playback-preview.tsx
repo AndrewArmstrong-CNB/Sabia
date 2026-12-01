@@ -58,7 +58,7 @@ export function PlaybackPreview({
       >
         <div className={hudPosition === 'bottom' ? 'flex flex-col-reverse' : undefined}>
           <p className="leading-tight font-medium" style={{ fontSize: '2cqh' }}>
-            Nightingale
+            Sabiá
           </p>
           <p className="text-white/65" style={{ fontSize: '1.45cqh' }}>
             {t('settings.playbackPreview.playbackPreview2')}

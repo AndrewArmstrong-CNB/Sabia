@@ -38,7 +38,7 @@ use store::Store;
 use crate::remote::REMOTE_COMMANDS;
 use crate::state::AppState;
 
-const COOKIE: &str = "nightingale_session";
+const COOKIE: &str = "sabia_session";
 const SESSION_TTL: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 const REMOTE_SESSION_TTL: Duration = Duration::from_secs(24 * 60 * 60);
 const PAIRING_TTL: Duration = Duration::from_secs(30 * 60);
@@ -166,7 +166,7 @@ impl Auth {
             .as_deref()
             .map(str::trim)
             .filter(|url| !url.is_empty())
-            .map(|url| Url::parse(url).map_err(|e| format!("invalid NIGHTINGALE_PUBLIC_URL: {e}")))
+            .map(|url| Url::parse(url).map_err(|e| format!("invalid SABIA_PUBLIC_URL: {e}")))
             .transpose()?;
         let trusted = config
             .trusted_proxies

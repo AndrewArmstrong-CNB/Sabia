@@ -1,5 +1,5 @@
 {
-  "name": "nightingale-site",
+  "name": "sabia-site",
   "type": "module",
   "version": "1.4.1",
   "private": true,
@@ -7,7 +7,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "pnpm build && astro preview",
-    "deploy": "pnpm build && wrangler pages deploy dist --project-name=nightingale"
+    "deploy": "pnpm build && wrangler pages deploy dist --project-name=sabia"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.1",

@@ -6,7 +6,7 @@ use diesel::dsl::{case_when, exists};
 use diesel::prelude::*;
 use diesel::sqlite::Sqlite;
 
-use crate::error::NightingaleError;
+use crate::error::SabiaError;
 use crate::library_menu::{LibraryMenuItem, LibraryMenuItems};
 use crate::library_model::{
     LibraryMenuFilters, LoadSongsParams, SongSort, SongSortColumn, SongsMeta, SongsStore,
@@ -35,7 +35,7 @@ enum ExtraFilter {
     Refreshable,
 }
 
-pub(crate) fn load_meta_sql() -> Result<SongsMeta, NightingaleError> {
+pub(crate) fn load_meta_sql() -> Result<SongsMeta, SabiaError> {
     with_conn(|conn| {
         let (folder, scan_count) = library_meta::table
             .find(1_i64)
@@ -379,14 +379,14 @@ fn iteration_order(mut query: SongQuery, filters: &LibraryMenuFilters) -> SongQu
     }
 }
 
-fn deserialize_payloads(payloads: Vec<String>) -> Result<Vec<Song>, NightingaleError> {
+fn deserialize_payloads(payloads: Vec<String>) -> Result<Vec<Song>, SabiaError> {
     payloads
         .into_iter()
         .map(|payload| Ok(serde_json::from_str(&payload)?))
         .collect()
 }
 
-pub(crate) fn load_songs_page(params: &LoadSongsParams) -> Result<SongsStore, NightingaleError> {
+pub(crate) fn load_songs_page(params: &LoadSongsParams) -> Result<SongsStore, SabiaError> {
     let (folder, scan_count) = with_conn(|conn| {
         Ok(library_meta::table
             .find(1_i64)
@@ -443,7 +443,7 @@ pub(crate) fn load_songs_page(params: &LoadSongsParams) -> Result<SongsStore, Ni
 fn iter_file_hashes_filtered(
     filters: &LibraryMenuFilters,
     extra: ExtraFilter,
-) -> Result<Vec<String>, NightingaleError> {
+) -> Result<Vec<String>, SabiaError> {
     with_conn(|conn| {
         let query = filtered_songs(filters, None, extra);
         Ok(iteration_order(query, filters)
@@ -454,35 +454,35 @@ fn iter_file_hashes_filtered(
 
 pub(crate) fn iter_file_hashes_filtered_not_analyzed(
     filters: &LibraryMenuFilters,
-) -> Result<Vec<String>, NightingaleError> {
+) -> Result<Vec<String>, SabiaError> {
     iter_file_hashes_filtered(filters, ExtraFilter::NotAnalyzed)
 }
 
-pub(crate) fn iter_file_hashes_reconcilable() -> Result<Vec<String>, NightingaleError> {
+pub(crate) fn iter_file_hashes_reconcilable() -> Result<Vec<String>, SabiaError> {
     iter_file_hashes_filtered(&LibraryMenuFilters::default(), ExtraFilter::Reconciliable)
 }
 
 pub(crate) fn iter_file_hashes_filtered_analysis_busy(
     filters: &LibraryMenuFilters,
-) -> Result<Vec<String>, NightingaleError> {
+) -> Result<Vec<String>, SabiaError> {
     iter_file_hashes_filtered(filters, ExtraFilter::AnalysisBusy)
 }
 
 pub(crate) fn iter_file_hashes_filtered_realignable(
     filters: &LibraryMenuFilters,
-) -> Result<Vec<String>, NightingaleError> {
+) -> Result<Vec<String>, SabiaError> {
     iter_file_hashes_filtered(filters, ExtraFilter::Realignable)
 }
 
 pub(crate) fn iter_file_hashes_filtered_full_reanalyzable(
     filters: &LibraryMenuFilters,
-) -> Result<Vec<String>, NightingaleError> {
+) -> Result<Vec<String>, SabiaError> {
     iter_file_hashes_filtered(filters, ExtraFilter::FullReanalyzable)
 }
 
 pub(crate) fn iter_file_hashes_filtered_refreshable(
     filters: &LibraryMenuFilters,
-) -> Result<Vec<String>, NightingaleError> {
+) -> Result<Vec<String>, SabiaError> {
     iter_file_hashes_filtered(filters, ExtraFilter::Refreshable)
 }
 
@@ -550,7 +550,7 @@ fn folder_prefixes<'a>(path: &'a str, root: &str) -> Vec<(&'a str, &'a str)> {
     folders
 }
 
-pub(crate) fn query_library_menu_items() -> Result<LibraryMenuItems, NightingaleError> {
+pub(crate) fn query_library_menu_items() -> Result<LibraryMenuItems, SabiaError> {
     with_conn(|conn| {
         let song_rows = songs::table
             .left_join(analysis_queue::table.on(analysis_queue::file_hash.eq(songs::file_hash)))

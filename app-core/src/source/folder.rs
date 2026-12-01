@@ -9,7 +9,7 @@ use tracing::warn;
 use walkdir::WalkDir;
 
 use crate::cache::CacheDir;
-use crate::error::NightingaleError;
+use crate::error::SabiaError;
 use crate::library_db::{self, PlaylistDefinition, PlaylistSongKeyKind};
 use crate::song::{Song, SongOrigin, build_nge_song, build_song};
 use crate::usdx;
@@ -46,7 +46,7 @@ impl MediaSource for FolderSource {
         self.root.to_string_lossy().into_owned()
     }
 
-    fn scan(&self, ctx: &ScanContext<'_>) -> Result<(), NightingaleError> {
+    fn scan(&self, ctx: &ScanContext<'_>) -> Result<(), SabiaError> {
         let media_files = collect_media_paths(&self.root);
         let folder_label = self.label();
 
@@ -100,20 +100,16 @@ impl MediaSource for FolderSource {
         Ok(())
     }
 
-    fn refresh_metadata(&self, song: &mut Song, cache: &CacheDir) -> Result<(), NightingaleError> {
+    fn refresh_metadata(&self, song: &mut Song, cache: &CacheDir) -> Result<(), SabiaError> {
         if !matches!(song.origin, SongOrigin::LocalFile) {
-            return Err(NightingaleError::Other(
+            return Err(SabiaError::Other(
                 "folder source asked to refresh a remote song".into(),
             ));
         }
         song.refresh_metadata(cache)
     }
 
-    fn ensure_local_media(
-        &self,
-        song: &Song,
-        _cache: &CacheDir,
-    ) -> Result<PathBuf, NightingaleError> {
+    fn ensure_local_media(&self, song: &Song, _cache: &CacheDir) -> Result<PathBuf, SabiaError> {
         Ok(song.path.clone())
     }
 }

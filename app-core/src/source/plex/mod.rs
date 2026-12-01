@@ -5,7 +5,7 @@
 //! setups. The cloud endpoints stop at authorization/discovery: all identity,
 //! health, library, artwork, playlist, download, and streaming requests target
 //! the selected PMS base URL (including direct LAN-only URLs). Tokens are
-//! persisted through Nightingale's encrypted config envelope and are only sent
+//! persisted through Sabiá's encrypted config envelope and are only sent
 //! to Plex in the `X-Plex-Token` header.
 
 use std::collections::{HashMap, HashSet};
@@ -19,7 +19,7 @@ use url::Url;
 
 use crate::cache::CacheDir;
 use crate::config::{AppConfig, LibrarySource};
-use crate::error::NightingaleError;
+use crate::error::SabiaError;
 use crate::library_db::{self, PlaylistDefinition, PlaylistSongKeyKind};
 use crate::song::{Song, SongOrigin};
 
@@ -33,7 +33,7 @@ pub(crate) mod client;
 pub(crate) use client::PlexClient;
 
 const ACCOUNT_BASE_URL: &str = "https://plex.tv";
-const PRODUCT: &str = "Nightingale";
+const PRODUCT: &str = "Sabia";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const PAGE_SIZE: usize = 200;
 const ORIGIN_KIND: &str = "plex";
@@ -134,7 +134,7 @@ impl PlexSource {
         section_id: &str,
         media_type: &str,
         offset: usize,
-    ) -> Result<MetadataContainer, NightingaleError> {
+    ) -> Result<MetadataContainer, SabiaError> {
         let path = format!("/library/sections/{}/all", urlencoding::encode(section_id));
         let start = offset.to_string();
         let size = PAGE_SIZE.to_string();
@@ -151,7 +151,7 @@ impl PlexSource {
         Ok(envelope.media_container)
     }
 
-    fn fetch_item(&self, item_id: &str) -> Result<PlexMetadata, NightingaleError> {
+    fn fetch_item(&self, item_id: &str) -> Result<PlexMetadata, SabiaError> {
         let path = format!("/library/metadata/{}", urlencoding::encode(item_id));
         let envelope: MetadataEnvelope = self.client.get_json("get item", &path, &[])?;
         envelope
@@ -159,7 +159,7 @@ impl PlexSource {
             .metadata
             .into_iter()
             .next()
-            .ok_or_else(|| NightingaleError::Other(format!("Plex item {item_id} not found")))
+            .ok_or_else(|| SabiaError::Other(format!("Plex item {item_id} not found")))
     }
 
     fn build_song(
@@ -264,7 +264,7 @@ impl PlexSource {
         media_type: &str,
         ctx: &ScanContext<'_>,
         state: &mut PlexScanState,
-    ) -> Result<(), NightingaleError> {
+    ) -> Result<(), SabiaError> {
         let mut offset = 0usize;
         let mut first_page = true;
         loop {
@@ -318,7 +318,7 @@ impl PlexSource {
         Ok(())
     }
 
-    fn fetch_playlists(&self) -> Result<Vec<PlaylistDefinition>, NightingaleError> {
+    fn fetch_playlists(&self) -> Result<Vec<PlaylistDefinition>, SabiaError> {
         let envelope: MetadataEnvelope =
             self.client
                 .get_json("list playlists", "/playlists", &[("playlistType", "audio")])?;
@@ -371,9 +371,9 @@ impl MediaSource for PlexSource {
         format!("Plex: {} ({identity})", self.auth.server_name)
     }
 
-    fn scan(&self, ctx: &ScanContext<'_>) -> Result<(), NightingaleError> {
+    fn scan(&self, ctx: &ScanContext<'_>) -> Result<(), SabiaError> {
         if self.auth.section_ids.is_empty() {
-            return Err(NightingaleError::Other(
+            return Err(SabiaError::Other(
                 "Plex source has no selected music libraries".into(),
             ));
         }
@@ -437,13 +437,13 @@ impl MediaSource for PlexSource {
         Ok(())
     }
 
-    fn refresh_metadata(&self, song: &mut Song, cache: &CacheDir) -> Result<(), NightingaleError> {
+    fn refresh_metadata(&self, song: &mut Song, cache: &CacheDir) -> Result<(), SabiaError> {
         let (item_id, current_tag) = match &song.origin {
             SongOrigin::Plex {
                 item_id, cover_tag, ..
             } => (item_id.clone(), cover_tag.clone()),
             _ => {
-                return Err(NightingaleError::Other(
+                return Err(SabiaError::Other(
                     "Plex source asked to refresh a non-Plex song".into(),
                 ));
             }
@@ -452,10 +452,10 @@ impl MediaSource for PlexSource {
         let next_tag = item.thumb.clone().filter(|path| safe_server_path(path));
         let retained = retained_cover(song, next_tag == current_tag);
         let refreshed = self.build_song(&item, cache, retained).ok_or_else(|| {
-            NightingaleError::Other(format!("Plex item {item_id} has no usable metadata"))
+            SabiaError::Other(format!("Plex item {item_id} has no usable metadata"))
         })?;
         if next_tag.is_some() && refreshed.album_art_path.is_none() {
-            return Err(NightingaleError::Other(format!(
+            return Err(SabiaError::Other(format!(
                 "failed fetching Plex cover for {item_id}"
             )));
         }
@@ -463,11 +463,7 @@ impl MediaSource for PlexSource {
         Ok(())
     }
 
-    fn ensure_local_media(
-        &self,
-        song: &Song,
-        cache: &CacheDir,
-    ) -> Result<PathBuf, NightingaleError> {
+    fn ensure_local_media(&self, song: &Song, cache: &CacheDir) -> Result<PathBuf, SabiaError> {
         if song.path.is_file() {
             return Ok(song.path.clone());
         }
@@ -478,12 +474,12 @@ impl MediaSource for PlexSource {
             ..
         } = &song.origin
         else {
-            return Err(NightingaleError::Other(
+            return Err(SabiaError::Other(
                 "Plex source asked to download a non-Plex song".into(),
             ));
         };
         if !safe_server_path(part_key) {
-            return Err(NightingaleError::Other(
+            return Err(SabiaError::Other(
                 "Plex returned an unsafe media path".into(),
             ));
         }
@@ -497,7 +493,7 @@ impl MediaSource for PlexSource {
         &self,
         song: &Song,
         range: Option<&str>,
-    ) -> Result<Option<StreamResponse>, NightingaleError> {
+    ) -> Result<Option<StreamResponse>, SabiaError> {
         if !song.is_video {
             return Ok(None);
         }
@@ -523,7 +519,7 @@ fn safe_server_path(path: &str) -> bool {
     if !path.starts_with('/') || path.starts_with("//") {
         return false;
     }
-    let Ok(parsed) = Url::parse(&format!("http://nightingale.invalid{path}")) else {
+    let Ok(parsed) = Url::parse(&format!("http://sabia.invalid{path}")) else {
         return false;
     };
     parsed.fragment().is_none()
@@ -593,7 +589,7 @@ pub struct PlexHealth {
     pub error: Option<String>,
 }
 
-pub fn begin_pin(client_id: Option<String>) -> Result<PlexPinStart, NightingaleError> {
+pub fn begin_pin(client_id: Option<String>) -> Result<PlexPinStart, SabiaError> {
     let client_id = client_id
         .filter(|value| !value.trim().is_empty())
         .unwrap_or_else(generate_client_id);
@@ -607,17 +603,17 @@ pub fn begin_pin(client_id: Option<String>) -> Result<PlexPinStart, NightingaleE
         .header("X-Plex-Version", VERSION)
         .query("strong", "true")
         .send_empty()
-        .map_err(|error| NightingaleError::plex("start hosted sign-in", error))?;
+        .map_err(|error| SabiaError::plex("start hosted sign-in", error))?;
     let pin: AccountPin = response
         .into_body()
         .read_json()
-        .map_err(|error| NightingaleError::plex("read hosted sign-in", error))?;
+        .map_err(|error| SabiaError::plex("read hosted sign-in", error))?;
     if pin.id == 0 || pin.code.is_empty() {
-        return Err(NightingaleError::Other(
+        return Err(SabiaError::Other(
             "Plex hosted sign-in returned an invalid PIN".into(),
         ));
     }
-    let context = urlencoding::encode("Nightingale");
+    let context = urlencoding::encode("Sabia");
     let auth_url = format!(
         "https://app.plex.tv/auth#?clientID={}&code={}&context%5Bdevice%5D%5Bproduct%5D={context}",
         urlencoding::encode(&client_id),
@@ -632,22 +628,22 @@ pub fn begin_pin(client_id: Option<String>) -> Result<PlexPinStart, NightingaleE
     })
 }
 
-pub fn poll_pin(pin_id: &str, client_id: &str) -> Result<PlexPinPollResult, NightingaleError> {
+pub fn poll_pin(pin_id: &str, client_id: &str) -> Result<PlexPinPollResult, SabiaError> {
     if pin_id.is_empty()
         || !pin_id.chars().all(|character| character.is_ascii_digit())
         || client_id.trim().is_empty()
     {
-        return Err(NightingaleError::Other("invalid Plex PIN request".into()));
+        return Err(SabiaError::Other("invalid Plex PIN request".into()));
     }
     let agent = account_agent();
     let endpoint = format!("{ACCOUNT_BASE_URL}/api/v2/pins/{pin_id}");
     let response = account_headers(agent.get(endpoint), client_id, None)
         .call()
-        .map_err(|error| NightingaleError::plex("check hosted sign-in", error))?;
+        .map_err(|error| SabiaError::plex("check hosted sign-in", error))?;
     let pin: AccountPin = response
         .into_body()
         .read_json()
-        .map_err(|error| NightingaleError::plex("read hosted sign-in", error))?;
+        .map_err(|error| SabiaError::plex("read hosted sign-in", error))?;
     let Some(account_token) = pin.auth_token.filter(|token| !token.is_empty()) else {
         return Ok(PlexPinPollResult {
             authorized: false,
@@ -668,9 +664,9 @@ pub fn manual_login(
     base_url: &str,
     access_token: &str,
     client_id: Option<String>,
-) -> Result<PlexServer, NightingaleError> {
+) -> Result<PlexServer, SabiaError> {
     if access_token.trim().is_empty() {
-        return Err(NightingaleError::Other("Plex token is required".into()));
+        return Err(SabiaError::Other("Plex token is required".into()));
     }
     let server_url = normalize_server_url(base_url)?;
     let client_id = client_id
@@ -768,7 +764,7 @@ fn discover_servers(
     client_id: &str,
     account_token: &str,
     username: &str,
-) -> Result<Vec<PlexServer>, NightingaleError> {
+) -> Result<Vec<PlexServer>, SabiaError> {
     let response = account_headers(
         agent.get(format!("{ACCOUNT_BASE_URL}/api/v2/resources")),
         client_id,
@@ -777,11 +773,11 @@ fn discover_servers(
     .query("includeHttps", "1")
     .query("includeRelay", "1")
     .call()
-    .map_err(|error| NightingaleError::plex("discover servers", error))?;
+    .map_err(|error| SabiaError::plex("discover servers", error))?;
     let resources: Vec<AccountResource> = response
         .into_body()
         .read_json()
-        .map_err(|error| NightingaleError::plex("read discovered servers", error))?;
+        .map_err(|error| SabiaError::plex("read discovered servers", error))?;
 
     let mut servers = Vec::new();
     for resource in resources {
@@ -839,7 +835,7 @@ fn probe_server(
     owned: bool,
     resource_identity: Option<(&str, &str)>,
     advertised: bool,
-) -> Result<PlexServer, NightingaleError> {
+) -> Result<PlexServer, SabiaError> {
     let client = if advertised {
         PlexClient::for_discovery(base_url, token, client_id)
     } else {
@@ -873,7 +869,7 @@ fn probe_server(
     })
 }
 
-fn fetch_sections(client: &PlexClient) -> Result<Vec<PlexSection>, NightingaleError> {
+fn fetch_sections(client: &PlexClient) -> Result<Vec<PlexSection>, SabiaError> {
     let envelope: SectionEnvelope = client.get_json("list libraries", "/library/sections", &[])?;
     Ok(envelope
         .media_container
@@ -887,10 +883,10 @@ fn fetch_sections(client: &PlexClient) -> Result<Vec<PlexSection>, NightingaleEr
         .collect())
 }
 
-fn normalize_server_url(raw: &str) -> Result<String, NightingaleError> {
+fn normalize_server_url(raw: &str) -> Result<String, SabiaError> {
     let trimmed = raw.trim().trim_end_matches('/');
     let parsed = Url::parse(trimmed)
-        .map_err(|_| NightingaleError::Other("Enter a valid Plex server URL".into()))?;
+        .map_err(|_| SabiaError::Other("Enter a valid Plex server URL".into()))?;
     if !matches!(parsed.scheme(), "http" | "https")
         || parsed.host_str().is_none()
         || !parsed.username().is_empty()
@@ -898,7 +894,7 @@ fn normalize_server_url(raw: &str) -> Result<String, NightingaleError> {
         || parsed.query().is_some()
         || parsed.fragment().is_some()
     {
-        return Err(NightingaleError::Other(
+        return Err(SabiaError::Other(
             "Plex server URL must be an http(s) URL without credentials or query parameters".into(),
         ));
     }

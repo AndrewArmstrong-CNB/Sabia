@@ -4,7 +4,7 @@ use std::path::Path;
 
 use diesel::prelude::*;
 
-use crate::error::NightingaleError;
+use crate::error::SabiaError;
 
 use super::connection::database_url;
 use super::schema::songs;
@@ -28,7 +28,7 @@ fn rebase_song_album_art_paths_in_db(
     let mut conn = SqliteConnection::establish(&database_url)
         .map_err(|error| format!("failed opening songs db {db_path:?}: {error}"))?;
 
-    conn.transaction::<_, NightingaleError, _>(|conn| {
+    conn.transaction::<_, SabiaError, _>(|conn| {
         let rows = songs::table
             .select((songs::id, songs::album_art_path, songs::payload))
             .load::<(i64, Option<String>, String)>(conn)?;

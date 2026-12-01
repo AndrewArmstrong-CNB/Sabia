@@ -3,7 +3,7 @@
 version = 4
 
 [[package]]
-name = "Nightingale"
+name = "Sabia"
 version = "1.4.1"
 dependencies = [
  "app-api",

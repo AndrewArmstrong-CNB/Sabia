@@ -97,7 +97,7 @@ const storedPreference = (value: unknown): LanguagePreference => {
 };
 
 const readPreference = (): LanguagePreference =>
-  storedPreference(window.__NIGHTINGALE_APP_CONFIG__?.language);
+  storedPreference(window.__SABIA_APP_CONFIG__?.language);
 
 let preference = readPreference();
 let locale: Locale = preference === 'system' ? systemLocale() : preference;

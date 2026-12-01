@@ -1,7 +1,7 @@
 use std::fmt;
 
 #[derive(Debug)]
-pub enum NightingaleError {
+pub enum SabiaError {
     Io(std::io::Error),
     Json(serde_json::Error),
     Database(Box<dyn std::error::Error + Send + Sync + 'static>),
@@ -29,7 +29,7 @@ pub enum NightingaleError {
     Other(String),
 }
 
-impl fmt::Display for NightingaleError {
+impl fmt::Display for SabiaError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Io(e) => write!(f, "{e}"),
@@ -43,7 +43,7 @@ impl fmt::Display for NightingaleError {
     }
 }
 
-impl std::error::Error for NightingaleError {
+impl std::error::Error for SabiaError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Io(e) => Some(e),
@@ -57,7 +57,7 @@ impl std::error::Error for NightingaleError {
     }
 }
 
-impl NightingaleError {
+impl SabiaError {
     pub fn jellyfin<E>(stage: &'static str, source: E) -> Self
     where
         E: std::error::Error + Send + Sync + 'static,
@@ -89,37 +89,37 @@ impl NightingaleError {
     }
 }
 
-impl From<std::io::Error> for NightingaleError {
+impl From<std::io::Error> for SabiaError {
     fn from(e: std::io::Error) -> Self {
         Self::Io(e)
     }
 }
 
-impl From<serde_json::Error> for NightingaleError {
+impl From<serde_json::Error> for SabiaError {
     fn from(e: serde_json::Error) -> Self {
         Self::Json(e)
     }
 }
 
-impl From<diesel::result::Error> for NightingaleError {
+impl From<diesel::result::Error> for SabiaError {
     fn from(e: diesel::result::Error) -> Self {
         Self::Database(Box::new(e))
     }
 }
 
-impl From<diesel::ConnectionError> for NightingaleError {
+impl From<diesel::ConnectionError> for SabiaError {
     fn from(e: diesel::ConnectionError) -> Self {
         Self::Database(Box::new(e))
     }
 }
 
-impl From<String> for NightingaleError {
+impl From<String> for SabiaError {
     fn from(s: String) -> Self {
         Self::Other(s)
     }
 }
 
-impl From<&str> for NightingaleError {
+impl From<&str> for SabiaError {
     fn from(s: &str) -> Self {
         Self::Other(s.to_string())
     }
