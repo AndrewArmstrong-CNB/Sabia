@@ -1,3 +1,4 @@
+#[cfg(feature = "auth")]
 mod auth;
 mod backgrounds;
 mod bootstrap;
@@ -10,6 +11,7 @@ mod state;
 mod static_files;
 mod ws;
 
+#[cfg(feature = "auth")]
 pub use auth::AuthConfig;
 pub use events::EventBus;
 pub use state::{AppState, RemoteAddress};
@@ -39,18 +41,9 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/asset", get(media::handle_asset))
         .route("/media/:hash/:kind", get(media::handle_hashed))
-        .route("/ws", any(ws::handle_upgrade))
-        .route_layer(middleware::from_fn_with_state(
-            state.clone(),
-            auth::require_session,
-        ));
+        .route("/ws", any(ws::handle_upgrade));
 
-    let mut app = Router::new()
-        .route("/api/auth/status", get(auth::status))
-        .merge(protected);
-    if state.auth().is_some() {
-        app = app.nest("/api/auth", auth::router());
-    }
+    let app = auth_routes(protect(protected, &state), &state);
 
     app.fallback(static_files::handle).with_state(state)
 }
@@ -71,15 +64,49 @@ pub fn remote_router(state: AppState) -> Router {
         .with_state(state)
 }
 
+#[cfg(feature = "auth")]
+fn protect(routes: Router<AppState>, state: &AppState) -> Router<AppState> {
+    routes.route_layer(middleware::from_fn_with_state(
+        state.clone(),
+        auth::require_session,
+    ))
+}
+
+#[cfg(not(feature = "auth"))]
+fn protect(routes: Router<AppState>, _state: &AppState) -> Router<AppState> {
+    routes
+}
+
+#[cfg(feature = "auth")]
+fn auth_routes(app: Router<AppState>, state: &AppState) -> Router<AppState> {
+    let app = app.route("/api/auth/status", get(auth::status));
+
+    if state.auth().is_some() {
+        app.nest("/api/auth", auth::router())
+    } else {
+        app
+    }
+}
+
+#[cfg(not(feature = "auth"))]
+fn auth_routes(app: Router<AppState>, _state: &AppState) -> Router<AppState> {
+    app.route(
+        "/api/auth/status",
+        get(|| async { Json(serde_json::json!({ "enabled": false })) }),
+    )
+}
+
 /// Self-hosted answers from the request that asked, so a phone gets an address
-/// it can actually resolve.
+/// it can actually resolve. Signed-in users get a link that pairs the phone.
 async fn handle_remote_info(
     axum::extract::State(state): axum::extract::State<AppState>,
-    session: Option<axum::Extension<auth::SessionUser>>,
+    #[cfg(feature = "auth")] session: Option<axum::Extension<auth::SessionUser>>,
     headers: axum::http::HeaderMap,
 ) -> Json<app_core::RemoteInfo> {
-    Json(match session {
-        Some(axum::Extension(session)) => state.remote_info_for_user(&headers, session.user),
-        None => state.remote_info_for(&headers),
-    })
+    #[cfg(feature = "auth")]
+    if let Some(axum::Extension(session)) = session {
+        return Json(state.remote_info_for_user(&headers, session.user));
+    }
+
+    Json(state.remote_info_for(&headers))
 }

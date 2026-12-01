@@ -22,7 +22,7 @@ tauri-build = { version = "2", features = [] }
 # App Core
 app-api = { path = "../../app-api" }
 app-core = { path = "../../app-core" }
-server = { path = "../src-server" }
+server = { path = "../src-server", default-features = false }
 
 # Dependencies
 tauri = { version = "2", features = ["protocol-asset"] }

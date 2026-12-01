@@ -490,3 +490,32 @@ fn remote_allowed(path: &str) -> bool {
         None => matches!(path, "/ws" | "/api/asset"),
     }
 }
+
+/// Applies sign-in rules to a command: profile commands answer for the signed-in
+/// user, and queued songs are stamped with who added them. `Err` is a finished
+/// response; `Ok` is the payload to dispatch normally.
+pub(crate) fn scope_command(
+    state: &AppState,
+    session: Option<axum::Extension<SessionUser>>,
+    name: &str,
+    payload: serde_json::Value,
+) -> Result<serde_json::Value, Box<Response>> {
+    let (Some(auth), Some(axum::Extension(session))) = (state.auth(), session) else {
+        return Ok(payload);
+    };
+    let actor = Actor {
+        user: session.user,
+        phone: session.phone.as_deref(),
+    };
+
+    if let Some(outcome) = auth.profile_command(actor, name, &payload) {
+        return Err(Box::new(match outcome {
+            Ok(value) => Json(value).into_response(),
+            Err((status, message)) => (status, message).into_response(),
+        }));
+    }
+    if name == "add_playback_queue_entry" {
+        return Ok(auth.stamp_queue_entry(actor, payload));
+    }
+    Ok(payload)
+}

@@ -6,8 +6,10 @@ use std::{
 use app_api::CommandState;
 use app_core::{RemoteControl, RemoteInfo};
 use axum::http::HeaderMap;
+#[cfg(feature = "auth")]
 use uuid::Uuid;
 
+#[cfg(feature = "auth")]
 use crate::auth::{Auth, AuthConfig};
 use crate::events::EventBus;
 use crate::jukebox::JukeboxStore;
@@ -46,6 +48,7 @@ pub struct AppState {
     pub(crate) jukebox: Arc<JukeboxStore>,
     remote: Arc<RwLock<RemoteControl>>,
     address: RemoteAddress,
+    #[cfg(feature = "auth")]
     auth: Option<Arc<Auth>>,
     pub data_path_pinned: bool,
     pub library_pinned: bool,
@@ -69,12 +72,14 @@ impl AppState {
             jukebox: Arc::new(JukeboxStore::new()),
             remote: Arc::new(RwLock::new(remote)),
             address,
+            #[cfg(feature = "auth")]
             auth: None,
             data_path_pinned,
             library_pinned,
         }
     }
 
+    #[cfg(feature = "auth")]
     /// Requires a login for the full self-hosted surface. The desktop adapter
     /// never calls this, so its behavior is unchanged.
     pub fn with_auth(mut self, config: AuthConfig) -> Result<Self, String> {
@@ -88,10 +93,12 @@ impl AppState {
         Ok(self)
     }
 
+    #[cfg(feature = "auth")]
     pub(crate) fn auth(&self) -> Option<&Arc<Auth>> {
         self.auth.as_ref()
     }
 
+    #[cfg(feature = "auth")]
     /// Phone link for a signed-in user: carries a pairing code that signs the
     /// phone in as a limited session, so it never meets the login screen. The
     /// operator's public URL wins, since that is where phones will connect.
