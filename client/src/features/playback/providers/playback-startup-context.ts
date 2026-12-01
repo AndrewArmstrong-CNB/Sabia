@@ -2,6 +2,8 @@ import { createContext, useContext } from 'react';
 
 export type PlaybackStartupState = {
   started: boolean;
+  /** Seconds left before audio starts, or `null` when none is pending. */
+  countdown: number | null;
 };
 
 export type PlaybackStartupActions = {

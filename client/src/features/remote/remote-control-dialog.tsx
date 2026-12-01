@@ -122,11 +122,15 @@ function RemoteLink({ info, error, loading, size }: RemoteLinkProps) {
  * The QR code and URL a phone scans. Shared by the hover preview and the
  * dialog so both always show the same pairing target.
  */
+const REMOTE_INFO_REFRESH_MS = 5 * 60 * 1000;
+
 export function RemoteQr({ size = 'dialog' }: { size?: RemoteQrSize }) {
   const { data, error, isLoading } = useQuery({
     queryKey: REMOTE_INFO,
     queryFn: loadRemoteInfo,
     retry: false,
+    // Signed-in servers rotate the pairing code in the QR as it ages.
+    refetchInterval: REMOTE_INFO_REFRESH_MS,
   });
 
   return <RemoteLink info={data} error={error} loading={isLoading} size={size} />;

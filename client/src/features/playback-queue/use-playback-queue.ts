@@ -17,6 +17,7 @@ import {
   preparePlayback,
   type PreparePlaybackInput,
 } from '@/features/playback/mutations/use-prepare-playback-mutation';
+import { useCurrentProfile } from '@/features/profiles/hooks/use-current-profile';
 import { t } from '@/i18n';
 import { PLAYBACK_QUEUE } from '@/shared/query-keys';
 import type { Song } from '@/types/Song';
@@ -55,10 +56,17 @@ type AddPlaybackQueueEntryInput = PreparePlaybackInput & {
 
 export function useAddPlaybackQueueEntry() {
   const queryClient = useQueryClient();
+  const profile = useCurrentProfile();
 
   return useMutation({
     mutationFn: ({ song, tempo, keyOffset, position }: AddPlaybackQueueEntryInput) =>
-      addPlaybackQueueEntry(song.file_hash, tempo, keyOffset, position === 'top'),
+      addPlaybackQueueEntry({
+        fileHash: song.file_hash,
+        tempo,
+        keyOffset,
+        addToFront: position === 'top',
+        addedBy: profile,
+      }),
     onSuccess: (entries) => queryClient.setQueryData(PLAYBACK_QUEUE, entries),
     onError: (error: Error) =>
       toast.error(
@@ -137,6 +145,7 @@ type StartResult = {
   entries: PlaybackQueueEntry[];
   target: PlaybackTarget;
   players: PlaybackPlayer[];
+  queuedBy: string | undefined;
 };
 
 export function useStartNextPlaybackQueueSong(entries: PlaybackQueueEntry[]) {
@@ -150,15 +159,23 @@ export function useStartNextPlaybackQueueSong(entries: PlaybackQueueEntry[]) {
         keyOffset: entry.keyOffset,
       });
       const nextEntries = await removePlaybackQueueEntry(entry.id);
-      return { id: entry.id, song, entries: nextEntries, target, players };
+      return {
+        id: entry.id,
+        song,
+        entries: nextEntries,
+        target,
+        players,
+        queuedBy: entry.addedBy,
+      };
     },
-    onSuccess: ({ id, song, entries: nextEntries, target, players }) => {
+    onSuccess: ({ id, song, entries: nextEntries, target, players, queuedBy }) => {
       queryClient.setQueryData(PLAYBACK_QUEUE, nextEntries);
       void launch(
         {
           song,
           queuePlayback: true,
           playbackId: id,
+          queuedBy,
           players: players.length > 0 ? players : undefined,
         },
         target,

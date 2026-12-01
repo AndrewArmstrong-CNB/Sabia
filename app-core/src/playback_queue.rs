@@ -13,6 +13,9 @@ pub struct PlaybackQueueEntry {
     pub song: Song,
     pub tempo: f64,
     pub key_offset: i32,
+    /// Profile of the person who queued the song, shown when it starts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub added_by: Option<String>,
 }
 
 #[derive(Debug, Default)]
@@ -35,6 +38,7 @@ impl PlaybackQueue {
         tempo: f64,
         key_offset: i32,
         add_to_front: bool,
+        added_by: Option<String>,
     ) -> Result<Vec<PlaybackQueueEntry>, String> {
         let song = SongsStore::load_by_hashes(&[file_hash.to_string()])
             .into_iter()
@@ -54,6 +58,7 @@ impl PlaybackQueue {
             song,
             tempo,
             key_offset,
+            added_by,
         };
         if add_to_front {
             entries.push_front(entry);

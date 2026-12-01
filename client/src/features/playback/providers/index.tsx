@@ -19,10 +19,17 @@ type PlaybackProvidersProps = {
   song: Song;
   config: AppConfig | null;
   players?: readonly PlaybackPlayer[];
+  startCountdownSeconds?: number;
   children: ReactNode;
 };
 
-export function PlaybackProviders({ song, config, players, children }: PlaybackProvidersProps) {
+export function PlaybackProviders({
+  song,
+  config,
+  players,
+  startCountdownSeconds = 0,
+  children,
+}: PlaybackProvidersProps) {
   return (
     <PlaybackTransportProvider
       fileHash={song.file_hash}
@@ -32,7 +39,9 @@ export function PlaybackProviders({ song, config, players, children }: PlaybackP
       <PlaybackThemeProvider song={song} config={config}>
         <PlaybackMicProvider config={config} players={players}>
           <PlaybackTranscriptProvider fileHash={song.file_hash}>
-            <PlaybackStartupProvider>{children}</PlaybackStartupProvider>
+            <PlaybackStartupProvider countdownSeconds={startCountdownSeconds}>
+              {children}
+            </PlaybackStartupProvider>
           </PlaybackTranscriptProvider>
         </PlaybackMicProvider>
       </PlaybackThemeProvider>

@@ -6,7 +6,9 @@ use std::{
 use app_api::CommandState;
 use app_core::{RemoteControl, RemoteInfo};
 use axum::http::HeaderMap;
+use uuid::Uuid;
 
+use crate::auth::{Auth, AuthConfig};
 use crate::events::EventBus;
 use crate::jukebox::JukeboxStore;
 
@@ -44,6 +46,7 @@ pub struct AppState {
     pub(crate) jukebox: Arc<JukeboxStore>,
     remote: Arc<RwLock<RemoteControl>>,
     address: RemoteAddress,
+    auth: Option<Arc<Auth>>,
     pub data_path_pinned: bool,
     pub library_pinned: bool,
 }
@@ -66,9 +69,46 @@ impl AppState {
             jukebox: Arc::new(JukeboxStore::new()),
             remote: Arc::new(RwLock::new(remote)),
             address,
+            auth: None,
             data_path_pinned,
             library_pinned,
         }
+    }
+
+    /// Requires a login for the full self-hosted surface. The desktop adapter
+    /// never calls this, so its behavior is unchanged.
+    pub fn with_auth(mut self, config: AuthConfig) -> Result<Self, String> {
+        let auth = Auth::new(config)?;
+        if let Some(code) = auth.setup_code() {
+            tracing::warn!(
+                "no accounts yet: open the web app and create the admin with setup code {code}"
+            );
+        }
+        self.auth = Some(Arc::new(auth));
+        Ok(self)
+    }
+
+    pub(crate) fn auth(&self) -> Option<&Arc<Auth>> {
+        self.auth.as_ref()
+    }
+
+    /// Phone link for a signed-in user: carries a pairing code that signs the
+    /// phone in as a limited session, so it never meets the login screen. The
+    /// operator's public URL wins, since that is where phones will connect.
+    pub fn remote_info_for_user(&self, headers: &HeaderMap, user: Uuid) -> RemoteInfo {
+        let Some(auth) = self.auth() else {
+            return self.remote_info_for(headers);
+        };
+        let base = auth.public_base().or_else(|| self.remote_base(headers));
+        let url = base.map(|base| format!("{base}/q?pair={}", auth.pairing_code(user)));
+
+        self.remote
+            .read()
+            .map(|control| control.info_with_url(url))
+            .unwrap_or(RemoteInfo {
+                url: None,
+                qr_svg: None,
+            })
     }
 
     pub fn remote_token(&self) -> String {

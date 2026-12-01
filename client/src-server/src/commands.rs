@@ -3,10 +3,11 @@ use axum::{
     extract::{Path as AxumPath, State},
     http::StatusCode,
     response::{IntoResponse, Response},
-    Json,
+    Extension, Json,
 };
 use serde_json::Value;
 
+use crate::auth::{Actor, SessionUser};
 use crate::remote::REMOTE_COMMANDS;
 use crate::state::AppState;
 
@@ -22,14 +23,34 @@ impl IntoResponse for ApiError {
 
 pub(crate) async fn handle_cmd(
     State(state): State<AppState>,
+    session: Option<Extension<SessionUser>>,
     AxumPath(name): AxumPath<String>,
     body: Option<Json<Value>>,
-) -> Result<Json<Value>, ApiError> {
+) -> Response {
     let payload = body.map(|Json(value)| value).unwrap_or(Value::Null);
-    app_api::dispatch(state.commands.clone(), &name, payload)
-        .await
-        .map(Json)
-        .map_err(ApiError)
+
+    // With sign-in on, profile commands act on the signed-in user's own profiles.
+    let mut payload = payload;
+    if let (Some(auth), Some(Extension(session))) = (state.auth(), session) {
+        let actor = Actor {
+            user: session.user,
+            phone: session.phone.as_deref(),
+        };
+        if let Some(outcome) = auth.profile_command(actor, &name, &payload) {
+            return match outcome {
+                Ok(value) => Json(value).into_response(),
+                Err((status, message)) => (status, message).into_response(),
+            };
+        }
+        if name == "add_playback_queue_entry" {
+            payload = auth.stamp_queue_entry(actor, payload);
+        }
+    }
+
+    match app_api::dispatch(state.commands.clone(), &name, payload).await {
+        Ok(value) => Json(value).into_response(),
+        Err(error) => ApiError(error).into_response(),
+    }
 }
 
 /// Same dispatch as [`handle_cmd`], restricted to [`REMOTE_COMMANDS`].

@@ -52,6 +52,11 @@ const apiCall = async (name: string, args: InvokeArgs): Promise<unknown> => {
     body: JSON.stringify(args ?? {}),
   });
 
+  if (res.status === 401) {
+    // The session ended (or never existed): reloading shows the sign-in screen.
+    window.location.reload();
+  }
+
   if (!res.ok) {
     const body = await res.text().catch(() => '');
     throw new Error(body || `HTTP ${res.status}`);

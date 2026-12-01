@@ -15,12 +15,14 @@ below.
 
 ### Features
 
+- The self-hosted web app can now ask people to sign in. Turn it on with `NIGHTINGALE_AUTH=true`, create the administrator with a one-time code from the server log, and optionally protect accounts with an authenticator app or passkeys. Administrators can add and remove users, each user keeps their own karaoke profiles (the leaderboards stay shared), and existing profiles can be assigned to the right person. The phone queue QR then signs phones in automatically as that user, with access limited to the queue. Each phone picks (or adds) its own profile, and when a queued song starts, its title screen and a short banner name the person who queued it. The guide covers running it behind Nginx Proxy Manager or another reverse proxy.
 - Added French as an interface language.
 - Playback now has matching sliders for overall volume and guide vocals, plus pickers for microphone, background theme and video flavor, a monitor toggle, and a play/pause button, shown compactly with a single click to reveal the full controls and another to hide them for an uncluttered screen, with Nightingale remembering which of the three you left them in, with keyboard shortcuts shown as key caps beside each control. On touch screens these replace the old block of large on-screen buttons. Your choices carry over to future songs, and overall volume also controls the final score sound.
 - Songs now carry a genre, read from file tags or the source library (Jellyfin/Navidrome/Plex) when available. The library sidebar gets a new Genres section, and genre is a filter alongside artist and album.
 
 ### Improvements
 
+- Songs started from the queue now show a countdown before they begin (5 seconds by default, adjustable or switchable off under Settings → Playback), and the results screen waits 10 seconds (up from 5) before moving on to the next song automatically.
 - A small blue hint now appears on the profile picture and next to “Re-run Setup” for existing installs that should re-run setup to pick up the new analysis optimizations. It disappears for good once setup is run again.
 - Playback now requests a screen wake lock while a song is actively playing, so mobile and desktop browsers stop dimming or locking the screen mid-song. The lock releases on pause, on song end, and when the tab is backgrounded, and is re-requested automatically once the tab is visible again while still playing. No effect where the browser doesn't support the Wake Lock API. Check [caniuse](https://caniuse.com/wake-lock) for capabilities.
 

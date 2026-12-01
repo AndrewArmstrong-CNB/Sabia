@@ -3,6 +3,10 @@ import {
   DEFAULT_MIC_LATENCY_COMPENSATION_SEC,
   MAX_MIC_LATENCY_COMPENSATION_SEC,
 } from '@/features/playback/lib/pitch/constants';
+import {
+  DEFAULT_QUEUE_COUNTDOWN_SEC,
+  MAX_QUEUE_COUNTDOWN_SEC,
+} from '@/features/playback/lib/queue-countdown';
 import type { TranslationKey } from '@/i18n';
 import type { AppConfig } from '@/types/AppConfig';
 
@@ -111,6 +115,7 @@ export const DEFAULTS = {
   multiplayer_combine_multi_channel: true,
   auto_analyze: false,
   master_volume: 1,
+  queue_countdown_sec: DEFAULT_QUEUE_COUNTDOWN_SEC,
   last_background: { kind: 'built_in_shader', id: 'plasma' },
   playback_mode: 'classic',
   lyrics_vertical_position: 'bottom',
@@ -133,6 +138,7 @@ export const DEFAULTS = {
   | 'multiplayer_combine_multi_channel'
   | 'auto_analyze'
   | 'master_volume'
+  | 'queue_countdown_sec'
   | 'last_background'
   | 'playback_mode'
   | 'lyrics_vertical_position'
@@ -153,6 +159,7 @@ export const VOCAL_THRESHOLD_STEP = 0.01;
 export const VOCAL_THRESHOLD_MIN = 0;
 export const VOCAL_THRESHOLD_MAX = 0.6;
 export const NUMBER_PICKER_SIZE = 16;
+export const QUEUE_COUNTDOWN_MAX = MAX_QUEUE_COUNTDOWN_SEC;
 
 export const NAV = {
   tabSegment: 0,
@@ -168,11 +175,12 @@ export const NAV = {
     background: 1,
     mode: 2,
     masterVolume: 3,
-    lyricsVerticalPosition: 4,
-    lyricsHorizontalPosition: 5,
-    lyricsScale: 6,
-    pitchGraphScale: 7,
-    lyricsRomanizationMode: 8,
+    queueCountdown: 4,
+    lyricsVerticalPosition: 5,
+    lyricsHorizontalPosition: 6,
+    lyricsScale: 7,
+    pitchGraphScale: 8,
+    lyricsRomanizationMode: 9,
   },
 } as const;
 
@@ -213,7 +221,7 @@ export function getSettingsStops(
     return [3, 2, 2, hasMultiChannelInput ? 2 : 1, 1, 2, 2, 2];
   }
   if (tab === 'playback') {
-    return [3, 2, 1, 1, 1, 1, 1, 1, 2, 2];
+    return [3, 2, 1, 1, 1, 1, 1, 1, 1, 2, 2];
   }
 
   return isParakeet

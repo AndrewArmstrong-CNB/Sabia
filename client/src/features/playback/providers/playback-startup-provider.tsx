@@ -15,7 +15,16 @@ import {
   usePlaybackTransportState,
 } from './playback-transport-context';
 
-export function PlaybackStartupProvider({ children }: { children: ReactNode }) {
+type PlaybackStartupProviderProps = {
+  /** Seconds to wait after loading before the song starts; 0 starts at once. */
+  countdownSeconds: number;
+  children: ReactNode;
+};
+
+export function PlaybackStartupProvider({
+  countdownSeconds,
+  children,
+}: PlaybackStartupProviderProps) {
   const { isReady: audioReady } = usePlaybackTransportState();
   const { startPlayback } = usePlaybackTransportActions();
   const { isReady: transcriptReady } = usePlaybackTranscriptState();
@@ -23,6 +32,7 @@ export function PlaybackStartupProvider({ children }: { children: ReactNode }) {
   const activeThemeKey = themeKey(theme);
   const [readyBackgroundKey, setReadyBackgroundKey] = useState<string | null>(null);
   const [started, setStarted] = useState(false);
+  const [remaining, setRemaining] = useState(countdownSeconds);
 
   const markBackgroundReady = useCallback((key: string) => {
     setReadyBackgroundKey(key);
@@ -45,15 +55,28 @@ export function PlaybackStartupProvider({ children }: { children: ReactNode }) {
   }, [activeThemeKey, audioReady, readyBackgroundKey, started, transcriptReady]);
 
   useEffect(() => {
-    if (!started) {
+    if (!started || remaining <= 0) {
+      return undefined;
+    }
+
+    const tick = window.setTimeout(() => setRemaining((seconds) => seconds - 1), 1000);
+    return () => window.clearTimeout(tick);
+  }, [remaining, started]);
+
+  useEffect(() => {
+    if (!started || remaining > 0) {
       return undefined;
     }
 
     const playbackFrame = requestAnimationFrame(startPlayback);
     return () => cancelAnimationFrame(playbackFrame);
-  }, [startPlayback, started]);
+  }, [remaining, startPlayback, started]);
 
-  const stateValue = useMemo<PlaybackStartupState>(() => ({ started }), [started]);
+  const countdown = started && remaining > 0 ? remaining : null;
+  const stateValue = useMemo<PlaybackStartupState>(
+    () => ({ started, countdown }),
+    [started, countdown],
+  );
   const actionsValue = useMemo<PlaybackStartupActions>(
     () => ({ markBackgroundReady }),
     [markBackgroundReady],

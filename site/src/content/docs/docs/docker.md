@@ -133,7 +133,7 @@ Browsers only allow microphone capture in a secure context. `http://<host>:64448
 
 To enable mic scoring, terminate TLS in front of the container. Two common options:
 
-- Put a reverse proxy (Caddy, Traefik, nginx) in front and serve HTTPS with a trusted certificate.
+- Put a reverse proxy (Caddy, Traefik, nginx, Nginx Proxy Manager) in front and serve HTTPS with a trusted certificate. To require a login behind it, see [Web login and reverse proxy](/docs/web-login/).
 - Run with `--network host` and front the container with a host-level Caddy, mirroring the bare-metal [self-hosted](/docs/self-hosted/) setup.
 
 ## Updating

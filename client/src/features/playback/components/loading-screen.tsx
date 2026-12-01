@@ -1,14 +1,18 @@
 import { memo } from 'react';
 
 import { AlbumArt } from '@/features/library/components/song/album-art';
+import { t, useTranslation } from '@/i18n';
 import { Spinner } from '@/shared/components/ui/spinner';
 import type { Song } from '@/types/Song';
 
 type LoadingScreenProps = {
   song: Song;
+  queuedBy?: string;
 };
 
-export const LoadingScreen = memo(function LoadingScreen({ song }: LoadingScreenProps) {
+export const LoadingScreen = memo(function LoadingScreen({ song, queuedBy }: LoadingScreenProps) {
+  useTranslation();
+
   return (
     <div
       className="fixed inset-0 z-50 overflow-hidden bg-[#05030d]"
@@ -51,6 +55,11 @@ export const LoadingScreen = memo(function LoadingScreen({ song }: LoadingScreen
             {song.title}
           </h1>
           <p className="text-base text-white/70 sm:text-lg">{song.artist}</p>
+          {queuedBy !== undefined && (
+            <p className="text-sm font-medium text-white/80">
+              {t('playback.queuedBy', { profile: queuedBy })}
+            </p>
+          )}
         </div>
         <Spinner className="size-6 text-white/70" />
       </div>

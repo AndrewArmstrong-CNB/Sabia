@@ -8,6 +8,7 @@ const playbackQueueEntrySchema = z.object({
   song: songSchema,
   tempo: z.number(),
   keyOffset: z.number(),
+  addedBy: z.string().optional(),
 });
 const playbackQueueSchema = z.array(playbackQueueEntrySchema);
 
@@ -18,13 +19,14 @@ const parseQueue = (value: unknown): PlaybackQueueEntry[] => playbackQueueSchema
 export const loadPlaybackQueue = async (): Promise<PlaybackQueueEntry[]> =>
   parseQueue(await invoke('load_playback_queue'));
 
-export const addPlaybackQueueEntry = async (
-  fileHash: string,
-  tempo: number,
-  keyOffset: number,
-  addToFront = false,
-): Promise<PlaybackQueueEntry[]> =>
-  parseQueue(await invoke('add_playback_queue_entry', { fileHash, tempo, keyOffset, addToFront }));
+export const addPlaybackQueueEntry = async (input: {
+  fileHash: string;
+  tempo: number;
+  keyOffset: number;
+  addToFront?: boolean;
+  addedBy?: string;
+}): Promise<PlaybackQueueEntry[]> =>
+  parseQueue(await invoke('add_playback_queue_entry', { addToFront: false, ...input }));
 
 export const movePlaybackQueueEntry = async (
   id: string,

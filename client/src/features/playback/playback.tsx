@@ -32,6 +32,7 @@ function PlaybackSessionView({
       song={session.song}
       config={config ?? null}
       queuePlayback={session.queuePlayback}
+      queuedBy={session.queuedBy}
       sessionPlayback={sessionPlayback}
       players={session.players}
     />
@@ -50,10 +51,10 @@ export const Playback = () => {
     return <Navigate to="/" replace />;
   }
 
-  const { song, queuePlayback = false, playbackId, players } = parsedState.data;
+  const { song, queuePlayback = false, playbackId, queuedBy, players } = parsedState.data;
   return (
     <PlaybackSessionView
-      session={{ song, queuePlayback, playbackId, players }}
+      session={{ song, queuePlayback, playbackId, queuedBy, players }}
       sessionPlayback={false}
     />
   );

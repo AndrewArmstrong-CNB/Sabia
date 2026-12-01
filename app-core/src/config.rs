@@ -190,6 +190,9 @@ pub struct AppConfig {
     pub last_background: Option<BackgroundSelection>,
     pub guide_volume: Option<f64>,
     pub master_volume: Option<f64>,
+    /// Seconds of countdown before a queued song starts; `None` uses the default.
+    #[serde(default)]
+    pub queue_countdown_sec: Option<u8>,
     pub fullscreen: Option<bool>,
     #[serde(default)]
     #[ts(skip)]
@@ -278,6 +281,7 @@ impl Default for AppConfig {
             last_background: None,
             guide_volume: None,
             master_volume: None,
+            queue_countdown_sec: None,
             fullscreen: None,
             desktop_window: WindowState::default(),
             playback_window: WindowState::default(),

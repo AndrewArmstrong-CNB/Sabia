@@ -20,6 +20,10 @@ export type AppConfig = {
   last_background: BackgroundSelection | null;
   guide_volume: number | null;
   master_volume: number | null;
+  /**
+   * Seconds of countdown before a queued song starts; `None` uses the default.
+   */
+  queue_countdown_sec: number | null;
   fullscreen: boolean | null;
   playback_mode: string | null;
   dark_mode: boolean | null;

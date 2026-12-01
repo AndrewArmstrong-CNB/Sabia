@@ -29,6 +29,7 @@ import { PlaybackActionButtons } from '@/features/playback/components/playback-a
 import { playbackActions } from '@/features/playback/lib/playback-actions';
 import { useRemotePlayback, useRemoteTransport } from '@/features/remote/hooks/use-remote-playback';
 import { RemotePlaybackSettings } from '@/features/remote/remote-playback-settings';
+import { RemoteProfile } from '@/features/remote/remote-profile';
 import { RemoteTransportBar } from '@/features/remote/remote-transport-bar';
 import { t } from '@/i18n';
 import { Button } from '@/shared/components/ui/button';
@@ -323,6 +324,7 @@ export const RemoteQueuePage = () => {
           </span>
         </header>
 
+        <RemoteProfile />
         <RemoteSearch />
       </div>
 

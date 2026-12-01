@@ -139,6 +139,7 @@ export const appConfigSchema: z.ZodType<AppConfig> = z.object({
   last_background: backgroundSelectionSchema.nullable(),
   guide_volume: nullableNumber,
   master_volume: nullableNumber,
+  queue_countdown_sec: nullableNumber,
   fullscreen: nullableBoolean,
   playback_mode: nullableString,
   dark_mode: nullableBoolean,
@@ -253,5 +254,6 @@ export const playbackLocationStateSchema = z.object({
   song: songSchema,
   queuePlayback: z.boolean().optional(),
   playbackId: z.string().optional(),
+  queuedBy: z.string().optional(),
   players: playbackPlayersSchema.optional(),
 });

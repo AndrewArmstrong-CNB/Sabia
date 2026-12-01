@@ -1,3 +1,4 @@
+mod auth;
 mod backgrounds;
 mod bootstrap;
 mod commands;
@@ -9,6 +10,7 @@ mod state;
 mod static_files;
 mod ws;
 
+pub use auth::AuthConfig;
 pub use events::EventBus;
 pub use state::{AppState, RemoteAddress};
 
@@ -27,7 +29,7 @@ use axum::{
 pub fn router(state: AppState) -> Router {
     let body_limit = app_core::MAX_BACKGROUND_UPLOAD_BYTES as usize + 64 * 1024;
 
-    Router::new()
+    let protected = Router::new()
         .route("/api/bootstrap", get(bootstrap::handle))
         .route("/api/remote", get(handle_remote_info))
         .route("/api/cmd/:name", post(commands::handle_cmd))
@@ -38,8 +40,19 @@ pub fn router(state: AppState) -> Router {
         .route("/api/asset", get(media::handle_asset))
         .route("/media/:hash/:kind", get(media::handle_hashed))
         .route("/ws", any(ws::handle_upgrade))
-        .fallback(static_files::handle)
-        .with_state(state)
+        .route_layer(middleware::from_fn_with_state(
+            state.clone(),
+            auth::require_session,
+        ));
+
+    let mut app = Router::new()
+        .route("/api/auth/status", get(auth::status))
+        .merge(protected);
+    if state.auth().is_some() {
+        app = app.nest("/api/auth", auth::router());
+    }
+
+    app.fallback(static_files::handle).with_state(state)
 }
 
 /// LAN phone surface: the queue page plus the handful of commands it needs.
@@ -62,7 +75,11 @@ pub fn remote_router(state: AppState) -> Router {
 /// it can actually resolve.
 async fn handle_remote_info(
     axum::extract::State(state): axum::extract::State<AppState>,
+    session: Option<axum::Extension<auth::SessionUser>>,
     headers: axum::http::HeaderMap,
 ) -> Json<app_core::RemoteInfo> {
-    Json(state.remote_info_for(&headers))
+    Json(match session {
+        Some(axum::Extension(session)) => state.remote_info_for_user(&headers, session.user),
+        None => state.remote_info_for(&headers),
+    })
 }

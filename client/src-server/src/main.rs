@@ -29,6 +29,29 @@ struct Args {
     /// mapping or a proxy forwarding to a loopback bind.
     #[arg(long, env = "NIGHTINGALE_REMOTE_URL")]
     remote_url: Option<String>,
+
+    /// Require a login (password, optional TOTP or passkey) for the web app.
+    /// Equivalent to `NIGHTINGALE_AUTH=true`. While no account exists, the
+    /// server logs a one-time setup code needed to create the admin.
+    #[arg(
+        long,
+        env = "NIGHTINGALE_AUTH",
+        num_args = 0..=1,
+        default_missing_value = "true"
+    )]
+    auth: Option<String>,
+
+    /// Public base URL browsers use, e.g. `https://karaoke.example.com`.
+    /// Equivalent to `NIGHTINGALE_PUBLIC_URL=...`. Pins the passkey relying
+    /// party and marks the session cookie `Secure`.
+    #[arg(long, env = "NIGHTINGALE_PUBLIC_URL")]
+    public_url: Option<String>,
+
+    /// Comma-separated IPs or CIDRs of reverse proxies whose `X-Forwarded-*`
+    /// headers are trusted for login (client IP, scheme, host). Equivalent to
+    /// `NIGHTINGALE_TRUSTED_PROXIES=...`.
+    #[arg(long, env = "NIGHTINGALE_TRUSTED_PROXIES", value_delimiter = ',')]
+    trusted_proxies: Vec<String>,
 }
 
 #[tokio::main(flavor = "multi_thread")]
@@ -78,6 +101,28 @@ async fn main() -> Result<(), String> {
         library.is_some(),
     );
 
+    let auth_enabled = args.auth.as_deref().is_some_and(|value| {
+        matches!(
+            value.trim().to_ascii_lowercase().as_str(),
+            "1" | "true" | "yes" | "on"
+        )
+    });
+    let state = if auth_enabled {
+        match state.with_auth(server::AuthConfig {
+            public_url: args.public_url.clone(),
+            trusted_proxies: args.trusted_proxies.clone(),
+            data_dir: app_core::nightingale_dir(),
+        }) {
+            Ok(state) => state,
+            Err(e) => {
+                tracing::error!("authentication setup failed: {e}");
+                std::process::exit(1);
+            }
+        }
+    } else {
+        state
+    };
+
     let app = server::router(state);
 
     let listener = match tokio::net::TcpListener::bind(args.bind).await {
@@ -90,8 +135,11 @@ async fn main() -> Result<(), String> {
 
     tracing::info!(addr = %args.bind, "Nightingale self-hosted server listening");
 
-    let server =
-        axum::serve(listener, app.into_make_service()).with_graceful_shutdown(shutdown_signal());
+    let server = axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal());
 
     if let Err(e) = server.await {
         tracing::error!("server error: {e}");

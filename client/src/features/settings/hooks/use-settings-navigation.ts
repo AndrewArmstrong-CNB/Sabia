@@ -11,6 +11,7 @@ import {
   PLAYBACK_SCALE_MAX,
   PLAYBACK_SCALE_MIN,
   PLAYBACK_SCALE_STEP,
+  QUEUE_COUNTDOWN_MAX,
   SETTINGS_TABS,
   VOCAL_THRESHOLD_MAX,
   VOCAL_THRESHOLD_MIN,
@@ -53,6 +54,7 @@ type UseSettingsNavigationOptions = {
   micMonitorGain: number;
   micLatencySec: number;
   masterVolume: number;
+  queueCountdown: number;
   lyricsScale: number;
   pitchGraphScale: number;
   vocalThresholdPct: number;
@@ -61,6 +63,7 @@ type UseSettingsNavigationOptions = {
   onMicMonitorGainChange: (gain: number) => void;
   onMicLatencyChange: (latencySec: number) => void;
   onMasterVolumeChange: (volume: number) => void;
+  onQueueCountdownChange: (seconds: number) => void;
   onLyricsScaleChange: (scale: number) => void;
   onPitchGraphScaleChange: (scale: number) => void;
   onVocalThresholdChange: (pct: number) => void;
@@ -75,6 +78,7 @@ export function useSettingsNavigation({
   micMonitorGain,
   micLatencySec,
   masterVolume,
+  queueCountdown,
   lyricsScale,
   pitchGraphScale,
   vocalThresholdPct,
@@ -83,6 +87,7 @@ export function useSettingsNavigation({
   onMicMonitorGainChange,
   onMicLatencyChange,
   onMasterVolumeChange,
+  onQueueCountdownChange,
   onLyricsScaleChange,
   onPitchGraphScaleChange,
   onVocalThresholdChange,
@@ -121,6 +126,14 @@ export function useSettingsNavigation({
         if (segment === NAV.playback.masterVolume) {
           const delta = action.right ? 0.01 : -0.01;
           onMasterVolumeChange(Math.min(1, Math.max(0, masterVolume + delta)));
+          return true;
+        }
+
+        if (segment === NAV.playback.queueCountdown) {
+          const delta = action.right ? 1 : -1;
+          onQueueCountdownChange(
+            Math.min(QUEUE_COUNTDOWN_MAX, Math.max(0, queueCountdown + delta)),
+          );
           return true;
         }
 

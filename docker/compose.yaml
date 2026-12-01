@@ -28,8 +28,13 @@ services:
     # Phones scan the queue QR from the URL you open. Browsing via localhost
     # cannot reveal the host address, so pin the one phones should use:
     #   NIGHTINGALE_REMOTE_URL=http://192.168.1.10:64448 docker compose up -d
+    # Optional login (see /docs/web-login/): NIGHTINGALE_AUTH=true requires a
+    # sign-in; set the public https URL and your reverse proxy's address too.
     environment:
       NIGHTINGALE_REMOTE_URL: ${NIGHTINGALE_REMOTE_URL:-}
+      NIGHTINGALE_AUTH: ${NIGHTINGALE_AUTH:-}
+      NIGHTINGALE_PUBLIC_URL: ${NIGHTINGALE_PUBLIC_URL:-}
+      NIGHTINGALE_TRUSTED_PROXIES: ${NIGHTINGALE_TRUSTED_PROXIES:-}
     ports:
       - "64448:8080"
     volumes:

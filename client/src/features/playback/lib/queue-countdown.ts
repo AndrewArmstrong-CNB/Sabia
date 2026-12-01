@@ -1,0 +1,2 @@
+export const DEFAULT_QUEUE_COUNTDOWN_SEC = 5;
+export const MAX_QUEUE_COUNTDOWN_SEC = 15;

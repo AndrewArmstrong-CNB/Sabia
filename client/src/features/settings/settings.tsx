@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 
 import { setFullScreen, isFullScreen as tauriIsFullScreen } from '@/bridge/fullScreen';
 import { openUrl } from '@/bridge/opener';
+import { AccountSettings } from '@/features/auth/account-settings';
 import { clampPlaybackScale, DEFAULT_PLAYBACK_SCALE } from '@/features/playback/lib/display-scale';
 import { BackgroundSettings } from '@/features/settings/components/background-settings';
 import {
@@ -26,6 +27,7 @@ import {
 } from '@/features/settings/components/constants';
 import { MicrophoneSettings } from '@/features/settings/components/microphone-settings';
 import { PlaybackPreview } from '@/features/settings/components/playback-preview';
+import { QueueCountdownField } from '@/features/settings/components/queue-countdown-field';
 import {
   Hint,
   NumberButtonGroup,
@@ -33,6 +35,7 @@ import {
   SettingsButtonGroup,
   SettingsSelect,
 } from '@/features/settings/components/settings-controls';
+import { useQueueCountdown } from '@/features/settings/hooks/use-queue-countdown';
 import { useSettingsNavigation } from '@/features/settings/hooks/use-settings-navigation';
 import { LANGUAGE_OPTIONS, t, useTranslation } from '@/i18n';
 import { Button } from '@/shared/components/ui/button';
@@ -74,6 +77,7 @@ const playbackSettings = (config: AppConfig | undefined) => {
     return {
       mode: DEFAULTS.playback_mode,
       masterVolume: DEFAULTS.master_volume,
+      queueCountdown: DEFAULTS.queue_countdown_sec,
       lyricsVertical: DEFAULTS.lyrics_vertical_position,
       lyricsHorizontal: DEFAULTS.lyrics_horizontal_position,
       lyricsScale: DEFAULT_PLAYBACK_SCALE,
@@ -85,6 +89,7 @@ const playbackSettings = (config: AppConfig | undefined) => {
   return {
     mode: config.playback_mode ?? DEFAULTS.playback_mode,
     masterVolume: config.master_volume ?? DEFAULTS.master_volume,
+    queueCountdown: config.queue_countdown_sec ?? DEFAULTS.queue_countdown_sec,
     lyricsVertical: config.lyrics_vertical_position ?? DEFAULTS.lyrics_vertical_position,
     lyricsHorizontal: config.lyrics_horizontal_position ?? DEFAULTS.lyrics_horizontal_position,
     lyricsScale: clampPlaybackScale(config.lyrics_scale),
@@ -144,6 +149,7 @@ export const SettingsPage = () => {
   const micLatencySec = micLatencySecInput ?? general.micLatency;
   const [masterVolumeInput, setMasterVolume] = useState<number | null>(null);
   const masterVolume = masterVolumeInput ?? playback.masterVolume;
+  const [queueCountdown, setQueueCountdown] = useQueueCountdown(playback.queueCountdown);
   const [lyricsVerticalInput, setLyricsVertical] = useState<string | null>(null);
   const lyricsVertical = pendingValue(lyricsVerticalInput, playback.lyricsVertical);
   const [lyricsHorizontalInput, setLyricsHorizontal] = useState<string | null>(null);
@@ -198,6 +204,11 @@ export const SettingsPage = () => {
     mutate({ master_volume: volume });
   };
 
+  const updateQueueCountdown = (seconds: number) => {
+    setQueueCountdown(seconds);
+    mutate({ queue_countdown_sec: seconds });
+  };
+
   const updateLanguage = (language: string) => {
     setLanguage(language);
     mutate({ language: language === 'system' ? null : language });
@@ -229,6 +240,7 @@ export const SettingsPage = () => {
     setMicMonitorGain(DEFAULTS.mic_monitor_gain);
     setMicLatencySec(DEFAULTS.mic_latency_compensation_sec);
     setMasterVolume(DEFAULTS.master_volume);
+    setQueueCountdown(DEFAULTS.queue_countdown_sec);
     setLyricsVertical(DEFAULTS.lyrics_vertical_position);
     setLyricsHorizontal(DEFAULTS.lyrics_horizontal_position);
     setLyricsScale(DEFAULTS.lyrics_scale);
@@ -246,6 +258,7 @@ export const SettingsPage = () => {
     micMonitorGain,
     micLatencySec,
     masterVolume,
+    queueCountdown,
     lyricsScale,
     pitchGraphScale,
     vocalThresholdPct,
@@ -254,6 +267,7 @@ export const SettingsPage = () => {
     onMicMonitorGainChange: updateMicMonitorGain,
     onMicLatencyChange: updateMicLatency,
     onMasterVolumeChange: updateMasterVolume,
+    onQueueCountdownChange: updateQueueCountdown,
     onLyricsScaleChange: updateLyricsScale,
     onPitchGraphScaleChange: updatePitchGraphScale,
     onVocalThresholdChange: updateVocalThreshold,
@@ -354,6 +368,8 @@ export const SettingsPage = () => {
                 onMonitorGainChange={updateMicMonitorGain}
                 onLatencyChange={updateMicLatency}
               />
+
+              <AccountSettings />
             </FieldGroup>
           </TabsContent>
 
@@ -403,6 +419,12 @@ export const SettingsPage = () => {
                     className={getFocusClassName(NAV.playback.masterVolume)}
                   />
                 </Field>
+
+                <QueueCountdownField
+                  value={queueCountdown}
+                  onChange={updateQueueCountdown}
+                  focusClassName={getFocusClassName(NAV.playback.queueCountdown)}
+                />
 
                 <Field>
                   <Label htmlFor="lyrics-vertical-position-1">

@@ -33,6 +33,9 @@ pub struct PlaybackPlayer {
 pub struct PlaybackSession {
     pub song: Song,
     pub queue_playback: bool,
+    /// Profile of whoever queued the song, shown as it starts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queued_by: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub playback_id: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

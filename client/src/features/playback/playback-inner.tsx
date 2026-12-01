@@ -14,11 +14,11 @@ import type { PlaybackCommand, PlaybackStatus } from '@/bridge/playback-status';
 import { isTauri } from '@/bridge/runtime';
 import { Background } from '@/features/playback/components/background';
 import { ResultDialog } from '@/features/playback/components/dialogs/result';
-import { LoadingScreen } from '@/features/playback/components/loading-screen';
 import { LyricsDisplay } from '@/features/playback/components/lyrics-display';
 import { PauseOverlay } from '@/features/playback/components/pause-overlay';
 import { PitchGraph } from '@/features/playback/components/pitch-graph';
 import { PlaybackHud } from '@/features/playback/components/playback-hud';
+import { StartOverlays } from '@/features/playback/components/start-overlays';
 import {
   isPitchGuideTheme,
   isPixabayTheme,
@@ -33,6 +33,7 @@ import {
   usePlaybackRemotePublisher,
 } from '@/features/playback/hooks/use-playback-remote-controls';
 import { playbackActions, playbackExitLabelKey } from '@/features/playback/lib/playback-actions';
+import { DEFAULT_QUEUE_COUNTDOWN_SEC } from '@/features/playback/lib/queue-countdown';
 import { FLAVORS, videoFlavorLabel } from '@/features/playback/lib/video-flavor';
 import {
   PlaybackProviders,
@@ -55,6 +56,7 @@ export type PlaybackInnerProps = {
   song: Song;
   config: AppConfig | null;
   queuePlayback: boolean;
+  queuedBy?: string;
   sessionPlayback: boolean;
   players?: readonly PlaybackPlayer[];
 };
@@ -75,6 +77,7 @@ function PlaybackLayout({
   song,
   config,
   queuePlayback,
+  queuedBy,
   sessionPlayback,
   players,
 }: PlaybackLayoutProps) {
@@ -91,7 +94,7 @@ function PlaybackLayout({
   const transcript = usePlaybackTranscriptState();
   const { segments } = transcript;
   const transcriptActions = usePlaybackTranscriptActions();
-  const { started } = usePlaybackStartupState();
+  const { started, countdown } = usePlaybackStartupState();
   const { theme, themes, videoFlavor } = usePlaybackThemeState();
   const themeActions = usePlaybackThemeActions();
   const mic = usePlaybackMicState();
@@ -250,7 +253,7 @@ function PlaybackLayout({
         romanizationMode={lyricsRomanizationMode}
       />
 
-      {!started && <LoadingScreen song={song} />}
+      <StartOverlays song={song} started={started} countdown={countdown} queuedBy={queuedBy} />
 
       <PauseOverlay open={paused && !result.open} actions={actions} onCommand={runCommand} />
 
@@ -274,15 +277,24 @@ export function PlaybackInner({
   song,
   config,
   queuePlayback,
+  queuedBy,
   sessionPlayback,
   players,
 }: PlaybackInnerProps) {
   return (
-    <PlaybackProviders song={song} config={config} players={players}>
+    <PlaybackProviders
+      song={song}
+      config={config}
+      players={players}
+      startCountdownSeconds={
+        queuePlayback ? (config?.queue_countdown_sec ?? DEFAULT_QUEUE_COUNTDOWN_SEC) : 0
+      }
+    >
       <PlaybackLayout
         song={song}
         config={config}
         queuePlayback={queuePlayback}
+        queuedBy={queuedBy}
         sessionPlayback={sessionPlayback}
         players={players}
       />

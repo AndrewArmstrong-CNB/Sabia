@@ -35,7 +35,7 @@ import type { ScoreRecord } from '@/types/ScoreRecord';
 import type { Song } from '@/types/Song';
 
 const TOP_LIMIT = 5;
-const AUTO_CONTINUE_SECONDS = 5;
+const AUTO_CONTINUE_SECONDS = 10;
 const RING = 'ring-2 ring-primary';
 const NO_FOCUS_RING = 'focus-visible:ring-0 focus-visible:border-transparent';
 const EMPTY_RESULT: PlaybackPlayerResult = {
