@@ -17,11 +17,9 @@
 </p>
 
 <p align="center">
-  <a href="https://nightingale.cafe/">Website</a> ·
   <a href="https://github.com/AndrewArmstrong-CNB/sabia/releases/latest">Downloads</a> ·
-  <a href="https://nightingale.cafe/docs/">Documentation</a> ·
-  <a href="CHANGELOG.md">Changelog</a> ·
-  <a href="https://discord.gg/68Vgng9vYp">Discord</a>
+  <a href="https://nightingale.cafe/docs/">Upstream documentation</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 ---

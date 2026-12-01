@@ -815,5 +815,6 @@
   "settings.queueCountdown": "Compte à rebours avant les chansons de la file",
   "settings.queueCountdownOff": "Désactivé, les chansons démarrent tout de suite",
   "settings.queueCountdownSeconds.one": "{{count}} seconde",
-  "settings.queueCountdownSeconds.other": "{{count}} secondes"
+  "settings.queueCountdownSeconds.other": "{{count}} secondes",
+  "menu.info.attributions.basedOn": "Basé sur"
 }

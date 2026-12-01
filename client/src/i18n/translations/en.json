@@ -815,5 +815,6 @@
   "settings.queueCountdown": "Countdown before queued songs",
   "settings.queueCountdownOff": "Off, songs start right away",
   "settings.queueCountdownSeconds.one": "{{count}} second",
-  "settings.queueCountdownSeconds.other": "{{count}} seconds"
+  "settings.queueCountdownSeconds.other": "{{count}} seconds",
+  "menu.info.attributions.basedOn": "Based on"
 }

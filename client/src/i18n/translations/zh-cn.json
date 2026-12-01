@@ -815,5 +815,6 @@
   "settings.queueCountdown": "队列歌曲开始前的倒计时",
   "settings.queueCountdownOff": "关闭,歌曲立即开始",
   "settings.queueCountdownSeconds.one": "{{count}} 秒",
-  "settings.queueCountdownSeconds.other": "{{count}} 秒"
+  "settings.queueCountdownSeconds.other": "{{count}} 秒",
+  "menu.info.attributions.basedOn": "基于"
 }
