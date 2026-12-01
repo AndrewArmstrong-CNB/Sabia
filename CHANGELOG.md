@@ -13,6 +13,10 @@ below.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-01
+
+First release of Sabiá, a fork of Nightingale 1.4.1 by rzru.
+
 ### Features
 
 - The self-hosted web app can now ask people to sign in. Turn it on with `NIGHTINGALE_AUTH=true`, create the administrator with a one-time code from the server log, and optionally protect accounts with an authenticator app or passkeys. Administrators can add and remove users, each user keeps their own karaoke profiles (the leaderboards stay shared), and existing profiles can be assigned to the right person. The phone queue QR then signs phones in automatically as that user, with access limited to the queue. Each phone picks (or adds) its own profile, and when a queued song starts, its title screen and a short banner name the person who queued it. The guide covers running it behind Nginx Proxy Manager or another reverse proxy.
