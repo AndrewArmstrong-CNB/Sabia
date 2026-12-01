@@ -132,8 +132,18 @@ jobs:
             throw "ASIO SDK checksum mismatch: $actual"
           }
 
-          Expand-Archive asio.zip -DestinationPath "$env:RUNNER_TEMP/asio-sdk"
-          "CPAL_ASIO_DIR=$env:RUNNER_TEMP/asio-sdk/ASIOSDK" >> $env:GITHUB_ENV
+          $root = "$env:RUNNER_TEMP/asio-sdk"
+          Expand-Archive asio.zip -DestinationPath $root
+
+          # The archive's top folder name changes between SDK releases, so find
+          # the directory that holds common/asio.h instead of assuming it.
+          $header = Get-ChildItem $root -Recurse -Filter asio.h |
+            Where-Object { $_.Directory.Name -eq 'common' } |
+            Select-Object -First 1
+          if (-not $header) {
+            throw "ASIO SDK headers not found in the downloaded archive"
+          }
+          "CPAL_ASIO_DIR=$($header.Directory.Parent.FullName)" >> $env:GITHUB_ENV
 
       - name: Install frontend dependencies
         working-directory: client
