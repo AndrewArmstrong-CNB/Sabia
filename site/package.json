@@ -1,7 +1,7 @@
 {
   "name": "sabia-site",
   "type": "module",
-  "version": "1.4.1",
+  "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "astro dev",

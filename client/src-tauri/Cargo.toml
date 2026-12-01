@@ -1,6 +1,6 @@
 [package]
 name = "Sabia"
-version = "1.4.1"
+version = "0.1.0"
 description = "Sabia — Karaoke from your music library."
 authors = ["rzru <rzzzzru@gmail.com>"]
 license = "GPL-3.0"
