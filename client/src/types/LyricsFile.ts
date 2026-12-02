@@ -3,6 +3,11 @@ import type { LineWindow } from "./LineWindow";
 
 export type LyricsFile = { lines: Array<string>, 
 /**
+ * Language of the lyrics when their source says so (LRCLIB's Lyricsfile), so
+ * the analyzer need not detect it.
+ */
+language?: string, 
+/**
  * Per-line time windows from line-timed LRC, parallel to `lines`. When
  * present, alignment only places each line's words inside its window.
  */

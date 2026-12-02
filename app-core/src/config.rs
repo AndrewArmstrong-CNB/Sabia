@@ -189,6 +189,16 @@ pub struct LyricsStyle {
     pub backdrop: bool,
 }
 
+/// Whisper model sizes the analyzer can load.
+const WHISPER_MODELS: [&str; 6] = [
+    "large-v3",
+    "large-v3-turbo",
+    "medium",
+    "small",
+    "base",
+    "tiny",
+];
+
 pub(crate) const ANALYZER_SETUP_REFRESH_VERSION: u32 = 1;
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -462,27 +472,39 @@ impl AppConfig {
     }
 
     pub fn whisper_model(&self) -> &str {
-        self.whisper_model.as_deref().unwrap_or("large-v3")
+        self.whisper_model
+            .as_deref()
+            .filter(|model| WHISPER_MODELS.contains(model))
+            .unwrap_or("large-v3")
     }
 
     pub fn beam_size(&self) -> u32 {
-        self.beam_size.unwrap_or(8)
+        self.beam_size.unwrap_or(8).clamp(1, 16)
     }
 
     pub fn batch_size(&self) -> u32 {
-        self.batch_size.unwrap_or(8)
+        self.batch_size.unwrap_or(8).clamp(1, 64)
     }
 
     pub fn separator(&self) -> &str {
-        self.separator.as_deref().unwrap_or("karaoke")
+        self.separator
+            .as_deref()
+            .filter(|separator| matches!(*separator, "karaoke" | "demucs"))
+            .unwrap_or("karaoke")
     }
 
     pub fn asr_engine(&self) -> &str {
-        self.asr_engine.as_deref().unwrap_or("whisper")
+        self.asr_engine
+            .as_deref()
+            .filter(|engine| matches!(*engine, "whisper" | "parakeet"))
+            .unwrap_or("whisper")
     }
 
     pub fn align_backend(&self) -> &str {
-        self.align_backend.as_deref().unwrap_or("qwen")
+        self.align_backend
+            .as_deref()
+            .filter(|backend| matches!(*backend, "qwen" | "whisperx" | "ctc"))
+            .unwrap_or("qwen")
     }
 
     pub fn lock_line_starts(&self) -> bool {

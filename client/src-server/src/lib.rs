@@ -6,6 +6,7 @@ mod events;
 mod jukebox;
 mod media;
 mod remote;
+mod requests;
 mod state;
 mod static_files;
 mod tv;
@@ -36,11 +37,38 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/asset", get(media::handle_asset))
         .route("/media/:hash/:kind", get(media::handle_hashed))
+        .route("/api/requests", get(requests::list).post(requests::create))
+        .route("/api/requests/:id/:action", post(requests::decide))
+        .route(
+            "/api/nodes",
+            get(requests::nodes).post(requests::mint_token),
+        )
+        .route("/api/nodes/:id", axum::routing::delete(requests::revoke))
         .route("/api/tv", get(tv::handle_list))
         .route("/api/tv/heartbeat", post(tv::handle_heartbeat))
         .route("/ws", any(ws::handle_upgrade));
 
-    let app = auth_routes(protect(protected, &state), &state);
+    let node = Router::new()
+        .route("/api/node/heartbeat", post(requests::node_heartbeat))
+        .route("/api/node/requests", get(requests::node_requests))
+        .route(
+            "/api/node/requests/:id/:action",
+            post(requests::node_action),
+        )
+        .route(
+            "/api/node/requests/:id/complete",
+            post(requests::node_complete).layer(DefaultBodyLimit::disable()),
+        )
+        .route(
+            "/api/node/songs",
+            post(requests::node_upload).layer(DefaultBodyLimit::disable()),
+        )
+        .route_layer(middleware::from_fn_with_state(
+            state.clone(),
+            requests::require_node,
+        ));
+
+    let app = auth_routes(protect(protected, &state), &state).merge(node);
 
     app.fallback_service(static_files::service())
         .with_state(state)

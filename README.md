@@ -58,6 +58,7 @@ The web app is what the server serves to any current browser. It is for playing,
 - **Backgrounds** — source video, GPU shaders, Pixabay loops, or your own images, videos and shaders.
 - **Phone remote** — scan the QR code (or type the invite code) to open `/q` on a phone: Discover (artists, genres, songs), Search and the queue, with a profile per phone and a mini player that opens the playback controls.
 - **Apple TV sessions** — every Apple TV is its own session with its own queue, name and invite code. Pick which one to control; with one selected, the queue panel plays, pauses, skips, seeks and sets the guide vocal volume on that TV.
+- **Song requests** — search the iTunes catalogue, request a song (a YouTube Music or Spotify link is kept only as a reference) and follow its status. With sign-in on, an administrator approves requests first and manages the Studio nodes (each gets its own revocable token).
 - **Sign-in** — optional accounts with password, authenticator app or passkeys (`SABIA_AUTH=true`); a QR-paired phone gets queue-only access.
 
 ### Run it
@@ -76,6 +77,8 @@ Point the server at your songs with `SABIA_LIBRARY_PATH` (data goes to `~/.sabia
 pnpm --dir client build
 cargo build --release -p server
 ```
+
+On a server set up with `scripts/install.sh` (a Proxmox LXC, for instance), type `update` as root to install the newest release: it checks the download's sha256, restarts the service and goes back to the previous version if the new one does not start. Servers installed before this existed can get the command with `curl -fsSL https://raw.githubusercontent.com/AndrewArmstrong-CNB/sabia/main/scripts/update.sh -o /usr/local/bin/update && chmod +x /usr/local/bin/update`.
 
 Release binaries cover Linux x86_64 and aarch64; see the upstream [self-hosted](https://nightingale.cafe/docs/self-hosted.html) and [Docker](https://nightingale.cafe/docs/docker.html) guides.
 
@@ -109,10 +112,12 @@ Status: built and exercised in the tvOS simulator; not yet verified on a physica
 A standalone desktop app ([Tauri 2](https://tauri.app) + React, engine in Rust) in [`studio/`](studio/). It needs no server and no sign-in; it keeps its own library, cache and AI models.
 
 - **Library and metadata** — pick a music folder, edit cover, name, artist, album and genre, or fill them in from an online music catalogue.
-- **Process** — one button separates the voice, finds timed lyrics online of about the same length (preferring LRCLIB's word-by-word Lyricsfile and Enhanced LRC), and has the local AI place every word inside its line. You can also run each step on its own.
+- **Process** — one button separates the voice, takes the lyrics from LRCLIB first (its Lyricsfile with word timing, then line timing, then LRC, then plain text) of about the same length, and has the local AI place every word inside its line. You can also run each step on its own.
 - **Lyrics** — import from LRCLIB, an `.lrc` file or pasted LRC/Enhanced LRC; shift all the lyrics at once; write lines by hand or tap along to the music to time each word; lines can be lead, duet or backing voice.
 - **Timeline editor** — drag word blocks on the waveform, stretch them, select several, split into syllables, snap to neighbours, the playhead and vocal onsets, undo and redo, and link repeated choruses so editing one edits them all.
 - **Export** — `.nge` song bundles for the server, plus Enhanced LRC (`.lrc`) and Apple Music TTML (`.ttml`).
+- **Server node** — in Settings → Servidor, connect Studio to a Sabiá server with a token from the webapp or an administrator's account. While Studio is open it shows up as an online node and lists the approved song requests: pick your own audio file for one and Studio copies it into the library, fills in the details and cover, runs the whole processing and uploads the finished `.nge` to the server. Studio never downloads audio from YouTube Music or Spotify.
+- **Settings** — the program version, a check for newer releases, and the AI's model, effort, separator and aligner.
 - **Local AI** — the AI components (ffmpeg, Python, PyTorch, WhisperX, Demucs/UVR, Qwen3 aligner) are installed on first use, with a progress log; several gigabytes are downloaded. NVIDIA GPUs are used through CUDA when `nvidia-smi` is found, Apple silicon through Metal, otherwise the CPU.
 
 ```bash

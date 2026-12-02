@@ -11,6 +11,7 @@ import { QueuePlaybackListener } from '@/features/playback-queue/components/queu
 import { CreateProfileDialog } from '@/features/profiles/components/create';
 import { LeaderboardsDialog } from '@/features/profiles/components/leaderboards';
 import { SelectProfileDialog } from '@/features/profiles/components/select';
+import { SongRequestsDialog } from '@/features/song-requests/song-requests-dialog';
 import { JellyfinConnectDialog } from '@/features/sources/components/jellyfin-connect';
 import { NavidromeConnectDialog } from '@/features/sources/components/navidrome-connect';
 import { PlexConnectDialog } from '@/features/sources/components/plex-connect';
@@ -45,6 +46,7 @@ export const MenuLayout = () => {
       <CreateProfileDialog />
       <SelectProfileDialog />
       <InfoDialog />
+      <SongRequestsDialog />
       <LeaderboardsDialog />
       <EditMetadataDialog />
       <ViewLyricsDialog />

@@ -98,7 +98,7 @@ impl Drop for ExportCleanup {
     }
 }
 
-async fn serve_export(path: PathBuf) -> Response<Body> {
+pub(crate) async fn serve_export(path: PathBuf) -> Response<Body> {
     let name = path
         .file_name()
         .and_then(|name| name.to_str())

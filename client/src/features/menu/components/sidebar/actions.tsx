@@ -1,4 +1,11 @@
-import { ChevronsUpDownIcon, CogIcon, InfoIcon, TrophyIcon, UserIcon } from 'lucide-react';
+import {
+  ChevronsUpDownIcon,
+  CogIcon,
+  InfoIcon,
+  MicVocalIcon,
+  TrophyIcon,
+  UserIcon,
+} from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -169,6 +176,10 @@ export const Actions = ({ registerCallback, focusedSidebarIndex }: ActionsProps)
               >
                 <CogIcon />
                 {t('common.settings')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setMode('song-requests')}>
+                <MicVocalIcon />
+                {t('requests.title')}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setMode('about')}>
                 <InfoIcon />

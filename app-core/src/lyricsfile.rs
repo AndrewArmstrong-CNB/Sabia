@@ -15,6 +15,23 @@ const LAST_LINE_SECS: f64 = 4.0;
 pub(crate) struct ParsedLyricsfile {
     pub segments: Vec<LrcSegment>,
     pub word_synced: bool,
+    /// The file's language, only when the aligner has a model for it.
+    pub language: Option<String>,
+}
+
+/// Languages the word aligner has a model for.
+const ALIGNER_LANGUAGES: [&str; 41] = [
+    "ar", "ca", "cs", "da", "de", "el", "en", "es", "eu", "fa", "fi", "fr", "gl", "he", "hi", "hr",
+    "hu", "id", "it", "ja", "ka", "ko", "lv", "ml", "nl", "nn", "no", "pl", "pt", "ro", "ru", "sk",
+    "sl", "sv", "te", "tl", "tr", "uk", "ur", "vi", "zh",
+];
+
+/// A language tag such as `pt-BR` or `EN` as its two-letter code, if the aligner supports it.
+fn aligner_language(tag: &str) -> Option<String> {
+    let primary = tag.split(['-', '_']).next()?.trim().to_ascii_lowercase();
+    ALIGNER_LANGUAGES
+        .contains(&primary.as_str())
+        .then_some(primary)
 }
 
 struct RawLine {
@@ -127,9 +144,14 @@ pub(crate) fn parse_lyricsfile(yaml: &str) -> Result<ParsedLyricsfile, String> {
     if segments.is_empty() {
         return Err("Lyricsfile has no timed lyric lines".to_string());
     }
+    let language = documents
+        .first()
+        .and_then(|document| document["metadata"]["language"].as_str())
+        .and_then(aligner_language);
     Ok(ParsedLyricsfile {
         segments,
         word_synced,
+        language,
     })
 }
 
@@ -154,6 +176,22 @@ pub(crate) fn enhanced_lrc(segments: &[LrcSegment]) -> String {
             .map(|word| format!("<{}> {}", stamp(word.start), word.word))
             .collect();
         out.push_str(&format!("[{}] {}\n", stamp(segment.start), words.join(" ")));
+        let gap = segments
+            .get(index + 1)
+            .is_none_or(|next| next.start - segment.end > 0.05);
+        if gap {
+            out.push_str(&format!("[{}]\n", stamp(segment.end)));
+        }
+    }
+    out
+}
+
+/// The lines as plain line-timed LRC, with a closing mark where a line ends
+/// before the next begins. Word timing, if any, is left out.
+pub(crate) fn line_lrc(segments: &[LrcSegment]) -> String {
+    let mut out = String::new();
+    for (index, segment) in segments.iter().enumerate() {
+        out.push_str(&format!("[{}] {}\n", stamp(segment.start), segment.text));
         let gap = segments
             .get(index + 1)
             .is_none_or(|next| next.start - segment.end > 0.05);

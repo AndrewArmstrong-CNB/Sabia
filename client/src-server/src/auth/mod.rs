@@ -236,6 +236,15 @@ impl Auth {
         lock(&self.setup_code).clone()
     }
 
+    /// Whether the account is an administrator.
+    pub(crate) fn is_admin(&self, user: Uuid) -> bool {
+        self.read(|store| store.get(user).is_some_and(|user| user.admin))
+    }
+
+    pub(crate) fn username_of(&self, user: Uuid) -> Option<String> {
+        self.read(|store| store.get(user).map(|user| user.username.clone()))
+    }
+
     fn read<R>(&self, f: impl FnOnce(&Store) -> R) -> R {
         f(&lock(&self.store))
     }
@@ -534,7 +543,7 @@ const PHONE_PROFILE_COMMANDS: &[&str] = &["switch_profile", "create_profile"];
 fn remote_allowed(path: &str) -> bool {
     match path.strip_prefix("/api/cmd/") {
         Some(name) => REMOTE_COMMANDS.contains(&name) || PHONE_PROFILE_COMMANDS.contains(&name),
-        None => matches!(path, "/ws" | "/api/asset"),
+        None => matches!(path, "/ws" | "/api/asset" | "/api/requests"),
     }
 }
 

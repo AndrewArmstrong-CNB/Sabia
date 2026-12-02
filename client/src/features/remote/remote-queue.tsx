@@ -1,4 +1,4 @@
-import { CompassIcon, ListMusicIcon, SearchIcon, UserRoundIcon } from 'lucide-react';
+import { CompassIcon, ListMusicIcon, MicVocalIcon, SearchIcon, UserRoundIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { setActiveTv } from '@/bridge/tv';
@@ -13,17 +13,19 @@ import { RemoteDiscover } from '@/features/remote/remote-discover';
 import { RemoteMiniPlayer } from '@/features/remote/remote-mini-player';
 import { RemoteProfile } from '@/features/remote/remote-profile';
 import { RemoteSearch } from '@/features/remote/remote-search';
+import { SongRequestsPanel } from '@/features/song-requests/song-requests-panel';
 import { t } from '@/i18n';
 import { Button } from '@/shared/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/shared/components/ui/sheet';
 import { cn } from '@/shared/utils/cn';
 
-type Tab = 'discover' | 'search' | 'queue';
+type Tab = 'discover' | 'search' | 'queue' | 'request';
 
 const TABS = [
   { id: 'discover', icon: CompassIcon, label: () => t('remote.discover.title') },
   { id: 'search', icon: SearchIcon, label: () => t('remote.search.title') },
   { id: 'queue', icon: ListMusicIcon, label: () => t('remote.queue.title') },
+  { id: 'request', icon: MicVocalIcon, label: () => t('requests.tab') },
 ] as const;
 
 /** Names the phone's profile and opens the picker; songs can only be added once one is chosen. */
@@ -97,6 +99,7 @@ export const RemoteQueuePage = () => {
       <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         {tab === 'discover' ? <RemoteDiscover /> : null}
         {tab === 'search' ? <RemoteSearch /> : null}
+        {tab === 'request' ? <SongRequestsPanel /> : null}
         {tab === 'queue' ? (
           <QueueList
             entries={entries}
@@ -110,7 +113,7 @@ export const RemoteQueuePage = () => {
 
       <RemoteMiniPlayer entries={entries} />
 
-      <nav className="grid shrink-0 grid-cols-3 border-t bg-card pb-[env(safe-area-inset-bottom)]">
+      <nav className="grid shrink-0 grid-cols-4 border-t bg-card pb-[env(safe-area-inset-bottom)]">
         {TABS.map(({ id, icon: Icon, label }) => (
           <button
             key={id}

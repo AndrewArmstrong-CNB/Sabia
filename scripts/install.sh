@@ -857,13 +857,26 @@ resolve_assets_dir() {
   for path in \
       "scripts/Caddyfile" \
       "scripts/units/sabia.service" \
-      "scripts/units/avahi-sabia.service"
+      "scripts/units/avahi-sabia.service" \
+      "scripts/update.sh"
   do
     curl -fsSL "https://raw.githubusercontent.com/${REPO}/${ref}/${path}" \
       -o "$tmp/${path#scripts/}" \
       || die "failed to fetch ${path} from ${REPO}@${ref}"
   done
   echo "$tmp"
+}
+
+# `update` on the server downloads and installs the newest release. An
+# unrelated program already called `update` is left alone.
+install_update_command() {
+  local assets="$1" target="/usr/local/bin/update"
+  if [[ -e "$target" ]] && ! grep -q "Updates the Sabiá server" "$target" 2>/dev/null; then
+    warn "$target already exists and is not Sabiá's; skipping the update command"
+    return
+  fi
+  as_root install -m 0755 -o root -g root "$assets/update.sh" "$target"
+  ok "installed $target (run 'update' to get new releases)"
 }
 
 # Backup an existing config the first time we touch it - never overwrite a
@@ -1473,6 +1486,7 @@ main() {
   step; ensure_data_dir
   step; acquire_binary
   step; drop_systemd_unit "$assets"
+  install_update_command "$assets"
   step; drop_caddy_config "$assets"
   step; drop_avahi_service "$assets"
   step; configure_avahi_hostname

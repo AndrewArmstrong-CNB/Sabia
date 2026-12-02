@@ -710,53 +710,23 @@ pub fn separate_stems(target: SongTarget) -> Result<usize, String> {
     )
 }
 
-/// Longest gap between the song's length and a candidate lyric's length for them to be the same recording.
-const MAX_LYRICS_DURATION_DIFF_SECS: f64 = 3.0;
-
-/// What `process_song` found and decided; it describes the work queued, not its end result.
+/// What `process_with_lyrics` found and decided; it describes the work queued, not its end result.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProcessOutcome {
     pub lrc_found: bool,
-    pub enhanced: bool,
+    /// Where the lyrics came from: `lyricsfile-words`, `lyricsfile-lines`, `lrc`, `plain` or `none`.
+    pub source: &'static str,
     pub title: Option<String>,
     pub artist: Option<String>,
     pub album: Option<String>,
     pub duration_diff_secs: Option<f64>,
 }
 
-/// Word-level timing tags (`<mm:ss.xx>`) are what make an LRC "enhanced".
-fn is_enhanced_lrc(lrc: &str) -> bool {
-    lrc.split('<').skip(1).any(|part| {
-        part.split_once('>').is_some_and(|(tag, _)| {
-            tag.contains(':') && tag.chars().next().is_some_and(|c| c.is_ascii_digit())
-        })
-    })
-}
-
-/// A candidate that parses as timed lyrics and has about the song's length.
-fn compatible_lrc(
-    song: &Song,
-    candidate: crate::lyrics::LrclibCandidate,
-) -> Option<(crate::lyrics::LrclibCandidate, String, bool, f64)> {
-    // Word-by-word timing from LRCLIB's Lyricsfile comes first, then plain line timing.
-    let lrc = candidate
-        .enhanced_lyrics
-        .clone()
-        .or_else(|| candidate.synced_lyrics.clone())
-        .filter(|text| !text.trim().is_empty())?;
-    crate::lrc::parse_lrc(&lrc).ok()?;
-    let diff = (candidate.duration_secs - song.duration_secs).abs();
-    if song.duration_secs > 0.0 && diff > MAX_LYRICS_DURATION_DIFF_SECS {
-        return None;
-    }
-    let enhanced = is_enhanced_lrc(&lrc);
-    Some((candidate, lrc, enhanced, diff))
-}
-
-/// Separates the voice, finds timed lyrics online of about the same length (an
-/// enhanced LRC first), then has the AI place every word inside its line's
-/// time. With no usable LRC the AI works from the audio alone.
+/// Separates the voice, takes the lyrics from LRCLIB first (a Lyricsfile with
+/// word timing, then with line timing, then an LRC, then plain text, each of
+/// about the song's length) and has the AI place every word inside its line's
+/// time. With nothing on LRCLIB the AI works from the audio alone.
 pub fn process_with_lyrics(file_hash: &str) -> Result<ProcessOutcome, String> {
     if is_usdx_song(file_hash) {
         return Err("Cannot process USDX songs".to_string());
@@ -766,36 +736,39 @@ pub fn process_with_lyrics(file_hash: &str) -> Result<ProcessOutcome, String> {
         .flatten()
         .ok_or("Song not found")?;
 
-    let best = crate::lyrics::lrclib_candidates(&song)
-        .into_iter()
-        .filter_map(|candidate| compatible_lrc(&song, candidate))
-        .min_by_key(|(_, _, enhanced, diff)| (u8::from(!enhanced), (diff * 10.0) as i64));
+    let source = crate::lyrics::pick_source(&song, crate::lyrics::lrclib_candidates(&song));
 
-    let Some((candidate, lrc, enhanced, diff)) = best else {
-        if song.is_analyzed {
-            realign_one(file_hash, None);
-        } else {
-            enqueue_one(file_hash);
+    // One pass separates the voice and aligns each line's words inside the time the lyrics give it.
+    match source.as_ref().and_then(|found| found.timed_text()) {
+        Some(lrc) => {
+            let language = source
+                .as_ref()
+                .and_then(|found| found.candidate.language.clone());
+            crate::lyrics::align_lrc_lyrics_in(file_hash, lrc, language)?;
         }
-        return Ok(ProcessOutcome {
+        None if song.is_analyzed => {
+            realign_one(file_hash, None);
+        }
+        None => enqueue_one(file_hash),
+    }
+
+    Ok(match source {
+        Some(found) => ProcessOutcome {
+            lrc_found: true,
+            source: found.kind.label(),
+            title: Some(found.candidate.track_name),
+            artist: Some(found.candidate.artist_name),
+            album: Some(found.candidate.album_name),
+            duration_diff_secs: found.diff,
+        },
+        None => ProcessOutcome {
             lrc_found: false,
-            enhanced: false,
+            source: "none",
             title: None,
             artist: None,
             album: None,
             duration_diff_secs: None,
-        });
-    };
-
-    // One pass separates the voice and aligns each line's words inside the LRC's time for that line.
-    crate::lyrics::align_lrc_lyrics(file_hash, &lrc)?;
-    Ok(ProcessOutcome {
-        lrc_found: true,
-        enhanced,
-        title: Some(candidate.track_name),
-        artist: Some(candidate.artist_name),
-        album: Some(candidate.album_name),
-        duration_diff_secs: Some(diff),
+        },
     })
 }
 
@@ -977,11 +950,17 @@ fn materialize_lyrics_from_transcript(cache: &CacheDir, file_hash: &str) {
     let written = match existing {
         // Lyrics that are already kept stay as they are; they only gain times when the lines match one to one.
         Some(lyrics) if usable && lyrics.lines.len() == windows.len() => {
-            crate::lyrics::write_lyrics_with_windows(cache, file_hash, lyrics.lines, windows)
+            crate::lyrics::write_lyrics_with_windows(
+                cache,
+                file_hash,
+                lyrics.lines,
+                windows,
+                lyrics.language,
+            )
         }
         Some(_) => return,
         None if usable => {
-            crate::lyrics::write_lyrics_with_windows(cache, file_hash, lines, windows)
+            crate::lyrics::write_lyrics_with_windows(cache, file_hash, lines, windows, None)
         }
         None => write_lyrics_file(cache, file_hash, &lines),
     };
@@ -1100,15 +1079,23 @@ fn process_song(initial_hash: &str, cache: &CacheDir) {
     if let Some(ref lp) = lyrics_path {
         cmd_json["lyrics"] = serde_json::json!(lp.to_string_lossy());
     }
+    // The user's choice first, then what the library knows, then what the lyrics' own source says.
     let language_hint = config
         .language_override(file_hash)
         .map(str::to_string)
-        .or_else(|| lyrics_path.as_ref().and_then(|_| song.language.clone()))
-        .filter(|lang| {
-            // "unknown"/empty is not a real language: passing it as a forced
-            // alignment language crashes whisperx, so let the worker detect it.
-            let normalized = lang.trim().to_ascii_lowercase();
-            !normalized.is_empty() && normalized != "unknown" && normalized != "und"
+        .filter(|lang| is_real_language(lang))
+        .or_else(|| {
+            lyrics_path
+                .as_ref()
+                .and_then(|_| song.language.clone())
+                .filter(|lang| is_real_language(lang))
+        })
+        .or_else(|| {
+            lyrics_path
+                .as_ref()
+                .and_then(|_| crate::lyrics::load_lyrics_file(file_hash))
+                .and_then(|lyrics| lyrics.language)
+                .filter(|lang| is_real_language(lang))
         });
     if let Some(lang) = language_hint {
         cmd_json["language"] = serde_json::json!(lang);
@@ -1216,6 +1203,13 @@ fn process_song(initial_hash: &str, cache: &CacheDir) {
             }
         }
     }
+}
+
+/// "unknown"/empty is not a real language: passing it as a forced alignment
+/// language crashes whisperx, so the worker detects it instead.
+fn is_real_language(lang: &str) -> bool {
+    let normalized = lang.trim().to_ascii_lowercase();
+    !normalized.is_empty() && normalized != "unknown" && normalized != "und"
 }
 
 fn finalize_song(file_hash: &str, cache: &CacheDir) {

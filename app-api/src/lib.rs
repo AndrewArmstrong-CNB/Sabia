@@ -768,6 +768,19 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
                     .map_err(ApiError::bad_request)?;
             Ok(serde_json::to_value(candidates).map_err(serde_err)?)
         }
+        "search_catalogue" => {
+            #[derive(Deserialize)]
+            struct Args {
+                term: String,
+            }
+            let args: Args = deserialize(payload)?;
+            let results =
+                tokio::task::spawn_blocking(move || app_core::search_catalogue(&args.term))
+                    .await
+                    .map_err(blocking_task_err)?
+                    .map_err(ApiError::bad_request)?;
+            Ok(serde_json::to_value(results).map_err(serde_err)?)
+        }
         "fetch_cover" => {
             #[derive(Deserialize)]
             struct Args {

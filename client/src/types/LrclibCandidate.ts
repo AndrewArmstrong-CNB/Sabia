@@ -15,4 +15,12 @@ has_word_sync: boolean,
 /**
  * Enhanced LRC built from the word-timed Lyricsfile, when there is one.
  */
-enhanced_lyrics: string | null, };
+enhanced_lyrics: string | null, 
+/**
+ * Line-timed LRC built from LRCLIB's Lyricsfile when it has no word timing.
+ */
+lyricsfile_lyrics: string | null, 
+/**
+ * Language the Lyricsfile declares, when the aligner supports it.
+ */
+language: string | null, };

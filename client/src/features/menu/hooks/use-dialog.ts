@@ -9,6 +9,7 @@ export type DialogMode =
   | 'select-profile'
   | 'leaderboards'
   | 'about'
+  | 'song-requests'
   | 'clear-playback-queue'
   | 'folder-source-confirm'
   | 'jellyfin-connect'

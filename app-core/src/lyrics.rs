@@ -41,6 +41,12 @@ pub struct LrclibCandidate {
     /// Enhanced LRC built from the word-timed Lyricsfile, when there is one.
     #[serde(default, skip_deserializing)]
     pub enhanced_lyrics: Option<String>,
+    /// Line-timed LRC built from LRCLIB's Lyricsfile when it has no word timing.
+    #[serde(default, skip_deserializing)]
+    pub lyricsfile_lyrics: Option<String>,
+    /// Language the Lyricsfile declares, when the aligner supports it.
+    #[serde(default, skip_deserializing)]
+    pub language: Option<String>,
     #[serde(default, skip_serializing)]
     #[ts(skip)]
     lyricsfile: Option<String>,
@@ -50,6 +56,11 @@ pub struct LrclibCandidate {
 #[ts(export)]
 pub struct LyricsFile {
     pub lines: Vec<String>,
+    /// Language of the lyrics when their source says so (LRCLIB's Lyricsfile), so
+    /// the analyzer need not detect it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub language: Option<String>,
     /// Per-line time windows from line-timed LRC, parallel to `lines`. When
     /// present, alignment only places each line's words inside its window.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -103,10 +114,11 @@ pub struct SidecarLrc {
 const SIDECAR_LRC_MAX_BYTES: u64 = 1024 * 1024;
 
 pub(crate) fn lrclib_candidates(song: &Song) -> Vec<LrclibCandidate> {
-    let title = &song.title;
-    let artist = &song.artist;
+    // File names often read "Artist - Title", so a song with no artist in its tags is still searched.
+    let (artist, title) = crate::metadata_lookup::identity(song);
+    let (artist, title) = (&artist, &title);
 
-    if title.is_empty() || artist == "Unknown Artist" {
+    if title.is_empty() || artist.is_empty() {
         return Vec::new();
     }
 
@@ -180,16 +192,24 @@ pub(crate) fn lrclib_candidates(song: &Song) -> Vec<LrclibCandidate> {
             {
                 r.synced_lyrics = None;
             }
-            if r.has_word_sync {
-                r.enhanced_lyrics = r
-                    .lyricsfile
-                    .as_deref()
-                    .and_then(|yaml| crate::lyricsfile::parse_lyricsfile(yaml).ok())
-                    .filter(|parsed| parsed.word_synced)
-                    .map(|parsed| crate::lyricsfile::enhanced_lrc(&parsed.segments));
+            if let Some(parsed) = r
+                .lyricsfile
+                .as_deref()
+                .and_then(|yaml| crate::lyricsfile::parse_lyricsfile(yaml).ok())
+            {
+                r.language = parsed.language.clone();
+                if parsed.word_synced {
+                    r.enhanced_lyrics = Some(crate::lyricsfile::enhanced_lrc(&parsed.segments));
+                } else {
+                    r.lyricsfile_lyrics = Some(crate::lyricsfile::line_lrc(&parsed.segments));
+                }
             }
             r.lyricsfile = None;
-            if r.lines.is_empty() && r.synced_lyrics.is_none() && r.enhanced_lyrics.is_none() {
+            if r.lines.is_empty()
+                && r.synced_lyrics.is_none()
+                && r.enhanced_lyrics.is_none()
+                && r.lyricsfile_lyrics.is_none()
+            {
                 None
             } else {
                 Some(r)
@@ -324,6 +344,7 @@ pub fn save_lyrics_and_realign(file_hash: &str, lines: Vec<String>) -> Result<()
         file_hash,
         &LyricsFile {
             lines: normalized,
+            language: None,
             windows: None,
         },
     )
@@ -332,6 +353,15 @@ pub fn save_lyrics_and_realign(file_hash: &str, lines: Vec<String>) -> Result<()
 /// Save line-timed LRC and realign it: each line keeps its LRC timing as a
 /// window and alignment only times the words inside it.
 pub fn align_lrc_lyrics(file_hash: &str, lrc_text: &str) -> Result<(), String> {
+    align_lrc_lyrics_in(file_hash, lrc_text, None)
+}
+
+/// Like `align_lrc_lyrics`, for lyrics whose language is already known.
+pub(crate) fn align_lrc_lyrics_in(
+    file_hash: &str,
+    lrc_text: &str,
+    language: Option<String>,
+) -> Result<(), String> {
     if is_usdx_song(file_hash) {
         return Err("Cannot edit lyrics for USDX songs".to_string());
     }
@@ -355,6 +385,7 @@ pub fn align_lrc_lyrics(file_hash: &str, lrc_text: &str) -> Result<(), String> {
         file_hash,
         &LyricsFile {
             lines,
+            language,
             windows: Some(windows),
         },
     )
@@ -543,7 +574,7 @@ fn refresh_line_windows(cache: &CacheDir, file_hash: &str, segments: &[lrc::LrcS
     let (lines, windows) = lines_and_windows(segments);
     if lines.is_empty() {
         let _ = std::fs::remove_file(cache.lyrics_path(file_hash));
-    } else if let Err(error) = write_lyrics_with_windows(cache, file_hash, lines, windows) {
+    } else if let Err(error) = write_lyrics_with_windows(cache, file_hash, lines, windows, None) {
         warn!("Failed to keep line times for {file_hash}: {error}");
     }
 }
@@ -558,6 +589,7 @@ pub(crate) fn write_lyrics_file(
         file_hash,
         &LyricsFile {
             lines: lines.to_vec(),
+            language: None,
             windows: None,
         },
     )
@@ -570,12 +602,14 @@ pub(crate) fn write_lyrics_with_windows(
     file_hash: &str,
     lines: Vec<String>,
     windows: Vec<LineWindow>,
+    language: Option<String>,
 ) -> std::io::Result<PathBuf> {
     write_lyrics_json(
         cache,
         file_hash,
         &LyricsFile {
             lines,
+            language,
             windows: Some(windows),
         },
     )
@@ -609,6 +643,103 @@ fn write_lyrics_json(
     Ok(out)
 }
 
+/// Longest gap between the song's length and a timed lyric's length for them to be the same recording.
+const MAX_DURATION_DIFF_SECS: f64 = 3.0;
+
+/// What LRCLIB gave for a song, best first: Lyricsfile with every word timed,
+/// Lyricsfile with line times, an LRC with line times, then plain text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum SourceKind {
+    LyricsfileWords,
+    LyricsfileLines,
+    Lrc,
+    Plain,
+}
+
+impl SourceKind {
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::LyricsfileWords => "lyricsfile-words",
+            Self::LyricsfileLines => "lyricsfile-lines",
+            Self::Lrc => "lrc",
+            Self::Plain => "plain",
+        }
+    }
+}
+
+pub(crate) struct LyricsSource {
+    pub kind: SourceKind,
+    pub candidate: LrclibCandidate,
+    /// How far its length is from the song's; `None` when the song's length is not known.
+    pub diff: Option<f64>,
+}
+
+impl LyricsSource {
+    /// The timed lyrics as LRC text; `None` for plain text.
+    pub(crate) fn timed_text(&self) -> Option<&str> {
+        match self.kind {
+            SourceKind::LyricsfileWords => self.candidate.enhanced_lyrics.as_deref(),
+            SourceKind::LyricsfileLines => self.candidate.lyricsfile_lyrics.as_deref(),
+            SourceKind::Lrc => self.candidate.synced_lyrics.as_deref(),
+            SourceKind::Plain => None,
+        }
+    }
+}
+
+/// The gap between the song's length and a result's; `None` when the song's length is not known.
+fn length_gap(song: &Song, candidate: &LrclibCandidate) -> Option<f64> {
+    (song.duration_secs > 0.0).then(|| (candidate.duration_secs - song.duration_secs).abs())
+}
+
+fn timed_text_of(candidate: &LrclibCandidate) -> Option<(SourceKind, &str)> {
+    if let Some(text) = candidate.enhanced_lyrics.as_deref() {
+        Some((SourceKind::LyricsfileWords, text))
+    } else if let Some(text) = candidate.lyricsfile_lyrics.as_deref() {
+        Some((SourceKind::LyricsfileLines, text))
+    } else {
+        candidate
+            .synced_lyrics
+            .as_deref()
+            .map(|text| (SourceKind::Lrc, text))
+    }
+}
+
+/// Picks the lyrics to use from LRCLIB's answer. Timed lyrics must be about the
+/// song's length and parse; the best kind wins, then the closest length. Plain
+/// text is the last resort, taken from the first result that has it.
+pub(crate) fn pick_source(song: &Song, candidates: Vec<LrclibCandidate>) -> Option<LyricsSource> {
+    let timed = candidates
+        .iter()
+        .filter_map(|candidate| {
+            let (kind, text) = timed_text_of(candidate)?;
+            let diff = length_gap(song, candidate);
+            if diff.is_some_and(|gap| gap > MAX_DURATION_DIFF_SECS) {
+                return None;
+            }
+            lrc::parse_lrc(text).ok()?;
+            Some((kind, diff, candidate))
+        })
+        // Without a known length every result ties on it, and LRCLIB's own order decides.
+        .min_by_key(|(kind, diff, _)| (*kind, (diff.unwrap_or(0.0) * 10.0) as i64));
+    if let Some((kind, diff, candidate)) = timed {
+        return Some(LyricsSource {
+            kind,
+            candidate: candidate.clone(),
+            diff,
+        });
+    }
+    candidates
+        .into_iter()
+        .find(|candidate| !candidate.lines.is_empty())
+        .map(|candidate| LyricsSource {
+            kind: SourceKind::Plain,
+            diff: length_gap(song, &candidate),
+            candidate,
+        })
+}
+
+/// Lyrics for the analyzer to align, from LRCLIB first. Timed lyrics are kept with
+/// the time of every line, so each line's words are placed inside it.
 pub(crate) fn fetch_lrclib_lyrics(song: &Song, cache: &CacheDir) -> Option<PathBuf> {
     let existing = cache.lyrics_path(&song.file_hash);
     if existing.is_file() {
@@ -619,19 +750,33 @@ pub(crate) fn fetch_lrclib_lyrics(song: &Song, cache: &CacheDir) -> Option<PathB
         return Some(existing);
     }
 
-    let candidates = lrclib_candidates(song);
-    let pick = candidates.into_iter().next()?;
-
+    let source = pick_source(song, lrclib_candidates(song))?;
     info!(
-        "[lrclib] Picked \"{}\" from \"{}\" (duration {:.0}s, delta {:.1}s)",
-        pick.track_name,
-        pick.album_name,
-        pick.duration_secs,
-        (pick.duration_secs - song.duration_secs).abs()
+        "[lrclib] Picked \"{}\" from \"{}\" as {} (duration {:.0}s, delta {:?}s)",
+        source.candidate.track_name,
+        source.candidate.album_name,
+        source.kind.label(),
+        source.candidate.duration_secs,
+        source.diff
     );
-    info!("[lrclib] Extracted {} lines", pick.lines.len());
 
-    match write_lyrics_file(cache, &song.file_hash, &pick.lines) {
+    let written = match source
+        .timed_text()
+        .and_then(|text| lrc::parse_lrc(text).ok())
+    {
+        Some(parsed) => {
+            let (lines, windows) = lines_and_windows(&parsed.segments);
+            write_lyrics_with_windows(
+                cache,
+                &song.file_hash,
+                lines,
+                windows,
+                source.candidate.language.clone(),
+            )
+        }
+        None => write_lyrics_file(cache, &song.file_hash, &source.candidate.lines),
+    };
+    match written {
         Ok(out) => {
             info!("[lrclib] Lyrics saved to {}", out.display());
             Some(out)

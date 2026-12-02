@@ -57,7 +57,9 @@ pub use lyrics::{
     save_lyrics_and_realign, search_lrclib_for_hash,
 };
 pub use media_roots::local_media_roots;
-pub use metadata_lookup::{MetadataCandidate, fetch_cover_jpeg, lookup_metadata};
+pub use metadata_lookup::{
+    CatalogueResult, MetadataCandidate, fetch_cover_jpeg, lookup_metadata, search_catalogue,
+};
 pub use playback::{
     AudioPaths, PixabayVideoDownloaded, ShiftDone, ShiftResult, StemsReady,
     download_pixabay_videos, ensure_mp3_stems, ensure_mp3_stems_ready_payload,

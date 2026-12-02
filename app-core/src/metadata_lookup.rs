@@ -69,7 +69,7 @@ fn normalized(text: &str) -> String {
 
 /// Artist and title to search for. File names often read "Artist - Title", so
 /// when the library has no artist the two are taken from the title.
-fn identity(song: &Song) -> (String, String) {
+pub(crate) fn identity(song: &Song) -> (String, String) {
     let known = !song.artist.trim().is_empty() && song.artist != "Unknown Artist";
     if known {
         let prefix = format!("{} - ", song.artist);
@@ -221,4 +221,63 @@ pub fn fetch_cover_jpeg(url: &str) -> Result<String, String> {
         return Err("The cover is not a JPEG".to_string());
     }
     Ok(STANDARD.encode(bytes))
+}
+
+const MAX_TERM_CHARS: usize = 100;
+const CATALOGUE_RESULTS: usize = 15;
+
+/// A song found in the catalogue by what someone typed, for requesting it.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogueResult {
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub genre: Option<String>,
+    pub year: Option<u16>,
+    pub duration_secs: Option<f64>,
+    pub cover_url: Option<String>,
+}
+
+/// Songs the catalogue lists for a free-text search.
+pub fn search_catalogue(term: &str) -> Result<Vec<CatalogueResult>, String> {
+    let term = term.trim();
+    if term.chars().count() < 2 || term.chars().count() > MAX_TERM_CHARS {
+        return Err("The search needs between 2 and 100 characters".to_string());
+    }
+    let url = format!(
+        "{SEARCH_URL}?term={}&entity=song&media=music&limit={CATALOGUE_RESULTS}",
+        urlencoding::encode(term)
+    );
+    let response = ureq::Agent::new_with_defaults()
+        .get(&url)
+        .header("User-Agent", "Sabia/1.0")
+        .call()
+        .map_err(|_| "The music catalogue could not be reached".to_string())?;
+    let parsed: ItunesResponse = response
+        .into_body()
+        .read_json()
+        .map_err(|_| "Unexpected catalogue answer".to_string())?;
+
+    Ok(parsed
+        .results
+        .into_iter()
+        .filter_map(|track| {
+            Some(CatalogueResult {
+                title: track.track_name?,
+                artist: track.artist_name?,
+                album: track.collection_name.unwrap_or_default(),
+                genre: track
+                    .primary_genre_name
+                    .filter(|genre| !genre.trim().is_empty()),
+                year: track
+                    .release_date
+                    .as_deref()
+                    .and_then(|date| date.get(..4))
+                    .and_then(|year| year.parse().ok()),
+                duration_secs: track.track_time_millis.map(|millis| millis as f64 / 1000.0),
+                cover_url: track.artwork_url100.as_deref().map(larger_cover),
+            })
+        })
+        .collect())
 }

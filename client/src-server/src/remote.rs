@@ -8,6 +8,7 @@ pub(crate) const REMOTE_COMMANDS: &[&str] = &[
     "clear_playback_queue",
     "load_songs",
     "load_library_menu_items",
+    "search_catalogue",
     "load_profiles",
     "load_interface_language",
     "load_remote_microphones",

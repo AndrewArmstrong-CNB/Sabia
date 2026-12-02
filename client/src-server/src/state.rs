@@ -11,6 +11,7 @@ use uuid::Uuid;
 use crate::auth::{Auth, AuthConfig};
 use crate::events::EventBus;
 use crate::jukebox::JukeboxStore;
+use crate::requests::RequestHub;
 use crate::tv::TvRegistry;
 
 /// Where phones can reach the queue page. Phones resolve plain IP addresses
@@ -46,6 +47,7 @@ pub struct AppState {
     pub events: Arc<EventBus>,
     pub(crate) jukebox: Arc<JukeboxStore>,
     pub(crate) tvs: Arc<TvRegistry>,
+    pub(crate) requests: Arc<RequestHub>,
     address: RemoteAddress,
     auth: Option<Arc<Auth>>,
     pub data_path_pinned: bool,
@@ -65,6 +67,11 @@ impl AppState {
             events,
             jukebox: Arc::new(JukeboxStore::new()),
             tvs: Arc::new(TvRegistry::default()),
+            requests: Arc::new(RequestHub::load(
+                app_core::AppConfig::load()
+                    .effective_data_path()
+                    .join("requests.json"),
+            )),
             address,
             auth: None,
             data_path_pinned,
