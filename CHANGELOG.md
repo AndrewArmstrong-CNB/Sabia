@@ -13,6 +13,12 @@ below.
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-02
+
+### Fixes
+
+- Enhanced LRC lines whose first word has no timestamp of its own (`[00:08.64]Do <00:08.97>you ...`) no longer lose that first word; it now starts at the line's time.
+
 ## [0.1.4] - 2026-12-02
 
 ### Features

@@ -103,11 +103,12 @@ fn parse_timestamp(body: &str) -> Option<f64> {
 }
 
 /// Split enhanced-line content on `<mm:ss.xx>` tags into `(start, text)` tokens.
-/// Text before the first tag (rare) is discarded, matching common LRC tooling.
+/// Text before the first tag (the first word, when only the later words are
+/// tagged) starts at the line's own time, `line_start`.
 /// A final tag with no text after it is the line's end, returned alongside.
-fn parse_word_tokens(content: &str) -> (Vec<(f64, String)>, Option<f64>) {
+fn parse_word_tokens(content: &str, line_start: f64) -> (Vec<(f64, String)>, Option<f64>) {
     let mut tokens: Vec<(f64, String)> = Vec::new();
-    let mut cur_ts: Option<f64> = None;
+    let mut cur_ts: Option<f64> = Some(line_start);
     let mut cur_text = String::new();
     let mut end = None;
     let mut i = 0;
@@ -223,7 +224,7 @@ pub(crate) fn parse_lrc(text: &str) -> Result<ParsedLrc, String> {
 
         let (content, mut end) = split_trailing_end(&content);
         let word_tokens = if content.contains('<') {
-            let (tokens, tag_end) = parse_word_tokens(content);
+            let (tokens, tag_end) = parse_word_tokens(content, timestamps[0]);
             end = tag_end.or(end);
             if tokens.is_empty() {
                 None
