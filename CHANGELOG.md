@@ -13,6 +13,33 @@ below.
 
 ## [Unreleased]
 
+### Features
+
+- Sabiá Studio, a new desktop app for making karaoke songs on your own computer, with no server or sign-in needed. Pick your music folder, edit each song's cover, name, artist, album and genre (or look the song up in an online music catalogue to fill in the album, genre and cover for you), play, pause and seek with a proper player bar, write or fix lyrics line by line (shift all the lyrics at once when the audio starts later than the lyrics expect, with a suggestion taken from where the voice really starts, add, rename and delete lines and words, or tap along to the music to time each word), label each line as lead, duet or backing voice on separate timeline lanes, save them as Enhanced LRC or Apple Music TTML, keep each line starting exactly where the LRC says (an option), import lyrics from the internet (picking word-by-word timed versions from LRCLIB's Lyricsfile when they exist), from an `.lrc` file or from pasted LRC or Enhanced LRC text, play a song with the lyrics rolling in real time, and fine-tune the timing on a video-editor-style timeline (hold and drag the ruler to scrub through the song like a slider): drag a word to move it, drag its edge to stretch it, select several words to move or stretch them together, rename, split into syllables, merge or remove them, with blocks snapping to neighbouring words, the playhead and where the voice starts, undo and redo, and repeated choruses that can be linked so editing one edits them all. Installing the AI components shows a live log and keeps the app locked until it finishes. Sabiá Studio can be built for Windows (run the "Studio (Windows)" workflow) and uses an NVIDIA graphics card through CUDA when one is found, and the panel shows which processor the AI will use. A single Process button separates the voice, finds timed lyrics online of about the same length (an Enhanced LRC when one exists) and has the local AI place every word inside its line and check it; you can also run just the voice separation, or transcribe from the audio alone, every result stays editable by hand, and finished songs export as `.nge` files for your Sabiá server.
+- Lyrics are easier to read: the part already sung now stands out in its own color. In Settings → Playback you can pick a lyrics style (Sabiá, Classic, Neon, Fire or High contrast) or set your own font, colors, effect (outline, glow or shadow), a fade, slide or zoom when the next line appears, and a dark backdrop, with a live preview.
+- Sabiá is now available in Brazilian Portuguese. Pick it in Settings → General, or let it follow your browser language.
+- Phones can now join the queue from any network, not just your own Wi-Fi: scan the QR, or type the new invite word shown next to it. Put Sabiá behind HTTPS and set its public address first.
+- You can now edit a song's title, artist, album, genre and cover from its details panel. Your changes are kept when you refresh metadata, and the original file is never touched.
+- Sabiá now has an Apple TV app. Its home screen has a top bar with Início, Buscar, Tocando, Fila and a settings gear. You can browse the server's songs with their covers and play one right away or add it to the queue straight from the TV, without picking who sings. The app plays the queue full screen with an animated background (or the song's own video), karaoke lyrics that fill in word by word in your chosen lyrics style, and the song's cover, name and time in the corner. Between songs it shows what is up next, with the cover and whose turn it is, then counts down. It follows your web settings (lyrics style, background, volumes, auto-continue), keeps the queue in sync with the web app, shows a QR code in the lower corner so phones can join, and is set up from your phone.
+- Phones that join the queue now have to choose or create their own profile before adding songs, so every request shows who asked for it.
+- Invite codes for joining the queue are now six letters and numbers, like `EX24PW`, easier to read off the TV and type on a phone.
+- If you have more than one Apple TV open, the queue panel now lists each one with what it is playing. Every TV has its own name, queue and invite code, and you pick which one to control.
+- With an Apple TV selected, the queue panel now controls it: play, pause, skip, seek, master and guide volume, and the background. The browser no longer starts the song itself, and the TV stays awake while the karaoke is on screen.
+
+### Improvements
+
+- Lyrics alignment now uses the Qwen3 forced aligner by default (falling back to the previous one for languages it does not cover), and lines written in brackets or parentheses, such as backing vocals, are aligned a second time against the full mix, since the vocal stem keeps only the lead voice.
+- Realigning lyrics now keeps each line inside the time it has in the original LRC (or in your edited lines), so lines no longer start at odd moments. Each word is then placed within its own line.
+- Sliders can now be dragged, not just tapped. The phone and the Apple TV panel no longer have an overall volume slider, since the TV's own volume does that; only the guide vocals slider is left.
+- The phone page has a fresh look inspired by Discover: tabs for Discover, Search and Queue, shelves of artists and genres with covers, a one-tap add button on every song, a profile button at the top, and a small player bar that opens the playback controls. The Apple TV home now shows shelves of artists, genres and songs too.
+- The web app is now just for playing: it no longer analyzes songs, separates vocals, transcribes or aligns lyrics, or installs AI models. Only finished songs show in the library, lyrics can be viewed but not re-made, and the Settings tab, setup wizard and cache buttons for models are gone.
+
+### Fixes
+
+- Separating the voice from the music no longer fails with "No module named 'audioread'" on newly installed AI components.
+- Installing the AI components no longer stops when the ffmpeg download is refused (for example "429 Too Many Requests"): if ffmpeg is already installed on your computer, Sabiá uses it.
+- On recent versions of macOS, installing the AI components no longer ends with a "dlopen" error when analyzing a song. Macs now get a newer Python; if you already installed the components, open the setup again to rebuild them.
+
 ## [0.1.0] - 2026-12-01
 
 First release of Sabiá, a fork of Nightingale 1.4.1 by rzru.
