@@ -29,6 +29,25 @@ pnpm quality         # format check, lint and type check
 
 The first time you process a song, **Install components** downloads ffmpeg, a Python environment and the models, with a live log. Python 3.12 is used on macOS and 3.10 elsewhere. NVIDIA GPUs are used through CUDA when `nvidia-smi` is found; the panel shows which processor will run. If ffmpeg cannot be downloaded, one already installed on the computer is used.
 
+## Settings and updates
+
+The gear at the top of the song list opens **Configurações**:
+
+- **Sobre** — the program version and the folder where it keeps its data.
+- **Atualizações** — checks the project's GitHub releases for a newer Studio. It looks for published (not draft, not pre-release) releases tagged `studio-vMAJOR.MINOR.PATCH`, so the server's own `v*` releases are ignored, and it only opens the release page; nothing is installed automatically.
+- **IA** — the transcription model, the effort (the beam search width: Rápido, Equilibrado or Máximo), the batch size, the voice separator, the transcription engine, the aligner, the option to lock line starts to the LRC, and reinstalling the AI components. They are stored in the engine's configuration and apply to the next processing.
+
+## Server node
+
+**Servidor** (in Configurações) connects Studio to a Sabiá server, so it works as a node for the webapp:
+
+- **Connect** with a token created in the webapp (Request a song → Studio nodes), or with an administrator's account, which makes a token of its own for this computer. Accounts with two-step verification must use a token. The address and token are kept in `server.json` in the app data folder, readable only by you. Disconnecting only forgets them: remove the node in the webapp to revoke the token.
+- **While Studio is open** it reports every 15 seconds that it is online (with its version and whether the AI is installed) and lists the requests an administrator approved. A request left with a Studio that stops answering returns to the queue after five minutes.
+- **Make a request** — pick your own audio file; Studio copies it into your music folder (under `Pedidos/`), fills in the title, artist, album, genre and cover from the request, runs the whole processing and uploads the `.nge` to the server's music folder. The request page shows each step. A YouTube Music or Spotify link on a request is only a reference; Studio never downloads from them.
+- The server must use a music folder (not Plex, Jellyfin or Navidrome) to receive songs.
+
+To publish an update, keep the version equal in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, then publish a release tagged `studio-v<version>` with the installers.
+
 ## Windows
 
 The **Studio (Windows)** workflow in `.github/workflows/studio-windows.yml` builds the installer on a Windows runner. It has not been run yet, and CUDA on Windows is untested.

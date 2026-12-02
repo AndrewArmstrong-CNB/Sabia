@@ -1,0 +1,169 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { z } from 'zod';
+
+import { appVersion, call, loadSongs } from './api';
+import {
+  heartbeat,
+  importRequestAudio,
+  loadRequests,
+  pickAudio,
+  sendSong,
+  serverLink,
+  stepRequest,
+  type SongRequest,
+} from './server';
+import { songSchema, type Song } from './types';
+
+const POLL_MS = 15_000;
+const SCAN_WAIT_TRIES = 90;
+const SCAN_WAIT_MS = 1000;
+
+const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+/** The scanner adds the copied audio to the library on its own; wait until it shows up. */
+async function waitForSong(
+  path: string,
+  requestId: string,
+  tries = SCAN_WAIT_TRIES,
+): Promise<Song> {
+  const stem =
+    path
+      .split(/[\\/]/)
+      .pop()
+      ?.replace(/\.[^.]+$/, '') ?? '';
+  const page = await loadSongs(stem, 0, 50);
+  const found = page.processed.find((song) => song.path.includes(requestId));
+  if (found !== undefined) {
+    return found;
+  }
+  if (tries <= 1) {
+    throw new Error('A música não apareceu na biblioteca. Confira a pasta de músicas.');
+  }
+  await sleep(SCAN_WAIT_MS);
+  return await waitForSong(path, requestId, tries - 1);
+}
+
+/** What the request knows about the song, written onto the song so the server gets it too. */
+async function describe(song: Song, request: SongRequest): Promise<void> {
+  let cover: { kind: 'keep' } | { kind: 'set'; jpeg_base64: string } = { kind: 'keep' };
+  if (request.coverUrl !== null) {
+    try {
+      cover = {
+        kind: 'set',
+        jpeg_base64: await call('fetch_cover', z.string(), { url: request.coverUrl }),
+      };
+    } catch {
+      // A cover that cannot be fetched should not stop the song.
+    }
+  }
+  await call('update_song_metadata', songSchema, {
+    fileHash: song.file_hash,
+    edit: {
+      title: request.title,
+      artist: request.artist,
+      album: request.album,
+      genre: request.genre,
+      cover,
+    },
+  });
+}
+
+async function produce(
+  request: SongRequest,
+  source: string,
+  say: (message: string) => void,
+): Promise<void> {
+  say('Copiando o áudio');
+  const copied = await importRequestAudio(request.id, source);
+  say('Adicionando à biblioteca');
+  const song = await waitForSong(copied, request.id);
+  await describe(song, request);
+  say('Separando a voz, buscando e alinhando a letra');
+  await call('process_song', z.unknown(), { fileHash: song.file_hash });
+  say('Enviando ao servidor');
+  await sendSong(song.file_hash, request.id, `${request.artist} ${request.title}`);
+}
+
+export type Node = {
+  /** The connected server, or null. */
+  link: string | null;
+  requests: SongRequest[];
+  /** The request being made right now. */
+  busy: string | null;
+  note: string;
+  error: string;
+  refresh: () => Promise<void>;
+  fulfil: (request: SongRequest) => Promise<void>;
+};
+
+/** This Studio as a node: while it is open it tells the server so, lists the requests and makes the ones the operator takes. */
+export function useNode(): Node {
+  const [link, setLink] = useState<string | null>(null);
+  const [requests, setRequests] = useState<SongRequest[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  const busyRef = useRef<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      const current = await serverLink();
+      setLink(current);
+      if (current === null) {
+        setRequests([]);
+        return;
+      }
+      const ready = await call('is_ready', z.boolean()).catch(() => false);
+      await heartbeat(await appVersion(), ready, busyRef.current);
+      setRequests(await loadRequests());
+      setError('');
+    } catch (failure) {
+      setError(String(failure));
+    }
+  }, []);
+
+  useEffect(() => {
+    const first = setTimeout(() => void refresh(), 0);
+    const timer = setInterval(() => void refresh(), POLL_MS);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
+  }, [refresh]);
+
+  const fulfil = useCallback(
+    async (request: SongRequest) => {
+      if (busyRef.current !== null) {
+        return;
+      }
+      busyRef.current = request.id;
+      setBusy(request.id);
+      const say = (message: string) => {
+        setNote(message);
+        void stepRequest(request.id, 'progress', message).catch(() => undefined);
+      };
+      try {
+        if (request.status === 'approved') {
+          await stepRequest(request.id, 'claim');
+        }
+        const source = await pickAudio(`Áudio de ${request.artist} — ${request.title}`);
+        if (source === null) {
+          await stepRequest(request.id, 'release');
+          return;
+        }
+        await produce(request, source, say);
+      } catch (failure) {
+        setError(String(failure));
+        await stepRequest(request.id, 'fail', String(failure)).catch(() => undefined);
+      } finally {
+        busyRef.current = null;
+        setBusy(null);
+        setNote('');
+        await refresh();
+      }
+    },
+    [refresh],
+  );
+
+  return { link, requests, busy, note, error, refresh, fulfil };
+}

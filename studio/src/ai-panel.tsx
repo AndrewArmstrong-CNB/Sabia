@@ -120,7 +120,7 @@ const ACCELERATORS: Record<string, string> = {
 };
 
 /** Which processor the AI will use, so a missing GPU is noticed before a long run. */
-function Accelerator() {
+export function Accelerator() {
   const [device, setDevice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -148,55 +148,6 @@ function Accelerator() {
   );
 }
 
-const configSchema = z.record(z.string(), z.unknown());
-
-/** A setting kept in the engine's config: lines start exactly where the LRC says, not where the aligner heard the voice. */
-function LockStarts() {
-  const [locked, setLocked] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    const load = async () => {
-      try {
-        const config = await call('load_config', configSchema);
-        if (live) {
-          setLocked(config.lock_line_starts === true);
-        }
-      } catch {
-        // Without the config the box simply starts unchecked.
-      }
-    };
-    void load();
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  const change = async (next: boolean) => {
-    setLocked(next);
-    try {
-      const config = await call('load_config', configSchema);
-      await call('save_config', z.unknown(), { config: { ...config, lock_line_starts: next } });
-    } catch {
-      setLocked(!next);
-    }
-  };
-
-  return (
-    <label
-      className="inline"
-      title="Cada linha começa exatamente no tempo do LRC; as demais palavras seguem o alinhamento da IA."
-    >
-      <input
-        type="checkbox"
-        checked={locked}
-        onChange={(event) => void change(event.target.checked)}
-      />
-      Travar início das linhas no LRC
-    </label>
-  );
-}
-
 type Action = {
   command: string;
   label: string;
@@ -208,25 +159,35 @@ type Action = {
 
 const outcomeSchema = z.object({
   lrcFound: z.boolean(),
-  enhanced: z.boolean(),
+  source: z.string(),
   title: z.string().nullable(),
   album: z.string().nullable(),
   durationDiffSecs: z.number().nullable(),
 });
 
+const SOURCES: Record<string, string> = {
+  'lyricsfile-words': 'Lyricsfile com tempo por palavra',
+  'lyricsfile-lines': 'Lyricsfile com tempo por linha',
+  lrc: 'LRC com tempo por linha',
+  plain: 'Letra sem tempos',
+};
+
 const describe = (outcome: z.infer<typeof outcomeSchema>): string => {
   if (!outcome.lrcFound) {
-    return 'Nenhum LRC compatível online: a IA vai trabalhar só com o áudio.';
+    return 'Nada no LRCLIB para esta música: a IA vai trabalhar só com o áudio.';
   }
-  const kind = outcome.enhanced ? 'LRC Enhanced' : 'LRC com tempo por linha';
-  const diff = outcome.durationDiffSecs?.toFixed(1) ?? '?';
-  return `${kind} encontrado: ${outcome.title ?? ''} (${outcome.album ?? ''}, diferença de ${diff} s). Separando o áudio e alinhando com IA…`;
+  const kind = SOURCES[outcome.source] ?? 'Letra';
+  const gap =
+    outcome.durationDiffSecs === null
+      ? ''
+      : `, diferença de ${outcome.durationDiffSecs.toFixed(1)} s`;
+  return `LRCLIB: ${kind} — ${outcome.title ?? ''} (${outcome.album ?? ''}${gap}). Separando o áudio e alinhando com IA…`;
 };
 
 const processAction = (song: Song): Action => ({
   command: 'process_song',
   label: 'Processar',
-  hint: 'Separa o áudio, busca um LRC online de duração compatível (Enhanced primeiro) e usa a IA para alinhar cada palavra e verificar tudo.',
+  hint: 'Separa o áudio, busca a letra no LRCLIB (Lyricsfile primeiro, depois LRC e texto) com duração compatível e usa a IA para alinhar cada palavra e verificar tudo.',
   replacesLyrics: song.is_analyzed,
   primary: true,
 });
@@ -267,16 +228,7 @@ const LYRICS: Action[] = [
 
 const actionsFor = (song: Song): Action[] => {
   if (!song.is_analyzed) {
-    return [
-      processAction(song),
-      SEPARATE,
-      {
-        command: 'enqueue',
-        label: 'Separar e transcrever (sem LRC)',
-        hint: 'Separa a voz e transcreve a letra do áudio com IA, sem buscar LRC.',
-        replacesLyrics: false,
-      },
-    ];
+    return [processAction(song), SEPARATE];
   }
   // A song made from lyrics alone still has its original mix and can gain separated stems.
   return song.no_stems
@@ -333,7 +285,6 @@ export function AiPanel({
       <div className="ai">
         <strong>IA</strong>
         <span className="muted">Os componentes de IA ainda não estão instalados.</span>
-        <LockStarts />
         <button type="button" className="primary" onClick={() => setInstalling(true)}>
           Instalar componentes
         </button>
@@ -353,7 +304,6 @@ export function AiPanel({
     <div className="ai">
       <strong>IA</strong>
       <Accelerator />
-      <LockStarts />
       {actionsFor(song).map((action) => (
         <button
           key={action.command}

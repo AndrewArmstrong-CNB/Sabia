@@ -1044,3 +1044,155 @@ footer {
   min-height: 150px;
   max-height: 220px;
 }
+
+.settings {
+  width: min(640px, 94vw);
+}
+
+.settings section {
+  display: grid;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.settings section:last-child {
+  border-bottom: 0;
+}
+
+.settings h4 {
+  margin: 0;
+  font-size: 13px;
+  color: var(--accent);
+}
+
+.settings .about {
+  margin: 0;
+}
+
+.settings .version {
+  color: var(--muted);
+  margin-left: 6px;
+}
+
+.setting {
+  display: grid;
+  gap: 4px;
+}
+
+.setting .name {
+  font-size: 12px;
+  color: var(--text);
+}
+
+.setting select,
+.setting input[type='number'] {
+  padding: 6px 8px;
+  font-size: 13px;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.settings button {
+  justify-self: start;
+  padding: 5px 12px;
+  font-size: 12px;
+}
+
+.settings .inline {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.settings .inline input {
+  width: auto;
+}
+
+.update pre {
+  max-height: 120px;
+  overflow: auto;
+  margin: 6px 0;
+  padding: 8px;
+  font-size: 11px;
+  white-space: pre-wrap;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.folder {
+  flex-wrap: nowrap;
+}
+
+.folder button {
+  flex: 1 1 auto;
+  padding: 6px 8px;
+  white-space: nowrap;
+}
+
+.folder button:last-child {
+  flex: 0 0 auto;
+  width: 36px;
+  font-size: 15px;
+}
+
+.candidates em.line-sync {
+  color: var(--blue);
+}
+
+.candidates em.lrc {
+  color: var(--muted);
+}
+
+.requests {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.request {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--line, #3a3a44);
+  border-radius: 6px;
+}
+
+.request .info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.connect {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.queue {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.queue li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}

@@ -1,0 +1,371 @@
+import { useEffect, useState } from 'react';
+
+import { Accelerator } from './ai-panel';
+import {
+  appVersion,
+  checkForUpdate,
+  dataFolder,
+  loadConfig,
+  openReleasePage,
+  saveConfigPatch,
+} from './api';
+import { ServerPanel } from './server-panel';
+import { SetupLog } from './setup-log';
+import { isNewer, type Update } from './update';
+import type { Node } from './use-node';
+
+type Config = Record<string, unknown>;
+
+const text = (value: unknown, fallback: string): string =>
+  typeof value === 'string' ? value : fallback;
+const whole = (value: unknown, fallback: number): number =>
+  typeof value === 'number' ? value : fallback;
+
+type Choice = { value: string; label: string };
+
+const MODELS: Choice[] = [
+  { value: 'large-v3', label: 'large-v3 — melhor qualidade, mais lento' },
+  { value: 'large-v3-turbo', label: 'large-v3-turbo — qualidade parecida, bem mais rápido' },
+  { value: 'medium', label: 'medium — equilibrado' },
+  { value: 'small', label: 'small — rápido' },
+  { value: 'base', label: 'base — muito rápido' },
+  { value: 'tiny', label: 'tiny — o mais rápido, o menos preciso' },
+];
+
+/** How wide the transcription search is: wider is more accurate and slower. */
+const EFFORTS: { beam: number; label: string }[] = [
+  { beam: 1, label: 'Rápido' },
+  { beam: 5, label: 'Equilibrado' },
+  { beam: 8, label: 'Máximo' },
+];
+
+const SEPARATORS: Choice[] = [
+  { value: 'karaoke', label: 'UVR Karaoke — separa a voz principal com mais limpeza' },
+  { value: 'demucs', label: 'Demucs — mais suave e constante' },
+];
+
+const ENGINES: Choice[] = [
+  { value: 'whisper', label: 'Whisper — funciona em qualquer idioma' },
+  { value: 'parakeet', label: 'Parakeet v3 — bem mais rápido (experimental)' },
+];
+
+const ALIGNERS: Choice[] = [
+  { value: 'qwen', label: 'Qwen3 — recomendado; outros idiomas usam o wav2vec2' },
+  { value: 'whisperx', label: 'WhisperX (wav2vec2) — o alinhador anterior' },
+  { value: 'ctc', label: 'CTC — experimental' },
+];
+
+function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="setting">
+      <span className="name">{label}</span>
+      {children}
+      {hint === undefined ? null : <span className="muted hint">{hint}</span>}
+    </label>
+  );
+}
+
+function Choices({
+  label,
+  hint,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  value: string;
+  options: Choice[];
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Field label={label} hint={hint}>
+      <select value={value} onChange={(event) => onChange(event.target.value)}>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
+
+function About() {
+  const [version, setVersion] = useState('…');
+  const [folder, setFolder] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    const load = async () => {
+      const [found, data] = await Promise.all([appVersion(), dataFolder()]);
+      if (live) {
+        setVersion(found);
+        setFolder(data);
+      }
+    };
+    void load();
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  return (
+    <section>
+      <h4>Sobre</h4>
+      <p className="about">
+        <strong>Sabiá Studio</strong> <span className="version">versão {version}</span>
+      </p>
+      {folder === null ? null : <p className="muted hint">Dados em {folder}</p>}
+    </section>
+  );
+}
+
+type Check =
+  | { state: 'idle' }
+  | { state: 'checking' }
+  | { state: 'current' }
+  | { state: 'none' }
+  | { state: 'available'; update: Update }
+  | { state: 'failed' };
+
+function Updates() {
+  const [check, setCheck] = useState<Check>({ state: 'idle' });
+
+  const run = async () => {
+    setCheck({ state: 'checking' });
+    try {
+      const [current, latest] = await Promise.all([appVersion(), checkForUpdate()]);
+      if (latest === null) {
+        setCheck({ state: 'none' });
+      } else if (isNewer(latest.version, current)) {
+        setCheck({ state: 'available', update: latest });
+      } else {
+        setCheck({ state: 'current' });
+      }
+    } catch {
+      setCheck({ state: 'failed' });
+    }
+  };
+
+  return (
+    <section>
+      <h4>Atualizações</h4>
+      <button type="button" disabled={check.state === 'checking'} onClick={() => void run()}>
+        {check.state === 'checking' ? 'Verificando…' : 'Verificar atualizações'}
+      </button>
+      {check.state === 'current' ? (
+        <p className="ok-text">Você está na versão mais recente.</p>
+      ) : null}
+      {check.state === 'none' ? (
+        <p className="muted hint">Nenhuma versão do Studio foi publicada no GitHub ainda.</p>
+      ) : null}
+      {check.state === 'failed' ? (
+        <p className="error">Não foi possível consultar o GitHub. Tente de novo mais tarde.</p>
+      ) : null}
+      {check.state === 'available' ? (
+        <div className="update">
+          <p>
+            <strong>Nova versão {check.update.version}</strong>
+            {check.update.published === null ? '' : ` · ${check.update.published.slice(0, 10)}`}
+          </p>
+          {check.update.notes === '' ? null : <pre>{check.update.notes}</pre>}
+          <button
+            type="button"
+            className="primary"
+            onClick={() => void openReleasePage(check.update.url)}
+          >
+            Abrir a página de download
+          </button>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function AiSettings({ config, onChange }: { config: Config; onChange: (patch: Config) => void }) {
+  const [installing, setInstalling] = useState(false);
+  const beam = whole(config.beam_size, 8);
+  const preset = EFFORTS.find((effort) => effort.beam === beam);
+
+  return (
+    <section>
+      <h4>IA</h4>
+      <p className="muted hint">
+        Processador: <Accelerator />. Os ajustes valem para os próximos processamentos.
+      </p>
+      <Choices
+        label="Modelo de transcrição"
+        hint="Também detecta o idioma. Modelos maiores baixam mais dados na primeira vez."
+        value={text(config.whisper_model, 'large-v3')}
+        options={MODELS}
+        onChange={(value) => onChange({ whisper_model: value })}
+      />
+      <Field label="Esforço da transcrição" hint="Quanto mais esforço, mais preciso e mais lento.">
+        <select
+          value={preset === undefined ? 'custom' : String(preset.beam)}
+          onChange={(event) => onChange({ beam_size: Number(event.target.value) })}
+        >
+          {preset === undefined ? <option value="custom">Personalizado ({beam})</option> : null}
+          {EFFORTS.map((effort) => (
+            <option key={effort.beam} value={effort.beam}>
+              {effort.label} (beam {effort.beam})
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field
+        label="Tamanho do lote"
+        hint="Mais rápido com lotes maiores, mas usa mais memória da GPU (1 a 64)."
+      >
+        <input
+          type="number"
+          min={1}
+          max={64}
+          value={whole(config.batch_size, 8)}
+          onChange={(event) => {
+            const next = Math.round(Number(event.target.value));
+            if (Number.isFinite(next) && next >= 1 && next <= 64) {
+              onChange({ batch_size: next });
+            }
+          }}
+        />
+      </Field>
+      <Choices
+        label="Separação da voz"
+        value={text(config.separator, 'karaoke')}
+        options={SEPARATORS}
+        onChange={(value) => onChange({ separator: value })}
+      />
+      <Choices
+        label="Motor de transcrição"
+        value={text(config.asr_engine, 'whisper')}
+        options={ENGINES}
+        onChange={(value) => onChange({ asr_engine: value })}
+      />
+      <Choices
+        label="Alinhamento das palavras"
+        value={text(config.align_backend, 'qwen')}
+        options={ALIGNERS}
+        onChange={(value) => onChange({ align_backend: value })}
+      />
+      <label
+        className="inline"
+        title="Cada linha começa exatamente no tempo do LRC; as demais palavras seguem o alinhamento da IA."
+      >
+        <input
+          type="checkbox"
+          checked={config.lock_line_starts === true}
+          onChange={(event) => onChange({ lock_line_starts: event.target.checked })}
+        />
+        Travar o início das linhas no tempo do LRC
+      </label>
+      <button
+        type="button"
+        onClick={() => {
+          if (
+            window.confirm(
+              'Isto apaga e baixa de novo os componentes de IA (vários GB). Continuar?',
+            )
+          ) {
+            setInstalling(true);
+          }
+        }}
+      >
+        Reinstalar componentes de IA…
+      </button>
+      {installing ? <SetupLog onClose={() => setInstalling(false)} /> : null}
+    </section>
+  );
+}
+
+function Library({ config }: { config: Config }) {
+  const source = config.library_source;
+  const folder =
+    typeof source === 'object' &&
+    source !== null &&
+    'path' in source &&
+    typeof source.path === 'string'
+      ? source.path
+      : null;
+  return (
+    <section>
+      <h4>Biblioteca</h4>
+      <p className="muted hint">
+        {folder === null ? 'Nenhuma pasta escolhida.' : folder} Para trocar, use “Pasta de músicas…”
+        na lista.
+      </p>
+    </section>
+  );
+}
+
+/** Version, updates and the AI's model and effort, kept in the engine's own configuration. */
+export function SettingsPanel({ node, onClose }: { node: Node; onClose: () => void }) {
+  const [config, setConfig] = useState<Config | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let live = true;
+    const load = async () => {
+      try {
+        const loaded = await loadConfig();
+        if (live) {
+          setConfig(loaded);
+        }
+      } catch {
+        if (live) {
+          setError('Não foi possível ler a configuração.');
+        }
+      }
+    };
+    void load();
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const change = async (patch: Config) => {
+    setConfig((before) => ({ ...before, ...patch }));
+    try {
+      await saveConfigPatch(patch);
+      setError('');
+    } catch {
+      setError('Não foi possível salvar a configuração.');
+    }
+  };
+
+  return (
+    <div className="modal">
+      <dialog open className="sheet settings" aria-label="Configurações">
+        <header>
+          <h3>Configurações</h3>
+          <button type="button" className="ghost" onClick={onClose}>
+            Fechar
+          </button>
+        </header>
+        <div className="body">
+          <About />
+          <Updates />
+          {config === null ? (
+            <p className="muted">{error === '' ? 'Carregando…' : error}</p>
+          ) : (
+            <>
+              <AiSettings config={config} onChange={(patch) => void change(patch)} />
+              <Library config={config} />
+            </>
+          )}
+          <ServerPanel node={node} />
+          {config !== null && error !== '' ? <p className="error">{error}</p> : null}
+        </div>
+      </dialog>
+    </div>
+  );
+}

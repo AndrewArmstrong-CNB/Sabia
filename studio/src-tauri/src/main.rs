@@ -1,11 +1,16 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod node;
+
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 use tauri::{Emitter, Manager, RunEvent};
+
+const RELEASES_URL: &str =
+    "https://api.github.com/repos/AndrewArmstrong-CNB/Sabia/releases?per_page=30";
 
 /// Forwards the engine's progress events to the window.
 struct WindowEvents(tauri::AppHandle);
@@ -76,6 +81,21 @@ async fn export_song(file_hash: String, folder: String) -> Result<String, String
     .map_err(|error| error.to_string())?
 }
 
+/// The newest releases published for Studio, as GitHub lists them; picking the newest is up to the caller.
+#[tauri::command]
+async fn fetch_releases() -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        ureq::get(RELEASES_URL)
+            .header("User-Agent", "SabiaStudio")
+            .header("Accept", "application/vnd.github+json")
+            .call()
+            .and_then(|response| response.into_body().read_json::<Value>())
+            .map_err(|_| "Could not reach GitHub".to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 /// Writes a text file the user chose in the save dialog (lyrics as `.lrc` or `.ttml`).
 #[tauri::command]
 async fn save_text_file(path: String, content: String) -> Result<(), String> {
@@ -96,6 +116,7 @@ async fn save_text_file(path: String, content: String) -> Result<(), String> {
 fn main() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             // The studio keeps its own library, cache and models, apart from any Sabiá server on this computer.
             app_core::set_default_data_path(app.path().app_data_dir()?)?;
@@ -108,7 +129,15 @@ fn main() {
             cmd,
             read_media,
             export_song,
-            save_text_file
+            save_text_file,
+            fetch_releases,
+            node::server_link,
+            node::server_connect,
+            node::server_login,
+            node::server_disconnect,
+            node::node_call,
+            node::import_request_audio,
+            node::send_song
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Sabiá Studio");

@@ -1,9 +1,14 @@
+import { getVersion } from '@tauri-apps/api/app';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { appDataDir } from '@tauri-apps/api/path';
 import { open, save } from '@tauri-apps/plugin-dialog';
+import { openUrl } from '@tauri-apps/plugin-opener';
 import { z } from 'zod';
 
+import packageInfo from '../package.json';
 import { songPageSchema, songSchema, type Song } from './types';
+import { releasesSchema, type Update, latestStudio } from './update';
 
 const inTauri = '__TAURI_INTERNALS__' in window;
 
@@ -130,4 +135,50 @@ export async function saveLyricsFile(
   link.click();
   URL.revokeObjectURL(link.href);
   return fileName;
+}
+
+/** This program's version: the app's own in the desktop build, the package's in a browser. */
+export async function appVersion(): Promise<string> {
+  return inTauri ? await getVersion() : packageInfo.version;
+}
+
+/** Where the app keeps its library, cache and models; null in a browser. */
+export async function dataFolder(): Promise<string | null> {
+  return inTauri ? await appDataDir() : null;
+}
+
+/** The newest published Studio release, or null when none has been published. */
+export async function checkForUpdate(): Promise<Update | null> {
+  if (inTauri) {
+    return latestStudio(releasesSchema.parse(await invoke('fetch_releases')));
+  }
+  const response = await fetch(
+    'https://api.github.com/repos/AndrewArmstrong-CNB/Sabia/releases?per_page=30',
+  );
+  if (!response.ok) {
+    return await fail(response);
+  }
+  return latestStudio(releasesSchema.parse(await response.json()));
+}
+
+/** Opens a release page in the browser; only pages of this project are opened. */
+export async function openReleasePage(url: string): Promise<void> {
+  if (!url.startsWith('https://github.com/AndrewArmstrong-CNB/Sabia/')) {
+    throw new Error('Endereço inesperado.');
+  }
+  if (inTauri) {
+    await openUrl(url);
+  } else {
+    window.open(url, '_blank', 'noopener');
+  }
+}
+
+const configSchema = z.record(z.string(), z.unknown());
+
+export const loadConfig = () => call('load_config', configSchema);
+
+/** Changes some settings and leaves the rest of the saved configuration as it is. */
+export async function saveConfigPatch(patch: Record<string, unknown>): Promise<void> {
+  const config = await loadConfig();
+  await call('save_config', z.unknown(), { config: { ...config, ...patch } });
 }

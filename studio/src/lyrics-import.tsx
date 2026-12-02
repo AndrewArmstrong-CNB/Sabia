@@ -12,6 +12,7 @@ const candidateSchema = z.object({
   synced_lyrics: z.string().nullable(),
   has_word_sync: z.boolean().default(false),
   enhanced_lyrics: z.string().nullable().default(null),
+  lyricsfile_lyrics: z.string().nullable().default(null),
 });
 
 type Candidate = z.infer<typeof candidateSchema>;
@@ -22,6 +23,32 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'file', label: 'Arquivo .lrc' },
   { id: 'text', label: 'Colar texto' },
 ];
+
+type Timed = { text: string; rank: number; label: string; tone: string };
+
+/** The timed version a result offers, best first: Lyricsfile by word, Lyricsfile by line, then LRC. */
+function timedOf(candidate: Candidate): Timed | null {
+  if (candidate.enhanced_lyrics !== null) {
+    return {
+      text: candidate.enhanced_lyrics,
+      rank: 0,
+      label: 'Lyricsfile · palavra a palavra',
+      tone: 'word-sync',
+    };
+  }
+  if (candidate.lyricsfile_lyrics !== null) {
+    return {
+      text: candidate.lyricsfile_lyrics,
+      rank: 1,
+      label: 'Lyricsfile · por linha',
+      tone: 'line-sync',
+    };
+  }
+  if (candidate.synced_lyrics !== null) {
+    return { text: candidate.synced_lyrics, rank: 2, label: 'LRC · por linha', tone: 'lrc' };
+  }
+  return null;
+}
 
 function OnlineTab({ fileHash, onPick }: { fileHash: string; onPick: (lrc: string) => void }) {
   const [found, setFound] = useState<Candidate[] | null>(null);
@@ -56,37 +83,30 @@ function OnlineTab({ fileHash, onPick }: { fileHash: string; onPick: (lrc: strin
   if (found.length === 0) {
     return <p className="muted">Nenhuma letra encontrada para esta música.</p>;
   }
+  const ordered = found.toSorted((a, b) => (timedOf(a)?.rank ?? 3) - (timedOf(b)?.rank ?? 3));
   return (
     <ul className="candidates">
-      {found.map((candidate) => (
-        <li
-          key={`${candidate.track_name}|${candidate.artist_name}|${candidate.album_name}|${candidate.duration_secs}|${candidate.synced_lyrics?.length ?? 0}`}
-        >
-          <button
-            type="button"
-            disabled={(candidate.enhanced_lyrics ?? candidate.synced_lyrics) === null}
-            onClick={() => {
-              // The word-by-word version, when the catalogue has one, is the better start.
-              const text = candidate.enhanced_lyrics ?? candidate.synced_lyrics;
-              if (text !== null) {
-                onPick(text);
-              }
-            }}
+      {ordered.map((candidate) => {
+        const timed = timedOf(candidate);
+        return (
+          <li
+            key={`${candidate.track_name}|${candidate.artist_name}|${candidate.album_name}|${candidate.duration_secs}|${candidate.synced_lyrics?.length ?? 0}`}
           >
-            <strong>{candidate.track_name}</strong>
-            <span className="muted">
-              {candidate.artist_name} · {candidate.album_name} ·{' '}
-              {Math.round(candidate.duration_secs)}s
-            </span>
-            {candidate.enhanced_lyrics === null ? null : (
-              <em className="word-sync">palavra a palavra</em>
-            )}
-            {candidate.enhanced_lyrics === null && candidate.synced_lyrics === null ? (
-              <em>sem tempos</em>
-            ) : null}
-          </button>
-        </li>
-      ))}
+            <button
+              type="button"
+              disabled={timed === null}
+              onClick={() => timed !== null && onPick(timed.text)}
+            >
+              <strong>{candidate.track_name}</strong>
+              <span className="muted">
+                {candidate.artist_name} · {candidate.album_name} ·{' '}
+                {Math.round(candidate.duration_secs)}s
+              </span>
+              {timed === null ? <em>sem tempos</em> : <em className={timed.tone}>{timed.label}</em>}
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
 }
