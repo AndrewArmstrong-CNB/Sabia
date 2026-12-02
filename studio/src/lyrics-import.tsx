@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 
-import { call, loadSong } from './api';
+import { call, confirmAction, loadSong } from './api';
 import type { Song } from './types';
 
 const candidateSchema = z.object({
@@ -164,7 +164,7 @@ export function LyricsImport({
   };
 
   const apply = async () => {
-    if (song.is_analyzed && !window.confirm('A letra atual será substituída. Continuar?')) {
+    if (song.is_analyzed && !(await confirmAction('A letra atual será substituída. Continuar?'))) {
       return;
     }
     setBusy(true);

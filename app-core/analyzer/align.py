@@ -41,12 +41,14 @@ def align_lyrics(
     lines = lyrics_data.get("lines", [])
     print(f"[sabia:LOG] Lyrics loaded: {len(lines)} lines", flush=True)
     windows = _line_windows(lyrics_data.get("windows"), len(lines))
+    raw_windows = lyrics_data.get("windows") if windows is not None else None
 
     # {base|note} markup puts a note above a word; strip it here so the
     # aligners and displayed text only see the base, and keep the spans.
     clean_lines: list[str] = []
     line_spans: list[list[tuple[int, int, str]]] = []
     line_windows: list[tuple[float, float]] | None = [] if windows is not None else None
+    end_locked: list[bool] = []
     for index, line in enumerate(lines):
         text = line.strip() if isinstance(line, str) else str(line).strip()
         text, spans = cjk.parse_reading_markup(text)
@@ -55,6 +57,7 @@ def align_lyrics(
             line_spans.append(spans)
             if line_windows is not None and windows is not None:
                 line_windows.append(windows[index])
+                end_locked.append(raw_windows[index].get("end_locked") is True)
     if line_windows is not None:
         print(
             f"[sabia:LOG] Line timings provided: aligning words within "
@@ -98,14 +101,15 @@ def align_lyrics(
     if get_align_backend() == "qwen" and qwen_align.is_supported(language):
         qwen_segments = _align_lyrics_qwen(
             clean_lines, line_spans, audio, language, vocal_start, vocal_end, pre_align_cleanup,
-            line_windows,
+            line_windows, end_locked,
         )
         if qwen_segments is not None:
             _trim_words_to_vocals(qwen_segments, audio)
             _realign_backing_lines(
                 qwen_segments, clean_lines, line_spans, line_windows, mix_path, language,
-                (vocal_start, vocal_end, a_device), pre_align_cleanup,
+                (vocal_start, vocal_end, a_device), pre_align_cleanup, end_locked,
             )
+            _fit_words_to_windows(qwen_segments, clean_lines, line_windows, end_locked)
             _lock_line_starts(qwen_segments, clean_lines, line_windows)
             progress(90, f"Alignment complete: {len(qwen_segments)} segments, lang={language}")
             if qwen_segments:
@@ -137,7 +141,7 @@ def align_lyrics(
         segment_texts = clean_lines
 
     if line_windows is not None:
-        raw_segments = _window_segments(segment_texts, line_windows, duration_secs)
+        raw_segments = _window_segments(segment_texts, line_windows, duration_secs, end_locked)
     else:
         raw_segments = [{"text": full_text, "start": vocal_start, "end": vocal_end}]
 
@@ -158,8 +162,9 @@ def align_lyrics(
     _trim_words_to_vocals(segments, audio)
     _realign_backing_lines(
         segments, clean_lines, line_spans, line_windows, mix_path, language,
-        (vocal_start, vocal_end, a_device), pre_align_cleanup,
+        (vocal_start, vocal_end, a_device), pre_align_cleanup, end_locked,
     )
+    _fit_words_to_windows(segments, clean_lines, line_windows, end_locked)
     _lock_line_starts(segments, clean_lines, line_windows)
 
     progress(90, f"Alignment complete: {len(segments)} segments, lang={language}")
@@ -191,6 +196,7 @@ def _realign_backing_lines(
     language: str,
     region: tuple[float, float, str],
     pre_align_cleanup,
+    end_locked: list[bool],
 ) -> None:
     """Second pass for backing-vocal lines, against the full mix.
 
@@ -220,14 +226,15 @@ def _realign_backing_lines(
     lines = [clean_lines[index] for index in picked]
     spans = [line_spans[index] for index in picked]
     windows = [line_windows[index] for index in picked]
+    locks = [end_locked[index] for index in picked]
 
     redone = None
     if get_align_backend() == "qwen" and qwen_align.is_supported(language):
         redone = _align_lyrics_qwen(
-            lines, spans, mix, language, vocal_start, vocal_end, pre_align_cleanup, windows,
+            lines, spans, mix, language, vocal_start, vocal_end, pre_align_cleanup, windows, locks,
         )
     if redone is None:
-        raw_segments = _window_segments(lines, windows, len(mix) / 16000)
+        raw_segments = _window_segments(lines, windows, len(mix) / 16000, locks)
         result = align_with_fallback(
             raw_segments, mix, cjk.align_lang_code(language), a_device, pre_align_cleanup,
             model_name=cjk.align_model_for(language),
@@ -304,17 +311,46 @@ def _line_windows(raw, line_count: int) -> list[tuple[float, float]] | None:
 
 def _window_segments(
     texts: list[str], windows: list[tuple[float, float]], duration: float,
+    end_locked: list[bool] | None = None,
 ) -> list[dict]:
-    """One alignment segment per non-empty line, spanning its padded window."""
+    """One alignment segment per non-empty line, spanning its padded window.
+
+    A line whose LRC states its end is not padded there, so the aligner hears
+    only what lies inside the line.
+    """
+    locks = end_locked or [False] * len(texts)
     return [
         {
             "text": text,
             "start": max(0.0, start - WINDOW_PAD_SECONDS),
-            "end": min(duration, end + WINDOW_PAD_SECONDS),
+            "end": min(duration, end + (0.0 if locked else WINDOW_PAD_SECONDS)),
         }
-        for text, (start, end) in zip(texts, windows)
+        for text, (start, end), locked in zip(texts, windows, locks)
         if text
     ]
+
+
+def _fit_words_to_windows(
+    segments: list[dict],
+    clean_lines: list[str],
+    line_windows: list[tuple[float, float]] | None,
+    end_locked: list[bool],
+) -> None:
+    """Keep every word inside its line's LRC window, and end the last word
+    exactly where the LRC says the line ends when it states so."""
+    if line_windows is None or len(segments) != len(clean_lines):
+        return
+    for segment, (start, end), locked in zip(segments, line_windows, end_locked):
+        words = segment.get("words") or []
+        if not words:
+            continue
+        for word in words:
+            word["start"] = round(min(max(word["start"], start), end), 3)
+            word["end"] = round(min(max(word["end"], word["start"]), end), 3)
+        if locked:
+            words[-1]["end"] = round(end, 3)
+        segment["start"] = words[0]["start"]
+        segment["end"] = words[-1]["end"]
 
 
 def _hold_words_in_window(words: list[dict], window_end: float) -> None:
@@ -564,6 +600,7 @@ def _align_lyrics_qwen(
     vocal_end: float,
     pre_align_cleanup=None,
     line_windows: list[tuple[float, float]] | None = None,
+    end_locked: list[bool] | None = None,
 ) -> list[dict] | None:
     """Align lyrics with Qwen3-ForcedAligner and map tokens back to lines.
 
@@ -576,7 +613,7 @@ def _align_lyrics_qwen(
     import qwen_align
 
     if line_windows is not None:
-        raw_segments = _window_segments(clean_lines, line_windows, len(audio) / 16000)
+        raw_segments = _window_segments(clean_lines, line_windows, len(audio) / 16000, end_locked)
     else:
         full_text = "\n".join(clean_lines)
         raw_segments = [{"text": full_text, "start": vocal_start, "end": vocal_end}]

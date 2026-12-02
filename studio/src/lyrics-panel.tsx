@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { confirmAction } from './api';
 import { laneOf, type Lane } from './lyrics-edit';
 import { detectRepeats, type Repeat } from './lyrics-groups';
 import type { Transcript } from './types';
@@ -177,6 +178,11 @@ function Repeats({
   onUnlink: (key: string) => void;
 }) {
   const [found, setFound] = useState<Repeat[] | null>(null);
+  const link = async (repeat: Repeat) => {
+    if (await confirmAction('As outras repetições vão copiar os tempos da primeira. Continuar?')) {
+      onLink(repeat);
+    }
+  };
   return (
     <div className="repeats">
       <button type="button" onClick={() => setFound(detectRepeats(transcript))}>
@@ -199,17 +205,7 @@ function Repeats({
                     ? 'Desligar: as repetições voltam a ser independentes'
                     : 'Ligar: as repetições passam a seguir a primeira, com o mesmo tempo'
                 }
-                onClick={() => {
-                  if (linked) {
-                    onUnlink(repeat.key);
-                  } else if (
-                    window.confirm(
-                      'As outras repetições vão copiar os tempos da primeira. Continuar?',
-                    )
-                  ) {
-                    onLink(repeat);
-                  }
-                }}
+                onClick={() => (linked ? onUnlink(repeat.key) : void link(repeat))}
               >
                 {linked ? 'Ligado' : 'Ligar'}
               </button>

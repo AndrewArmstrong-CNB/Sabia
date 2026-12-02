@@ -4,6 +4,7 @@ import { Accelerator } from './ai-panel';
 import {
   appVersion,
   checkForUpdate,
+  confirmAction,
   dataFolder,
   loadConfig,
   openReleasePage,
@@ -193,6 +194,13 @@ function Updates() {
 
 function AiSettings({ config, onChange }: { config: Config; onChange: (patch: Config) => void }) {
   const [installing, setInstalling] = useState(false);
+  const reinstall = async () => {
+    if (
+      await confirmAction('Isto apaga e baixa de novo os componentes de IA (vários GB). Continuar?')
+    ) {
+      setInstalling(true);
+    }
+  };
   const beam = whole(config.beam_size, 8);
   const preset = EFFORTS.find((effort) => effort.beam === beam);
 
@@ -268,18 +276,7 @@ function AiSettings({ config, onChange }: { config: Config; onChange: (patch: Co
         />
         Travar o início das linhas no tempo do LRC
       </label>
-      <button
-        type="button"
-        onClick={() => {
-          if (
-            window.confirm(
-              'Isto apaga e baixa de novo os componentes de IA (vários GB). Continuar?',
-            )
-          ) {
-            setInstalling(true);
-          }
-        }}
-      >
+      <button type="button" onClick={() => void reinstall()}>
         Reinstalar componentes de IA…
       </button>
       {installing ? <SetupLog onClose={() => setInstalling(false)} /> : null}

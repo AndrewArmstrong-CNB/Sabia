@@ -13,6 +13,17 @@ below.
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-02
+
+### Features
+
+- In Sabiá Studio, a connected server now shows a Send to server button on every finished song, so you can add a song to your server's library without waiting for a request.
+
+### Fixes
+
+- In Sabiá Studio, the confirmation questions (replace the lyrics, reinstall the AI components, link repeated choruses) now wait for your answer, so choosing No really cancels the action.
+- Aligning lyrics to a LRC or Enhanced LRC now keeps every word inside its line: when the LRC says where a line ends (a closing timestamp), the last word ends exactly there, and no word spills out of its line's start or end.
+
 ## [0.1.2] - 2026-12-02
 
 ### Fixes

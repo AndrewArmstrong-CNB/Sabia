@@ -2,7 +2,7 @@ import { getVersion } from '@tauri-apps/api/app';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { appDataDir } from '@tauri-apps/api/path';
-import { open, save } from '@tauri-apps/plugin-dialog';
+import { confirm as confirmDialog, open, save } from '@tauri-apps/plugin-dialog';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { z } from 'zod';
 
@@ -21,6 +21,10 @@ const fail = async (response: Response): Promise<never> => {
  * Runs an engine command. In the desktop app it runs in-process; in a plain browser (development only)
  * the Vite proxy sends it to a Sabiá server started without sign-in.
  */
+/** Native yes/no question; the webview's own `window.confirm` does not wait for the answer. */
+export const confirmAction = (message: string): Promise<boolean> =>
+  confirmDialog(message, { kind: 'warning' });
+
 export async function call<T>(
   name: string,
   schema: z.ZodType<T>,

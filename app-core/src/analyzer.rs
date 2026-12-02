@@ -918,6 +918,8 @@ fn materialize_lyrics_from_transcript(cache: &CacheDir, file_hash: &str) {
         start: f64,
         #[serde(default)]
         end: f64,
+        #[serde(default)]
+        end_locked: bool,
     }
 
     #[derive(Deserialize)]
@@ -940,6 +942,7 @@ fn materialize_lyrics_from_transcript(cache: &CacheDir, file_hash: &str) {
                 crate::lyrics::LineWindow {
                     start: segment.start,
                     end: segment.end,
+                    end_locked: segment.end_locked,
                 },
             )
         })

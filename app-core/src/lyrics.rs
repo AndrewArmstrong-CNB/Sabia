@@ -74,6 +74,10 @@ pub struct LyricsFile {
 pub struct LineWindow {
     pub start: f64,
     pub end: f64,
+    /// The LRC states where the line ends, so its last word stops there.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(skip)]
+    pub end_locked: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -376,6 +380,7 @@ pub(crate) fn align_lrc_lyrics_in(
                 LineWindow {
                     start: segment.start,
                     end: segment.end,
+                    end_locked: segment.end_locked,
                 },
             )
         })
@@ -626,6 +631,7 @@ fn lines_and_windows(segments: &[lrc::LrcSegment]) -> (Vec<String>, Vec<LineWind
                 LineWindow {
                     start: segment.start,
                     end: segment.end,
+                    end_locked: segment.end_locked,
                 },
             )
         })

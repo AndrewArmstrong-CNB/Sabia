@@ -9,6 +9,7 @@ import { Inspector } from './inspector';
 import { toEnhancedLrc } from './lyrics-edit';
 import { LyricsImport } from './lyrics-import';
 import { LyricsView } from './lyrics-view';
+import { sendSong } from './server';
 import { SidePanel } from './side-panel';
 import { Timeline } from './timeline';
 import { Transport } from './transport';
@@ -27,6 +28,8 @@ function EditorBar({
   onExportLrc,
   onExportTtml,
   onImport,
+  onSend,
+  sending,
 }: {
   song: Song;
   dirty: boolean;
@@ -35,6 +38,9 @@ function EditorBar({
   onExportLrc: () => void;
   onExportTtml: () => void;
   onImport: () => void;
+  /** Present only while a server is connected. */
+  onSend: (() => void) | null;
+  sending: boolean;
 }) {
   return (
     <header className="bar">
@@ -55,6 +61,20 @@ function EditorBar({
         <button type="button" onClick={onExport}>
           Exportar .nge
         </button>
+        {onSend === null ? null : (
+          <button
+            type="button"
+            onClick={onSend}
+            disabled={sending || !song.is_analyzed}
+            title={
+              song.is_analyzed
+                ? 'Envia a música pronta para a biblioteca do servidor'
+                : 'Processe a música antes de enviar'
+            }
+          >
+            {sending ? 'Enviando…' : 'Enviar ao servidor'}
+          </button>
+        )}
         <button type="button" className="primary" onClick={onSave} disabled={!dirty}>
           Salvar
         </button>
@@ -65,10 +85,12 @@ function EditorBar({
 
 export function Editor({
   song,
+  connected,
   onSongChanged,
   onInfoSaved,
 }: {
   song: Song;
+  connected: boolean;
   onSongChanged: (song: Song) => void;
   onInfoSaved: (song: Song) => void;
 }) {
@@ -77,6 +99,7 @@ export function Editor({
   const [playing, setPlaying] = useState(false);
   const [zoom, setZoom] = useState(80);
   const [importing, setImporting] = useState(false);
+  const [sending, setSending] = useState(false);
 
   const engine = loaded?.engine ?? null;
   const { group, selection, select, setSelection, selectLine } = useSelection(transcript);
@@ -156,6 +179,22 @@ export function Editor({
     }
   };
 
+  const sendToServer = async () => {
+    if (dirty && !(await save())) {
+      return;
+    }
+    setSending(true);
+    setStatus('Enviando ao servidor…');
+    try {
+      await sendSong(song.file_hash, null, `${song.artist} ${song.title}`);
+      setStatus('Música enviada ao servidor.');
+    } catch (failure) {
+      setStatus(`Não foi possível enviar ao servidor: ${String(failure)}`);
+    } finally {
+      setSending(false);
+    }
+  };
+
   const exportLyrics = async (extension: 'lrc' | 'ttml') => {
     const content =
       extension === 'lrc' ? toEnhancedLrc(transcript) : toTtml(transcript, song.language);
@@ -217,6 +256,8 @@ export function Editor({
         onExportLrc={() => void exportLyrics('lrc')}
         onExportTtml={() => void exportLyrics('ttml')}
         onImport={() => setImporting(true)}
+        onSend={connected ? () => void sendToServer() : null}
+        sending={sending}
       />
 
       {importing ? (

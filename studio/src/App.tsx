@@ -32,6 +32,7 @@ export function App() {
         <Editor
           key={`${song.file_hash}-${version}`}
           song={song}
+          connected={node.link !== null}
           onInfoSaved={(updated) => {
             setSong(updated);
             setLibrary((current) => current + 1);

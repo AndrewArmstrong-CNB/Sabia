@@ -31,6 +31,10 @@ pub struct LrcSegment {
     /// singer, written `v2:` in LRC) or `backing`. Absent for the lead voice.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice: Option<String>,
+    /// The LRC states where the line ends (a trailing timestamp or an empty
+    /// timestamp line) instead of leaving it to the next line's start.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub end_locked: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -45,6 +49,8 @@ struct RawEntry {
     /// `Some` when the line was enhanced (word tokens parsed from `<...>` tags).
     word_tokens: Option<Vec<(f64, String)>>,
     voice: Option<String>,
+    /// Where the line says it ends: a trailing `[mm:ss.xx]` or `<mm:ss.xx>`.
+    end: Option<f64>,
 }
 
 /// A leading `v1:` or `v2:` names the singer of a line in duets; `v2` is the second voice.
@@ -98,10 +104,12 @@ fn parse_timestamp(body: &str) -> Option<f64> {
 
 /// Split enhanced-line content on `<mm:ss.xx>` tags into `(start, text)` tokens.
 /// Text before the first tag (rare) is discarded, matching common LRC tooling.
-fn parse_word_tokens(content: &str) -> Vec<(f64, String)> {
+/// A final tag with no text after it is the line's end, returned alongside.
+fn parse_word_tokens(content: &str) -> (Vec<(f64, String)>, Option<f64>) {
     let mut tokens: Vec<(f64, String)> = Vec::new();
     let mut cur_ts: Option<f64> = None;
     let mut cur_text = String::new();
+    let mut end = None;
     let mut i = 0;
 
     while i < content.len() {
@@ -131,12 +139,26 @@ fn parse_word_tokens(content: &str) -> Vec<(f64, String)> {
 
     if let Some(ts) = cur_ts {
         let text = cur_text.trim().to_string();
-        if !text.is_empty() {
+        if text.is_empty() {
+            end = Some(ts);
+        } else {
             tokens.push((ts, text));
         }
     }
 
-    tokens
+    (tokens, end)
+}
+
+/// Splits a trailing `[mm:ss.xx]` (the line's end) off the line's text.
+fn split_trailing_end(content: &str) -> (&str, Option<f64>) {
+    let trimmed = content.trim_end();
+    if let Some(open) = trimmed.rfind('[')
+        && trimmed.ends_with(']')
+        && let Some(ts) = parse_timestamp(&trimmed[open + 1..trimmed.len() - 1])
+    {
+        return (trimmed[..open].trim_end(), Some(ts));
+    }
+    (trimmed, None)
 }
 
 /// Extract leading `[...]` tags from a line, returning the parsed line-level
@@ -199,8 +221,10 @@ pub(crate) fn parse_lrc(text: &str) -> Result<ParsedLrc, String> {
             continue;
         }
 
+        let (content, mut end) = split_trailing_end(&content);
         let word_tokens = if content.contains('<') {
-            let tokens = parse_word_tokens(&content);
+            let (tokens, tag_end) = parse_word_tokens(content);
+            end = tag_end.or(end);
             if tokens.is_empty() {
                 None
             } else {
@@ -226,6 +250,7 @@ pub(crate) fn parse_lrc(text: &str) -> Result<ParsedLrc, String> {
                 text: display_text.clone(),
                 word_tokens: word_tokens.clone(),
                 voice: voice.clone(),
+                end: end.map(|end| (end + offset_secs).max(0.0)),
             });
         }
     }
@@ -250,11 +275,15 @@ pub(crate) fn parse_lrc(text: &str) -> Result<ParsedLrc, String> {
 
     for entry in &entries {
         let seg_start = entry.start;
-        let seg_end = boundaries
-            .iter()
-            .copied()
-            .find(|&b| b > seg_start + 1e-6)
+        let next_boundary = boundaries.iter().copied().find(|&b| b > seg_start + 1e-6);
+        // A stated end wins when it falls inside the line's own space; so does an empty-timestamp marker.
+        let stated_end = entry
+            .end
+            .filter(|&end| end > seg_start + 1e-6 && next_boundary.is_none_or(|next| end <= next));
+        let seg_end = stated_end
+            .or(next_boundary)
             .unwrap_or(seg_start + LAST_SEGMENT_SECS);
+        let end_locked = stated_end.is_some() || breaks.iter().any(|b| (b - seg_end).abs() < 1e-6);
 
         let words = match &entry.word_tokens {
             Some(tokens) => {
@@ -286,6 +315,7 @@ pub(crate) fn parse_lrc(text: &str) -> Result<ParsedLrc, String> {
             end: seg_end,
             words,
             voice: entry.voice.clone(),
+            end_locked,
         });
     }
 

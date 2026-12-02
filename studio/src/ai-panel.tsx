@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 
-import { call, loadSong } from './api';
+import { call, confirmAction, loadSong } from './api';
 import { SetupLog } from './setup-log';
 import type { Song } from './types';
 
@@ -264,7 +264,7 @@ export function AiPanel({
     const warning = dirty
       ? 'Há edições não salvas e o resultado da IA vai substituir a letra atual. Continuar?'
       : `${action.label}? A letra atual será substituída pelo resultado da IA.`;
-    if (action.replacesLyrics && !window.confirm(warning)) {
+    if (action.replacesLyrics && !(await confirmAction(warning))) {
       return;
     }
     setMessage('');
