@@ -1,0 +1,19 @@
+name: Sabia
+options:
+  bundleIdPrefix: br.com.armstrongit
+  deploymentTarget:
+    tvOS: "17.0"
+targets:
+  Sabia:
+    type: application
+    platform: tvOS
+    sources: [Sources]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: br.com.armstrongit.sabia.tv
+        PRODUCT_NAME: Sabia
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: Conecta ao servidor Sabiá e recebe a configuração do celular.
+        INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsLocalNetworking: YES

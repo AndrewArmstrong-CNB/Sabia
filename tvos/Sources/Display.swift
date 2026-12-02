@@ -1,0 +1,481 @@
+import AVFoundation
+import SwiftUI
+
+// MARK: Background
+
+let shaderNames = ["plasma", "waves", "nebula", "starfield", "sonar", "voronoi", "vortex", "metaballs"]
+
+/// The web's chosen shader when the TV has it, otherwise the web's default (the first one).
+func shaderName(for selection: BackgroundSelection?, override: String? = nil) -> String {
+    if let override, override.hasPrefix("shader:"), shaderNames.contains(String(override.dropFirst(7))) { return String(override.dropFirst(7)) }
+    if selection?.kind == "built_in_shader", let id = selection?.id, shaderNames.contains(id) { return id }
+    return shaderNames[0]
+}
+
+func stableHash(_ text: String) -> Int {
+    text.utf8.reduce(5381) { ($0 &* 33) &+ Int($1) } & 0x7fffffff
+}
+
+struct ShaderBackground: View {
+    let name: String
+    @State private var start = Date()
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+            GeometryReader { proxy in
+                let time = Float(context.date.timeIntervalSince(start))
+                let size = proxy.size
+                Rectangle().fill(.black).colorEffect(
+                    ShaderLibrary[dynamicMember: name](.float2(Float(size.width), Float(size.height)), .float(time))
+                )
+            }
+        }
+    }
+}
+
+private final class PlayerLayerView: UIView {
+    override class var layerClass: AnyClass { AVPlayerLayer.self }
+}
+
+struct VideoLayer: UIViewRepresentable {
+    let player: AVPlayer
+
+    func makeUIView(context: Context) -> UIView {
+        let view = PlayerLayerView()
+        let layer = view.layer as! AVPlayerLayer
+        layer.player = player
+        layer.videoGravity = .resizeAspectFill
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        (view.layer as! AVPlayerLayer).player = player
+    }
+}
+
+struct BackgroundView: View {
+    @ObservedObject var host: Host
+
+    var body: some View {
+        ZStack {
+            ShaderBackground(name: shaderName(for: host.config.last_background, override: host.themeOverride))
+            if let player = host.videoPlayer {
+                VideoLayer(player: player)
+                Color.black.opacity(0.35)
+            }
+        }
+        .animation(.easeInOut(duration: 0.6), value: host.videoPlayer != nil)
+        .ignoresSafeArea()
+    }
+}
+
+// MARK: Profiles
+
+struct ProfileBadge: View {
+    let name: String
+    var size: CGFloat = 52
+
+    var body: some View {
+        Text(String(name.trimmingCharacters(in: .whitespaces).first.map { String($0) } ?? "?").uppercased())
+            .font(.system(size: size * 0.5, weight: .bold, design: .rounded))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(Circle().fill(Color(hue: Double(stableHash(name) % 360) / 360, saturation: 0.6, brightness: 0.75)))
+            .overlay(Circle().stroke(.white.opacity(0.6), lineWidth: 2))
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: Top-left info
+
+struct ArtView: View {
+    let image: UIImage?
+    let size: CGFloat
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                ZStack {
+                    Color.white.opacity(0.14)
+                    Image(systemName: "music.note").font(.system(size: size * 0.4)).foregroundStyle(.white.opacity(0.7))
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.1))
+        .shadow(color: .black.opacity(0.45), radius: 10, y: 4)
+        .accessibilityHidden(true)
+    }
+}
+
+struct InfoPanel: View {
+    @ObservedObject var host: Host
+
+    var body: some View {
+        if let song = host.current {
+            HStack(alignment: .center, spacing: 24) {
+                ArtView(image: host.art, size: 150)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(song.title).font(.system(size: 42, weight: .bold)).lineLimit(2)
+                    Text(song.artist).font(.system(size: 28, weight: .medium)).opacity(0.8).lineLimit(1)
+                    HStack(spacing: 14) {
+                        Text("\(clock(host.position)) / \(clock(host.duration))")
+                            .font(.system(size: 26, weight: .semibold).monospacedDigit())
+                        Image(systemName: host.paused ? "pause.fill" : host.finished ? "checkmark" : "play.fill").font(.system(size: 22))
+                    }
+                    ProgressView(value: min(host.position, max(host.duration, 1)), total: max(host.duration, 1))
+                        .progressViewStyle(.linear)
+                        .tint(.white)
+                        .frame(width: 480)
+                }
+            }
+            .foregroundStyle(.white)
+            .shadow(color: .black.opacity(0.75), radius: 6, x: 0, y: 2)
+        }
+    }
+
+    private func clock(_ seconds: Double) -> String {
+        let total = max(0, Int(seconds.rounded(.down)))
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+}
+
+// MARK: Between songs
+
+/// Shown while the next song loads and counts down: who sings it, with the name in plain sight.
+struct UpNextView: View {
+    @ObservedObject var host: Host
+    let upNext: UpNext
+
+    var body: some View {
+        let song = upNext.entry.song
+        VStack(spacing: 26) {
+            Text("A seguir").font(.system(size: 32, weight: .semibold)).textCase(.uppercase).tracking(5).opacity(0.75)
+            ArtView(image: host.upNextArt, size: 330)
+            VStack(spacing: 6) {
+                Text(song.title).font(.system(size: 60, weight: .bold)).lineLimit(2).multilineTextAlignment(.center)
+                Text(song.artist).font(.system(size: 34, weight: .medium)).opacity(0.8)
+            }
+            if let name = upNext.entry.addedBy, !name.isEmpty {
+                HStack(spacing: 22) {
+                    ProfileBadge(name: name, size: 96)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Vez de").font(.system(size: 28)).opacity(0.75)
+                        Text(name).font(.system(size: 58, weight: .bold)).lineLimit(1)
+                        if let stats = host.profileStats[name], stats.sung > 0 {
+                            Text("\(stats.sung) \(stats.sung == 1 ? "música cantada" : "músicas cantadas") · recorde \(stats.best)")
+                                .font(.system(size: 22)).opacity(0.7)
+                        }
+                    }
+                }
+            }
+            TimelineView(.periodic(from: .now, by: 0.25)) { context in
+                let left = max(0, Int(ceil(upNext.deadline.timeIntervalSince(context.date))))
+                if left > 0 {
+                    Text("\(left)")
+                        .font(.system(size: 64, weight: .bold, design: .rounded))
+                        .frame(width: 110, height: 110)
+                        .background(Circle().fill(.white.opacity(0.18)))
+                } else {
+                    ProgressView()
+                }
+            }
+        }
+        .foregroundStyle(.white)
+        .shadow(color: .black.opacity(0.7), radius: 6, y: 2)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black.opacity(0.5))
+    }
+}
+
+// MARK: Lyrics
+
+private extension Color {
+    init(hex: String?, fallback: Color) {
+        guard let hex, hex.count == 7, hex.hasPrefix("#"), let value = Int(hex.dropFirst(), radix: 16) else { self = fallback; return }
+        self.init(red: Double((value >> 16) & 255) / 255, green: Double((value >> 8) & 255) / 255, blue: Double(value & 255) / 255)
+    }
+}
+
+private struct FlowLayout: Layout {
+    var spacing: CGFloat
+    var lineSpacing: CGFloat
+    var alignment: HorizontalAlignment
+
+    private func rows(_ subviews: Subviews, width: CGFloat) -> [[Int]] {
+        var rows: [[Int]] = [[]]
+        var used: CGFloat = 0
+        for (index, subview) in subviews.enumerated() {
+            let size = subview.sizeThatFits(.unspecified)
+            if used > 0, used + spacing + size.width > width + 1 {
+                rows.append([])
+                used = 0
+            }
+            rows[rows.count - 1].append(index)
+            used += (used > 0 ? spacing : 0) + size.width
+        }
+        return rows
+    }
+
+    private func extent(_ row: [Int], _ subviews: Subviews) -> (width: CGFloat, height: CGFloat) {
+        let sizes = row.map { subviews[$0].sizeThatFits(.unspecified) }
+        return (sizes.reduce(0) { $0 + $1.width } + spacing * CGFloat(max(0, sizes.count - 1)), sizes.map(\.height).max() ?? 0)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 1600
+        let measured = rows(subviews, width: width).map { extent($0, subviews) }
+        return CGSize(width: measured.map(\.width).max() ?? 0, height: measured.reduce(0) { $0 + $1.height } + lineSpacing * CGFloat(max(0, measured.count - 1)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in rows(subviews, width: bounds.width) {
+            let line = extent(row, subviews)
+            var x = alignment == .leading ? bounds.minX : alignment == .trailing ? bounds.maxX - line.width : bounds.midX - line.width / 2
+            for index in row {
+                let size = subviews[index].sizeThatFits(.unspecified)
+                subviews[index].place(at: CGPoint(x: x, y: y + (line.height - size.height) / 2), proposal: .unspecified)
+                x += size.width + spacing
+            }
+            y += line.height + lineSpacing
+        }
+    }
+}
+
+struct LyricsStyleResolved {
+    let font: String
+    let sung: Color
+    let unsung: Color
+    let effect: String
+    let transition: String
+    let backdrop: Bool
+
+    init(_ style: LyricsStyle?) {
+        font = style?.font ?? "sans"
+        sung = Color(hex: style?.sung_color, fallback: Color(hex: "#ffd23f", fallback: .yellow))
+        unsung = Color(hex: style?.unsung_color, fallback: .white)
+        effect = style?.effect ?? "outline"
+        transition = style?.transition ?? "fade"
+        backdrop = style?.backdrop ?? true
+    }
+
+    func font(size: CGFloat) -> Font {
+        switch font {
+        case "rounded": .system(size: size, weight: .bold, design: .rounded)
+        case "serif": .system(size: size, weight: .bold, design: .serif)
+        case "mono": .system(size: size, weight: .bold, design: .monospaced)
+        case "condensed": .system(size: size, weight: .heavy).width(.condensed)
+        case "handwriting": .custom("Noteworthy-Bold", size: size)
+        default: .system(size: size, weight: .bold)
+        }
+    }
+}
+
+private struct Outline: ViewModifier {
+    let effect: String
+    let size: CGFloat
+    let glow: Color
+
+    func body(content: Content) -> some View {
+        switch effect {
+        case "outline":
+            let d = max(1.5, size * 0.045)
+            content
+                .shadow(color: .black, radius: 0, x: d, y: 0).shadow(color: .black, radius: 0, x: -d, y: 0)
+                .shadow(color: .black, radius: 0, x: 0, y: d).shadow(color: .black, radius: 0, x: 0, y: -d)
+                .shadow(color: .black, radius: 0, x: d * 0.7, y: d * 0.7).shadow(color: .black, radius: 0, x: -d * 0.7, y: -d * 0.7)
+        case "glow":
+            content.shadow(color: glow, radius: size * 0.3).shadow(color: glow.opacity(0.7), radius: size * 0.7).shadow(color: .black.opacity(0.6), radius: 3, y: 3)
+        case "shadow":
+            content.shadow(color: .black.opacity(0.85), radius: size * 0.1, y: size * 0.06)
+        default:
+            content
+        }
+    }
+}
+
+private struct KaraokeWord: View {
+    let text: String
+    let progress: Double
+    let size: CGFloat
+    let style: LyricsStyleResolved
+    let dim: Double
+
+    var body: some View {
+        let base = Text(text).font(style.font(size: size))
+        ZStack(alignment: .leading) {
+            base.foregroundStyle(style.unsung.opacity(dim))
+            base.foregroundStyle(style.sung)
+                .mask(alignment: .leading) {
+                    GeometryReader { proxy in
+                        Rectangle().frame(width: proxy.size.width * progress)
+                    }
+                }
+        }
+        .modifier(Outline(effect: style.effect, size: size, glow: style.sung))
+        .scaleEffect(progress > 0 && progress < 1 ? 1.06 : 1, anchor: .bottom)
+        .animation(.easeOut(duration: 0.15), value: progress > 0 && progress < 1)
+    }
+}
+
+private struct LyricLine: View {
+    let segment: Segment
+    let position: Double
+    let sing: Bool
+    let size: CGFloat
+    let style: LyricsStyleResolved
+    let alignment: HorizontalAlignment
+
+    var body: some View {
+        let words = segment.words.isEmpty ? [Word(word: segment.text, start: segment.start, end: segment.end)] : segment.words
+        FlowLayout(spacing: size * 0.28, lineSpacing: size * 0.15, alignment: alignment) {
+            ForEach(Array(words.enumerated()), id: \.offset) { _, word in
+                KaraokeWord(text: word.word, progress: sing ? wordProgress(word) : 0, size: size, style: style, dim: sing ? 0.55 : 0.45)
+            }
+        }
+    }
+
+    private func wordProgress(_ word: Word) -> Double {
+        let start = word.start - 0.25
+        let end = max(word.end - 0.25, start + 0.05)
+        return min(1, max(0, (position - start) / (end - start)))
+    }
+}
+
+struct LyricsStage: View {
+    let transcript: Transcript?
+    let position: Double
+    let config: WebConfig
+
+    private let lead = 0.15
+    private let linger = 0.5
+    private let gapThreshold = 3.5
+    private let countdown = 3.0
+    private let nextScale: CGFloat = 0.72
+
+    /// The web's lyrics scale, kept within what fits a TV row.
+    private var scale: CGFloat { CGFloat(min(1.5, max(0.6, config.lyrics_scale ?? 1))) }
+    private var topSlot: CGFloat { 140 * scale }
+    private var rise: CGFloat { 145 * scale }
+
+    private func currentIndex(_ segments: [Segment]) -> Int {
+        for i in segments.indices {
+            if position >= segments[i].end + linger {
+                let next = i + 1
+                if next < segments.count, segments[next].start - segments[i].end < gapThreshold, position < segments[next].start - lead { return i }
+                continue
+            }
+            let next = i + 1
+            if next < segments.count, position >= segments[next].start - lead { return next }
+            return i
+        }
+        return max(0, segments.count - 1)
+    }
+
+    var body: some View {
+        let segments = transcript?.segments ?? []
+        let vertical = config.lyrics_vertical_position ?? "bottom"
+        VStack(spacing: 0) {
+            if vertical != "top" { Spacer(minLength: 0) }
+            if segments.isEmpty {
+                Text("Sem letra sincronizada para esta música").font(.system(size: 36)).foregroundStyle(.white.opacity(0.7))
+            } else {
+                rolling(segments)
+            }
+            if vertical == "center" { Spacer(minLength: 0) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.bottom, vertical == "bottom" ? 70 : 0)
+    }
+
+    /// Long lines shrink to stay on one row instead of wrapping outside the panel.
+    private func fittedSize(_ segment: Segment) -> CGFloat {
+        let characters = max(1, segment.text.count)
+        return min(64 * scale, max(38 * min(scale, 1), 1120 / (CGFloat(characters) * 0.56)))
+    }
+
+    private func rolling(_ segments: [Segment]) -> some View {
+        let style = LyricsStyleResolved(config.lyrics_style)
+        let alignment: HorizontalAlignment = config.lyrics_horizontal_position == "left" ? .leading : config.lyrics_horizontal_position == "right" ? .trailing : .center
+        let index = currentIndex(segments)
+        let visible = [index, index + 1].filter { $0 < segments.count }
+        let first = segments[index]
+        let until = first.start - position
+        let gapBefore = index == 0 ? first.start : first.start - segments[index - 1].end
+        let counting = gapBefore >= gapThreshold && until > 0 && until <= countdown
+
+        return ZStack(alignment: .top) {
+            ForEach(visible, id: \.self) { i in
+                let isTop = i == index
+                LyricLine(segment: segments[i], position: position, sing: isTop, size: fittedSize(segments[i]), style: style, alignment: alignment)
+                    .frame(maxWidth: .infinity, minHeight: topSlot, maxHeight: topSlot, alignment: isTop ? .bottom : .top)
+                    .scaleEffect(isTop ? 1 : nextScale, anchor: .top)
+                    .offset(y: isTop ? 0 : rise)
+                    .opacity(isTop ? 1 : 0.85)
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 50)), removal: .opacity.combined(with: .offset(y: -70))))
+            }
+        }
+        .frame(height: topSlot + rise * nextScale, alignment: .top)
+        .padding(.horizontal, 48)
+        .padding(.vertical, 20)
+        .frame(maxWidth: 1300)
+        .background(style.backdrop ? AnyShapeStyle(Color.black.opacity(0.4)) : AnyShapeStyle(Color.clear), in: RoundedRectangle(cornerRadius: 32))
+        .overlay(alignment: .topLeading) {
+            if counting {
+                Text("\(Int(until.rounded(.up)))")
+                    .font(.system(size: 54, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .frame(width: 90, height: 90)
+                    .background(Circle().fill(.black.opacity(0.5)))
+                    .offset(x: 12, y: -110)
+                    .transition(.scale.combined(with: .opacity))
+                    .id(Int(until.rounded(.up)))
+            }
+        }
+        .animation(style.transition == "none" ? nil : .easeInOut(duration: 0.45), value: index)
+        .animation(.easeOut(duration: 0.2), value: counting)
+    }
+}
+
+// MARK: Player
+
+struct PlayerView: View {
+    @ObservedObject var host: Host
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        ZStack {
+            BackgroundView(host: host)
+            if let upNext = host.upNext {
+                UpNextView(host: host, upNext: upNext)
+            } else {
+                // Starts below the song info and the QR code, so the two never share the same space.
+                LyricsStage(transcript: host.transcript, position: host.position, config: host.config)
+                    .padding(.top, 300)
+            }
+            VStack {
+                HStack(alignment: .top) {
+                    InfoPanel(host: host)
+                    Spacer()
+                }
+                Spacer()
+                HStack(alignment: .bottom) {
+                    if let notice = host.notice { Text(notice).font(.callout).foregroundStyle(.orange) }
+                    Spacer()
+                    SessionQR(host: host, compact: true)
+                }
+            }
+            .padding(.horizontal, 60)
+            .padding(.vertical, 40)
+        }
+        .focusable()
+        .focused($focused)
+        .focusEffectDisabled()
+        .onAppear { focused = true }
+        .onPlayPauseCommand { host.toggle() }
+        .onExitCommand { host.menuVisible = true }
+    }
+}
