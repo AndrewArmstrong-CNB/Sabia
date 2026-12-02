@@ -11,6 +11,9 @@ jobs:
     name: Build Sabiá Studio for Windows
     runs-on: windows-latest
     steps:
+      - name: Keep LF line endings
+        run: git config --global core.autocrlf false
+
       - uses: actions/checkout@v4
 
       - uses: pnpm/action-setup@v4
