@@ -1,6 +1,6 @@
 [package]
 name = "sabia-studio"
-version = "0.1.0"
+version = "0.1.2"
 description = "Sabiá Studio — create and edit karaoke songs on your own computer."
 edition = "2024"
 license = "MIT"

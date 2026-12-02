@@ -632,6 +632,18 @@ fn lines_and_windows(segments: &[lrc::LrcSegment]) -> (Vec<String>, Vec<LineWind
         .unzip()
 }
 
+/// Keeps the kept lyric lines and language but forgets their line times, so a
+/// realignment times the words from the audio alone instead of inside them.
+pub(crate) fn clear_line_windows(file_hash: &str) -> std::io::Result<()> {
+    let Some(mut lyrics) = load_lyrics_file(file_hash) else {
+        return Ok(());
+    };
+    if lyrics.windows.take().is_none() {
+        return Ok(());
+    }
+    write_lyrics_json(&CacheDir::new(), file_hash, &lyrics).map(drop)
+}
+
 fn write_lyrics_json(
     cache: &CacheDir,
     file_hash: &str,

@@ -747,7 +747,7 @@ pub fn process_with_lyrics(file_hash: &str) -> Result<ProcessOutcome, String> {
             crate::lyrics::align_lrc_lyrics_in(file_hash, lrc, language)?;
         }
         None if song.is_analyzed => {
-            realign_one(file_hash, None);
+            realign_one(file_hash, None, true);
         }
         None => enqueue_one(file_hash),
     }
@@ -780,7 +780,7 @@ pub fn reanalyze_full(target: SongTarget) -> Result<usize, String> {
     )
 }
 
-fn realign_one(file_hash: &str, language: Option<String>) -> bool {
+fn realign_one(file_hash: &str, language: Option<String>, keep_line_times: bool) -> bool {
     if is_usdx_song(file_hash) {
         return false;
     }
@@ -797,6 +797,9 @@ fn realign_one(file_hash: &str, language: Option<String>) -> bool {
         .flatten()
         .and_then(|song| song.language);
     materialize_lyrics_from_transcript(&cache, file_hash);
+    if !keep_line_times && let Err(error) = crate::lyrics::clear_line_windows(file_hash) {
+        warn!("[analyzer] Failed to clear line times for {file_hash}: {error}");
+    }
     let _ = std::fs::remove_file(cache.transcript_path(file_hash));
     cache.delete_transcript_variants(file_hash);
     update_song_analyzed(
@@ -811,11 +814,18 @@ fn realign_one(file_hash: &str, language: Option<String>) -> bool {
     true
 }
 
-pub fn realign(target: SongTarget, language: Option<String>) -> Result<usize, String> {
+/// Re-times the kept lyric text. By default the words are timed from the audio
+/// alone; `keep_line_times` instead keeps each line's current time as the window
+/// its words are placed inside.
+pub fn realign(
+    target: SongTarget,
+    language: Option<String>,
+    keep_line_times: bool,
+) -> Result<usize, String> {
     run_for_target(
         target,
         library_db::iter_file_hashes_filtered_realignable,
-        |hash| Ok(realign_one(hash, language.clone())),
+        |hash| Ok(realign_one(hash, language.clone(), keep_line_times)),
     )
 }
 

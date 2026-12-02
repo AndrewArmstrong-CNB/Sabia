@@ -815,9 +815,10 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
             ))
         }
         "realign" => {
-            let args: SongTargetLanguageArgs = deserialize(payload)?;
+            let args: RealignArgs = deserialize(payload)?;
             Ok(Value::from(
-                app_core::realign(args.target, args.language).map_err(ApiError::internal)?,
+                app_core::realign(args.target, args.language, args.keep_line_times)
+                    .map_err(ApiError::internal)?,
             ))
         }
         "reanalyze_force_transcribe" => {
@@ -1016,6 +1017,16 @@ struct SongTargetLanguageArgs {
     target: SongTarget,
     #[serde(default)]
     language: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RealignArgs {
+    target: SongTarget,
+    #[serde(default)]
+    language: Option<String>,
+    #[serde(default)]
+    keep_line_times: bool,
 }
 
 #[derive(Deserialize)]

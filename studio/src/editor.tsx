@@ -178,6 +178,7 @@ export function Editor({
       try {
         await call('realign', z.number(), {
           target: { kind: 'hashes', hashes: [song.file_hash] },
+          keepLineTimes: true,
         });
         setStatus('Letra deslocada e salva; a IA está realinhando as palavras.');
       } catch (failure) {

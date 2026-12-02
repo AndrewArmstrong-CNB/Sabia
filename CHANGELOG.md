@@ -13,6 +13,12 @@ below.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-02
+
+### Fixes
+
+- In Sabiá Studio, Realign lyrics now times every word from the song's own audio instead of reusing the line times of the lyrics found online, so words no longer drag on or flash by. Shifting the lyrics and realigning still keeps your line times.
+
 ## [0.1.1] - 2026-12-02
 
 ### Features
