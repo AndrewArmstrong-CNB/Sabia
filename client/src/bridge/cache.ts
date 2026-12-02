@@ -9,11 +9,3 @@ export const calculateCacheStats = async (): Promise<CacheStats> => {
 export const clearVideos = async (): Promise<void> => {
   return await invoke<void>('clear_videos_command');
 };
-
-export const clearModels = async (): Promise<void> => {
-  return await invoke<void>('clear_models_command');
-};
-
-export const clearAll = async (): Promise<void> => {
-  return await invoke<void>('clear_all');
-};

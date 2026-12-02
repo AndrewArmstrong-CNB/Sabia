@@ -1,18 +1,17 @@
 ---
 const platforms = [
-  { name: "Linux", targets: ["x86_64", "aarch64"] },
-  { name: "macOS", targets: ["ARM", "Intel"] },
-  { name: "Windows", targets: ["x86_64"] },
+  { name: "Server", targets: ["Linux", "Docker"] },
+  { name: "Browser", targets: ["Desktop", "Tablet", "Phone"] },
 ];
 ---
 
 <section id="platforms">
   <div class="container platforms-layout">
     <div>
-      <h2 class="section-title">Built for Linux, macOS &amp; Windows.</h2>
+      <h2 class="section-title">Runs in your browser.</h2>
       <p class="section-sub">
-        Native builds for Linux, macOS, and Windows. GPU acceleration via CUDA or
-        Metal when available, with a CPU fallback everywhere else.
+        Self-host on Linux or in Docker, then sing from any current browser. GPU
+        acceleration via CUDA when available, with a CPU fallback everywhere else.
       </p>
     </div>
     <div class="platform-list">
@@ -22,7 +21,7 @@ const platforms = [
           <span>{platform.targets.join(" · ")}</span>
         </div>
       ))}
-      <a href="#download" class="platform-download">Choose your download <span aria-hidden="true">↗</span></a>
+      <a href="/docs/self-hosted/" class="platform-download">Self-host Sabiá <span aria-hidden="true">↗</span></a>
     </div>
   </div>
 </section>

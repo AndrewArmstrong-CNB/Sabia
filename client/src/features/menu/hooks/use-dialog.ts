@@ -2,22 +2,19 @@ import { atom, useAtom } from 'jotai';
 
 import type { Song } from '@/types/Song';
 
-export type ClearCacheTarget = 'all' | 'videos' | 'models';
+export type ClearCacheTarget = 'videos';
 
 export type DialogMode =
-  | 'exit'
   | 'create-profile'
   | 'select-profile'
   | 'leaderboards'
   | 'about'
-  | 'update'
   | 'clear-playback-queue'
   | 'folder-source-confirm'
   | 'jellyfin-connect'
   | 'navidrome-connect'
   | 'plex-connect'
-  | { mode: 'language'; song: Song }
-  | { mode: 'edit-lyrics'; song: Song }
+  | { mode: 'edit-metadata'; song: Song }
   | { mode: 'view-lyrics'; song: Song }
   | { mode: 'song-leaderboard'; song: Song }
   | { mode: 'clear-cache'; target: ClearCacheTarget }

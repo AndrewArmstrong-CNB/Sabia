@@ -133,18 +133,22 @@ export function RemotePlaybackSettings({ options, onControl }: RemotePlaybackSet
       <CollapsibleContent className="grid max-h-[45dvh] grid-cols-1 gap-4 overflow-x-hidden overflow-y-auto overscroll-contain pb-3">
         {options.guideAvailable ? <GuideControl options={options} onControl={onControl} /> : null}
 
-        {options.multiplayer ? null : <MicControl options={options} onControl={onControl} />}
+        {options.multiplayer || !options.micAvailable ? null : (
+          <MicControl options={options} onControl={onControl} />
+        )}
 
-        <ControlRow label={t('remote.queue.monitoring')}>
-          <Button
-            variant="outline"
-            className={TOGGLE_CLASS}
-            aria-pressed={options.micMonitorEnabled}
-            onClick={() => onControl({ type: 'toggle-monitoring' })}
-          >
-            {t(options.micMonitorEnabled ? 'playback.hud.monitorOff' : 'playback.hud.monitorOn')}
-          </Button>
-        </ControlRow>
+        {options.micAvailable ? (
+          <ControlRow label={t('remote.queue.monitoring')}>
+            <Button
+              variant="outline"
+              className={TOGGLE_CLASS}
+              aria-pressed={options.micMonitorEnabled}
+              onClick={() => onControl({ type: 'toggle-monitoring' })}
+            >
+              {t(options.micMonitorEnabled ? 'playback.hud.monitorOff' : 'playback.hud.monitorOn')}
+            </Button>
+          </ControlRow>
+        ) : null}
 
         <ControlRow label={t('playback.playbackHud.theme')}>
           <Select
@@ -166,26 +170,28 @@ export function RemotePlaybackSettings({ options, onControl }: RemotePlaybackSet
           </Select>
         </ControlRow>
 
-        <ControlRow label={t('playback.playbackHud.flavor')}>
-          <Select
-            value={options.flavorKey}
-            disabled={!options.flavorAvailable}
-            onValueChange={(key) => onControl({ type: 'select-flavor', key })}
-          >
-            <SelectTrigger className="h-12 w-full min-w-0 text-sm">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {options.flavors.map((flavor) => (
-                  <SelectItem key={flavor.key} value={flavor.key}>
-                    {flavor.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </ControlRow>
+        {options.flavors.length === 0 ? null : (
+          <ControlRow label={t('playback.playbackHud.flavor')}>
+            <Select
+              value={options.flavorKey}
+              disabled={!options.flavorAvailable}
+              onValueChange={(key) => onControl({ type: 'select-flavor', key })}
+            >
+              <SelectTrigger className="h-12 w-full min-w-0 text-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {options.flavors.map((flavor) => (
+                    <SelectItem key={flavor.key} value={flavor.key}>
+                      {flavor.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </ControlRow>
+        )}
       </CollapsibleContent>
 
       <CollapsibleTrigger asChild>

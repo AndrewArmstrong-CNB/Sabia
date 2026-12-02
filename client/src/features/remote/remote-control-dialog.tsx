@@ -114,6 +114,14 @@ function RemoteLink({ info, error, loading, size }: RemoteLinkProps) {
         </p>
         <CopyLinkButton url={info.url} />
       </div>
+      {info.invite === null ? null : (
+        <div className="flex flex-col items-center gap-0.5">
+          <span className="text-xs text-muted-foreground">{t('remote.control.invite')}</span>
+          <code className="select-all font-mono text-base font-semibold tracking-wide">
+            {info.invite}
+          </code>
+        </div>
+      )}
     </div>
   );
 }

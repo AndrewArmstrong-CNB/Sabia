@@ -238,7 +238,7 @@ impl Ctx {
     fn finish_login(&self, user: Uuid, keys: &[String; 2]) -> Response {
         self.auth.clear_failures(&[keys[1].as_str()]);
         self.auth
-            .start_session(user, false, &self.headers, self.peer)
+            .start_session(user, false, None, &self.headers, self.peer)
     }
 }
 
@@ -481,7 +481,7 @@ async fn login_passkey_finish(
         .map_err(server_error)?;
     Ok(ctx
         .auth
-        .start_session(user_id, false, &ctx.headers, ctx.peer))
+        .start_session(user_id, false, None, &ctx.headers, ctx.peer))
 }
 
 async fn logout(
@@ -560,7 +560,7 @@ async fn change_password(
     ctx.auth.drop_sessions_of(user.id);
     Ok(ctx
         .auth
-        .start_session(user.id, false, &ctx.headers, ctx.peer))
+        .start_session(user.id, false, None, &ctx.headers, ctx.peer))
 }
 
 async fn totp_begin(
@@ -831,7 +831,8 @@ struct PairBody {
     code: String,
 }
 
-/// Turns the code from the QR into a limited session for this phone.
+/// Turns the code from the QR, or the invite typed by hand, into a limited
+/// session for this phone.
 async fn redeem_pairing(
     State(state): State<AppState>,
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
@@ -839,10 +840,14 @@ async fn redeem_pairing(
     Json(body): Json<PairBody>,
 ) -> Reply {
     let ctx = Ctx::post(&state, addr, headers)?;
-    let keys = ctx.keys("");
+    // Per client address only: a shared key would let anyone who reaches a public
+    // server lock every phone out of pairing with a few wrong guesses.
+    let keys = [format!("ip:{}", ctx.ip), format!("pair:{}", ctx.ip)];
     ctx.guard(&keys)?;
-    let Some(user) = ctx.auth.redeem_pairing(body.code.trim()) else {
+    let Some((user, tv)) = ctx.auth.redeem_pairing(&body.code) else {
         return Err(ctx.failed(&keys));
     };
-    Ok(ctx.auth.start_session(user, true, &ctx.headers, ctx.peer))
+    Ok(ctx
+        .auth
+        .start_session(user, true, tv, &ctx.headers, ctx.peer))
 }

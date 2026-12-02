@@ -16,7 +16,6 @@ import { libraryFilterAtom } from '@/features/menu/hooks/use-library-filter';
 import { searchAtom } from '@/features/menu/hooks/use-search';
 import { t, tp } from '@/i18n';
 import {
-  ANALYSIS_QUEUE,
   CONFIG,
   JELLYFIN_HEALTH,
   MENU,
@@ -42,7 +41,6 @@ const useInvalidateLibrary = () => {
     void queryClient.invalidateQueries({ queryKey: SONGS });
     void queryClient.invalidateQueries({ queryKey: SONGS_META });
     void queryClient.invalidateQueries({ queryKey: MENU });
-    void queryClient.invalidateQueries({ queryKey: ANALYSIS_QUEUE });
     void queryClient.invalidateQueries({ queryKey: JELLYFIN_HEALTH });
     void queryClient.invalidateQueries({ queryKey: NAVIDROME_HEALTH });
     void queryClient.invalidateQueries({ queryKey: PLEX_HEALTH });

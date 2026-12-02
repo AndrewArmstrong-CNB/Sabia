@@ -1,10 +1,12 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 
+import logoUrl from '@/assets/images/logo.webp';
 import {
   login,
   loginWithPasskey,
   loginWithTotp,
   passkeysSupported,
+  redeemPairing,
   setupAdmin,
   type MfaChallenge,
 } from '@/bridge/auth';
@@ -67,7 +69,8 @@ const Shell = ({
   description?: string;
   children: ReactNode;
 }) => (
-  <main className="flex min-h-svh items-center justify-center bg-background p-4 text-foreground">
+  <main className="flex min-h-svh flex-col items-center justify-center gap-6 bg-background p-4 text-foreground">
+    <img src={logoUrl} className="w-56 max-w-full" alt="Sabiá" />
     <Card className="w-full max-w-sm">
       <CardHeader>
         <CardTitle>{title}</CardTitle>
@@ -169,6 +172,39 @@ const CredentialsForm = ({
   );
 };
 
+const InviteForm = () => {
+  const [invite, setInvite] = useState('');
+  const { busy, error, run } = useAuthRequest();
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void run(async () => {
+      await redeemPairing(invite);
+      window.location.assign('/q');
+    });
+  };
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4 border-t pt-4">
+      <FieldGroup>
+        <TextField
+          id="auth-invite"
+          label={t('auth.field.invite')}
+          value={invite}
+          onChange={(event) => setInvite(event.target.value)}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+        />
+      </FieldGroup>
+      <AuthError error={error} />
+      <Button type="submit" variant="outline" disabled={busy || invite.trim() === ''}>
+        {t('auth.action.useInvite')}
+      </Button>
+    </form>
+  );
+};
+
 const MfaForm = ({ challenge, onSignedIn }: FormProps & { challenge: MfaChallenge }) => {
   const [code, setCode] = useState('');
   const { busy, error, run } = useAuthRequest();
@@ -242,6 +278,7 @@ export const AuthGate = ({ setupRequired, onSignedIn }: AuthGateProps) => {
       description={setupRequired ? t('auth.setup.description') : undefined}
     >
       <CredentialsForm setupRequired={setupRequired} onSignedIn={onSignedIn} onMfa={setMfa} />
+      {!setupRequired && <InviteForm />}
     </Shell>
   );
 };

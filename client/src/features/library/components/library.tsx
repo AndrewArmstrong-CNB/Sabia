@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { PlaybackQueueEntry } from '@/bridge/playback-queue';
-import { useAnalysisQueue, useSongs } from '@/features/library/queries/use-songs';
+import { useSongs } from '@/features/library/queries/use-songs';
 import { useLibraryFilter } from '@/features/menu/hooks/use-library-filter';
 import { useSearch } from '@/features/menu/hooks/use-search';
 import { useMenuFocus } from '@/features/menu/providers/menu-focus-context';
@@ -14,7 +14,6 @@ import { useLatestRef } from '@/shared/hooks/use-latest-ref';
 import { usePersistentScroll } from '@/shared/hooks/use-persistent-scroll';
 import { cn } from '@/shared/utils/cn';
 import type { AppConfig } from '@/types/AppConfig';
-import type { QueuedStatus } from '@/types/QueuedStatus';
 import type { Song } from '@/types/Song';
 import type { SongSort } from '@/types/SongSort';
 import type { SongSortColumn } from '@/types/SongSortColumn';
@@ -51,7 +50,6 @@ type SongSidePanelProps = {
   queueOpen: boolean;
   playbackQueue: PlaybackQueueEntry[];
   song: Song | null;
-  queueEntries?: Record<string, QueuedStatus>;
   onCloseQueue: () => void;
   onCloseSong: () => void;
 };
@@ -60,7 +58,6 @@ function SongSidePanel({
   queueOpen,
   playbackQueue,
   song,
-  queueEntries,
   onCloseQueue,
   onCloseSong,
 }: SongSidePanelProps) {
@@ -68,27 +65,19 @@ function SongSidePanel({
     return <QueueSidebar entries={playbackQueue} onClose={onCloseQueue} />;
   }
   if (song) {
-    return (
-      <SongDetailsSidebar
-        key={songKey(song)}
-        song={song}
-        queueStatus={queueEntries?.[song.file_hash]}
-        onClose={onCloseSong}
-      />
-    );
+    return <SongDetailsSidebar key={songKey(song)} song={song} onClose={onCloseSong} />;
   }
   return null;
 }
 
 export const Library = () => {
-  const { data: queue } = useAnalysisQueue();
   const { data: playbackQueue = [] } = usePlaybackQueueQuery();
   const { data: config } = useConfig();
   const { mutate: saveConfig, isPending: isSavingConfig } = useConfigMutation();
   const { focus, actionsRef, setFocus, selectedSong, setSelectedSong } = useMenuFocus();
   const { setScrollContainer, resetScroll } = usePersistentScroll('songList');
   const { search } = useSearch();
-  const { artist, album, playlist, folder, query, status, transcript_source } = useLibraryFilter();
+  const { artist, album, playlist, folder, query } = useLibraryFilter();
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } = useSongs();
   const [queueOpen, setQueueOpen] = useState(false);
   const view: SongListView = config?.song_list_view === 'grid' ? 'grid' : 'table';
@@ -96,17 +85,7 @@ export const Library = () => {
   const songs = useMemo(() => data?.pages.flatMap((page) => page.processed) ?? [], [data]);
   const selectedKey = selectedSong ? songKey(selectedSong) : null;
   const currentSelectedSong = songs.find((song) => songKey(song) === selectedKey) ?? selectedSong;
-  const filterKey = JSON.stringify([
-    search,
-    artist,
-    album,
-    playlist,
-    folder,
-    query,
-    status,
-    transcript_source,
-    sort,
-  ]);
+  const filterKey = JSON.stringify([search, artist, album, playlist, folder, query, sort]);
   const previousFilterKeyRef = useRef(filterKey);
   const songsRef = useLatestRef(songs);
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -161,15 +140,7 @@ export const Library = () => {
   }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
 
   const isSongListActive = focus.active && focus.panel === 'songList';
-  const hasActiveFilter = hasFilters([
-    search,
-    artist,
-    album,
-    playlist,
-    query,
-    status,
-    transcript_source,
-  ]);
+  const hasActiveFilter = hasFilters([search, artist, album, playlist, query]);
   const selectSong = useCallback(
     (song: (typeof songs)[number]) => {
       setQueueOpen(false);
@@ -188,7 +159,6 @@ export const Library = () => {
 
   const getItemProps = (song: (typeof songs)[number], index: number): SongItemProps => ({
     song,
-    queueStatus: queue?.entries[song.file_hash],
     index,
     isSelected: selectedKey === songKey(song),
     isFocused: isSongListActive && !focus.actionsFocused && focus.songIndex === index,
@@ -230,7 +200,6 @@ export const Library = () => {
         queueOpen={queueOpen}
         playbackQueue={playbackQueue}
         song={currentSelectedSong}
-        queueEntries={queue?.entries}
         onCloseQueue={() => setQueueOpen(false)}
         onCloseSong={() => setSelectedSong(null)}
       />

@@ -80,7 +80,6 @@ fn nge_entries(song: &Song, cache: &CacheDir) -> Result<Vec<(String, PathBuf)>, 
 }
 
 /// Where the self-hosted adapter writes `.nge` exports before handing them out.
-/// Desktop exports go to the folder the operator picked instead.
 pub fn exports_dir() -> PathBuf {
     AppConfig::load().effective_data_path().join("exports")
 }

@@ -64,6 +64,9 @@ where
         Ok(song) => song,
         Err(_) => return Ok(()),
     };
+    if song.metadata_locks.cover {
+        return Ok(());
+    }
     let new_cover = fetch(item_id);
     if new_cover.is_none()
         && let Some(slot) = song.origin.cover_tag_mut()

@@ -1,9 +1,6 @@
 mod vendor;
 
-use std::{
-    path::{Path, PathBuf},
-    sync::{Arc, Mutex},
-};
+use std::sync::{Arc, Mutex};
 
 use app_core::{
     AnalysisQueue, AppConfig, CacheStats, LibraryMenuItems, LibrarySource, LoadSongsParams,
@@ -17,18 +14,6 @@ use serde_json::{Value, json};
 
 pub trait CommandRuntime: Send + Sync + 'static {
     fn emit(&self, name: &str, payload: Value);
-
-    fn set_monitor_gain(&self, _gain: f32) {}
-
-    fn allow_directory(&self, _path: &Path) -> Result<(), String> {
-        Ok(())
-    }
-
-    fn resolve_export_directory(&self, requested: Option<&Path>) -> Result<PathBuf, String> {
-        requested
-            .map(Path::to_path_buf)
-            .ok_or_else(|| "export destination required".to_string())
-    }
 }
 
 #[derive(Clone)]
@@ -118,7 +103,7 @@ impl CommandState {
 
 /// What a remote client needs to know to mirror the host's playback actions.
 /// The playback surface publishes it; other clients (the phone) read it. It
-/// lives in the transport-neutral command state so desktop and web agree.
+/// lives in the transport-neutral command state so every client agrees.
 #[derive(Debug, Clone, Copy, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlaybackStatus {
@@ -174,13 +159,18 @@ pub struct RemoteOption {
 
 /// Playback settings the host offers to remotes. Published on change only: it
 /// carries option lists, so it must not ride the progress tick.
-#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlaybackOptions {
     pub guide_volume: f32,
+    #[serde(default = "full_volume")]
+    pub master_volume: f32,
     pub guide_available: bool,
     /// Several singers own their own microphones, so remotes hide per-singer controls.
     pub multiplayer: bool,
+    /// False on a playback surface without a microphone, such as an Apple TV.
+    #[serde(default = "microphone_available")]
+    pub mic_available: bool,
     pub mic_enabled: bool,
     pub mic_monitor_enabled: bool,
     pub selected_mic_id: Option<String>,
@@ -190,6 +180,35 @@ pub struct PlaybackOptions {
     pub flavors: Vec<RemoteOption>,
     pub flavor_key: String,
     pub flavor_available: bool,
+}
+
+fn full_volume() -> f32 {
+    1.0
+}
+
+fn microphone_available() -> bool {
+    true
+}
+
+impl Default for PlaybackOptions {
+    fn default() -> Self {
+        Self {
+            guide_volume: 0.0,
+            master_volume: full_volume(),
+            guide_available: false,
+            multiplayer: false,
+            mic_available: microphone_available(),
+            mic_enabled: false,
+            mic_monitor_enabled: false,
+            selected_mic_id: None,
+            microphones: Vec::new(),
+            themes: Vec::new(),
+            theme_key: String::new(),
+            flavors: Vec::new(),
+            flavor_key: String::new(),
+            flavor_available: false,
+        }
+    }
 }
 
 /// Fine-grained transport and settings actions a remote can request. Values are
@@ -205,6 +224,7 @@ pub enum PlaybackControl {
     SkipIntro,
     SkipOutro,
     SetGuideVolume { volume: f32 },
+    SetMasterVolume { volume: f32 },
     ToggleMic,
     SelectMic { device_id: String },
     ToggleMonitoring,
@@ -239,6 +259,13 @@ fn sanitize_control(
         .then(|| PlaybackControl::SetGuideVolume {
             volume: volume.clamp(0.0, 1.0),
         }),
+        PlaybackControl::SetMasterVolume { volume } => {
+            volume
+                .is_finite()
+                .then(|| PlaybackControl::SetMasterVolume {
+                    volume: volume.clamp(0.0, 1.0),
+                })
+        }
         PlaybackControl::ToggleMic if !options.multiplayer => Some(PlaybackControl::ToggleMic),
         PlaybackControl::ToggleMonitoring if !options.multiplayer => {
             Some(PlaybackControl::ToggleMonitoring)
@@ -327,10 +354,6 @@ impl EventEmitter {
     fn emit_value(&self, name: &str, payload: Value) {
         self.0.emit(name, payload);
     }
-
-    fn allow_directory(&self, path: &Path) -> Result<(), String> {
-        self.0.allow_directory(path)
-    }
 }
 
 pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdResult {
@@ -339,7 +362,7 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
     match name {
         // ── Config ───────────────────────────────────────────────────────
         "load_config" => Ok(serde_json::to_value(AppConfig::load()).map_err(serde_err)?),
-        "save_config" => save_config_cmd(events, payload),
+        "save_config" => save_config_cmd(payload),
         "analyzer_setup_refresh_needed" => Ok(Value::Bool(
             AppConfig::load().analyzer_setup_refresh_needed(),
         )),
@@ -736,6 +759,42 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
                     .map_err(ApiError::internal)?,
             ))
         }
+        "lookup_metadata" => {
+            let args: FileHashArgs = deserialize(payload)?;
+            let candidates =
+                tokio::task::spawn_blocking(move || app_core::lookup_metadata(&args.file_hash))
+                    .await
+                    .map_err(blocking_task_err)?
+                    .map_err(ApiError::bad_request)?;
+            Ok(serde_json::to_value(candidates).map_err(serde_err)?)
+        }
+        "fetch_cover" => {
+            #[derive(Deserialize)]
+            struct Args {
+                url: String,
+            }
+            let args: Args = deserialize(payload)?;
+            let cover = tokio::task::spawn_blocking(move || app_core::fetch_cover_jpeg(&args.url))
+                .await
+                .map_err(blocking_task_err)?
+                .map_err(ApiError::bad_request)?;
+            Ok(Value::from(cover))
+        }
+        "process_song" => {
+            let args: FileHashArgs = deserialize(payload)?;
+            let outcome =
+                tokio::task::spawn_blocking(move || app_core::process_with_lyrics(&args.file_hash))
+                    .await
+                    .map_err(blocking_task_err)?
+                    .map_err(ApiError::bad_request)?;
+            Ok(serde_json::to_value(outcome).map_err(serde_err)?)
+        }
+        "separate_stems" => {
+            let args: SongTargetArgs = deserialize(payload)?;
+            Ok(Value::from(
+                app_core::separate_stems(args.target).map_err(ApiError::internal)?,
+            ))
+        }
         "reanalyze_full" => {
             let args: SongTargetArgs = deserialize(payload)?;
             Ok(Value::from(
@@ -762,6 +821,12 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
                     .map_err(|e| ApiError::internal(e.to_string()))?
                     .map_err(ApiError::internal)?;
             Ok(Value::from(count))
+        }
+        "update_song_metadata" => {
+            let args: UpdateSongMetadataArgs = deserialize(payload)?;
+            let song = app_core::update_song_metadata(&args.file_hash, args.edit)
+                .map_err(ApiError::bad_request)?;
+            Ok(serde_json::to_value(song).map_err(serde_err)?)
         }
         "shift_key" => shift_key_cmd(events, payload),
         "shift_tempo" => shift_tempo_cmd(events, payload),
@@ -815,6 +880,18 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
                 .map_err(ApiError::bad_request)?;
             Ok(Value::Null)
         }
+        "save_transcript" => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct Args {
+                file_hash: String,
+                segments: Vec<app_core::TranscriptSegment>,
+            }
+            let args: Args = deserialize(payload)?;
+            app_core::apply_transcript_segments(&args.file_hash, args.segments)
+                .map_err(ApiError::bad_request)?;
+            Ok(Value::Null)
+        }
         "align_lrc_lyrics" => {
             #[derive(Deserialize)]
             #[serde(rename_all = "camelCase")]
@@ -857,20 +934,9 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
             Ok(serde_json::to_value(path).map_err(serde_err)?)
         }
         "export_song_nge" => {
-            #[derive(Deserialize)]
-            #[serde(rename_all = "camelCase")]
-            struct Args {
-                file_hash: String,
-                #[serde(default)]
-                dest_dir: Option<String>,
-            }
-            let args: Args = deserialize(payload)?;
-            let dest_dir = state
-                .runtime
-                .resolve_export_directory(args.dest_dir.as_deref().map(Path::new))
-                .map_err(ApiError::bad_request)?;
+            let args: FileHashArgs = deserialize(payload)?;
             let path = tokio::task::spawn_blocking(move || {
-                app_core::export_song_nge(&args.file_hash, &dest_dir)
+                app_core::export_song_nge(&args.file_hash, &app_core::exports_dir())
             })
             .await
             .map_err(blocking_task_err)?
@@ -881,6 +947,12 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
 
         // ── Vendor ───────────────────────────────────────────────────────
         "is_ready" => Ok(Value::Bool(app_core::is_ready())),
+        "load_accelerator" => {
+            let device = tokio::task::spawn_blocking(app_core::accelerator)
+                .await
+                .map_err(blocking_task_err)?;
+            Ok(Value::from(device))
+        }
         "trigger_setup" => vendor::trigger_setup(events, payload),
 
         _ => Err(CommandError {
@@ -915,6 +987,13 @@ struct FileHashArgs {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateSongMetadataArgs {
+    file_hash: String,
+    edit: app_core::SongMetadataEdit,
+}
+
+#[derive(Deserialize)]
 struct SongTargetArgs {
     target: SongTarget,
 }
@@ -931,14 +1010,11 @@ struct SaveConfigArgs {
     config: AppConfig,
 }
 
-fn save_config_cmd(events: EventEmitter, payload: Value) -> CmdResult {
-    let SaveConfigArgs { mut config } = deserialize(payload)?;
+fn save_config_cmd(payload: Value) -> CmdResult {
+    let SaveConfigArgs { config } = deserialize(payload)?;
     let current = AppConfig::load();
     let was_auto_analyze = current.auto_analyze();
-    config.desktop_window = current.desktop_window;
-    config.playback_window = current.playback_window;
     config.save();
-    events.0.set_monitor_gain(config.mic_monitor_gain());
     if config.auto_analyze() && !was_auto_analyze {
         let _ = app_core::enqueue(SongTarget::Filter {
             filters: app_core::LibraryMenuFilters::default(),

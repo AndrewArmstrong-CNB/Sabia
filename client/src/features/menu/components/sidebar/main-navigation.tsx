@@ -9,10 +9,9 @@ import {
   UserIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { Fragment, useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router';
 
-import { ANALYSIS_STATUS_STYLES } from '@/features/library/lib/analysis-status-styles';
 import { artistParents, visibleArtistAlbums } from '@/features/library/lib/artist-album-tree';
 import { folderParents, visibleFolders } from '@/features/library/lib/folder-tree';
 import {
@@ -77,10 +76,11 @@ const NAV_SECTIONS: NavSectionConfig[] = [
   { section: 'folders', label: 'menu.sidebar.mainNavigation.folders', icon: FolderIcon },
 ];
 
+// Quick filters that only describe the state of song processing.
+const HIDDEN_QUICK_FILTERS: ReadonlySet<string> = new Set(['queued', 'analysed']);
+
 const MENU_ITEM_LABEL_KEYS: Partial<Record<string, TranslationKey>> = {
   all: 'library.bulkActionsMenu.allSongs',
-  queued: 'library.songStatus.queued',
-  analysed: 'library.libraryToolbar.analyzed',
   videos: 'menu.sidebar.stats.videos',
   unknown_artist: 'profiles.leaderboards.unknownArtist',
   unknown_album: 'library.songDetails.unknownAlbum',
@@ -97,62 +97,16 @@ type MenuItemCountsProps = {
 };
 
 function MenuItemCounts({ item }: MenuItemCountsProps) {
-  const segments: { label: TranslationKey; value: bigint; className: string }[] = [
-    ...(item.count > 0n
-      ? [
-          {
-            label: 'menu.sidebar.mainNavigation.total' as const,
-            value: item.count,
-            className: 'bg-muted text-muted-foreground',
-          },
-        ]
-      : []),
-    ...(item.queuedCount > 0n
-      ? [
-          {
-            label: 'menu.sidebar.mainNavigation.queued' as const,
-            value: item.queuedCount,
-            className: ANALYSIS_STATUS_STYLES.queued,
-          },
-        ]
-      : []),
-    ...(item.analysingCount > 0n
-      ? [
-          {
-            label: 'menu.sidebar.mainNavigation.analysing' as const,
-            value: item.analysingCount,
-            className: ANALYSIS_STATUS_STYLES.analysing,
-          },
-        ]
-      : []),
-    ...(item.analysedCount > 0n
-      ? [
-          {
-            label: 'menu.sidebar.mainNavigation.analysed' as const,
-            value: item.analysedCount,
-            className: ANALYSIS_STATUS_STYLES.analysed,
-          },
-        ]
-      : []),
-  ];
-
-  if (segments.length === 0) {
+  if (item.analysedCount <= 0n) {
     return null;
   }
 
   return (
     <Badge
-      className="h-[1.125rem] shrink-0 gap-0 overflow-hidden border border-foreground/15 bg-transparent p-0 text-[0.55rem] font-medium leading-none"
-      title={segments.map(({ label, value }) => `${value} ${t(label)}`).join(', ')}
+      className="h-[1.125rem] shrink-0 overflow-hidden border border-foreground/15 bg-muted px-1 text-[0.55rem] font-medium leading-none text-muted-foreground"
+      title={`${item.analysedCount} ${t('menu.sidebar.mainNavigation.total')}`}
     >
-      {segments.map(({ label, value, className }, index) => (
-        <Fragment key={label}>
-          {index > 0 && <span className="h-full w-px bg-foreground/15" />}
-          <span className={`${className} flex h-full min-w-5 items-center justify-center px-1`}>
-            {value.toString()}
-          </span>
-        </Fragment>
-      ))}
+      {item.analysedCount.toString()}
     </Badge>
   );
 }
@@ -414,12 +368,15 @@ export const MainNavigation = ({
     }
 
     return NAV_SECTIONS.map((config) => {
-      const items = menu[config.section].filter(({ count }) => count > 0n);
+      const items = menu[config.section].filter(
+        ({ analysedCount, value }) =>
+          analysedCount > 0n && !(config.section === 'hot' && HIDDEN_QUICK_FILTERS.has(value)),
+      );
       let visibleItems = items;
       if (config.section === 'artists') {
         visibleItems = visibleArtistAlbums(
           items,
-          menu.albums.filter(({ count }) => count > 0n),
+          menu.albums.filter(({ analysedCount }) => analysedCount > 0n),
           expandedArtists,
         );
       } else if (config.section === 'folders') {

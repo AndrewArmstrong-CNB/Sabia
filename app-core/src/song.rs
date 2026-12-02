@@ -89,6 +89,22 @@ impl SongOrigin {
     }
 }
 
+/// Fields the user edited by hand. Source refreshes leave these untouched.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct MetadataLocks {
+    #[serde(default)]
+    pub title: bool,
+    #[serde(default)]
+    pub artist: bool,
+    #[serde(default)]
+    pub album: bool,
+    #[serde(default)]
+    pub genre: bool,
+    #[serde(default)]
+    pub cover: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct Song {
@@ -123,6 +139,8 @@ pub struct Song {
     /// hidden. Defaults to `false` for stem-separated songs.
     #[serde(default)]
     pub no_stems: bool,
+    #[serde(default)]
+    pub metadata_locks: MetadataLocks,
 }
 
 fn default_tempo() -> f64 {
@@ -239,13 +257,38 @@ impl Song {
             album_art_path,
         } = try_read_file_derived_fields(&self.path, self.is_video, cache)?;
 
-        self.title = title;
-        self.artist = artist;
-        self.album = album;
-        self.genre = genre;
+        self.apply_source_metadata(title, artist, album, genre, album_art_path);
         self.duration_secs = duration_secs;
-        self.album_art_path = album_art_path;
         Ok(())
+    }
+}
+
+impl Song {
+    /// Overwrites the source-owned display fields, skipping any the user edited.
+    pub(crate) fn apply_source_metadata(
+        &mut self,
+        title: String,
+        artist: String,
+        album: String,
+        genre: Option<String>,
+        album_art_path: Option<PathBuf>,
+    ) {
+        let locks = self.metadata_locks;
+        if !locks.title {
+            self.title = title;
+        }
+        if !locks.artist {
+            self.artist = artist;
+        }
+        if !locks.album {
+            self.album = album;
+        }
+        if !locks.genre {
+            self.genre = genre;
+        }
+        if !locks.cover {
+            self.album_art_path = album_art_path;
+        }
     }
 }
 
@@ -317,6 +360,7 @@ pub(crate) fn build_song(
         usdx: None,
         origin: SongOrigin::LocalFile,
         no_stems,
+        metadata_locks: MetadataLocks::default(),
     })
 }
 
@@ -428,6 +472,7 @@ pub(crate) fn build_nge_song(path: &Path, cache: &CacheDir) -> Result<Song, Sabi
         usdx: None,
         origin: SongOrigin::LocalFile,
         no_stems: meta.no_stems,
+        metadata_locks: MetadataLocks::default(),
     })
 }
 

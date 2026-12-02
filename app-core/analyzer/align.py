@@ -9,7 +9,7 @@ import cjk
 from audio import detect_vocal_region, silent_gaps
 from gpu import gpu_model
 from language import detect_language_multiwindow
-from whisper_compat import progress, align_device_for, compute_type_for, align_with_fallback, get_align_backend, load_whisper_model
+from whisper_compat import progress, align_device_for, compute_type_for, align_with_fallback, get_align_backend, get_lock_line_starts, load_whisper_model
 
 
 def align_lyrics(
@@ -20,6 +20,7 @@ def align_lyrics(
     language_override: str | None = None,
     whisper_model=None,
     pre_align_cleanup=None,
+    mix_path: str | None = None,
 ) -> dict:
     """Align pre-existing lyrics to vocals audio using WhisperX.
 
@@ -101,6 +102,11 @@ def align_lyrics(
         )
         if qwen_segments is not None:
             _trim_words_to_vocals(qwen_segments, audio)
+            _realign_backing_lines(
+                qwen_segments, clean_lines, line_spans, line_windows, mix_path, language,
+                (vocal_start, vocal_end, a_device), pre_align_cleanup,
+            )
+            _lock_line_starts(qwen_segments, clean_lines, line_windows)
             progress(90, f"Alignment complete: {len(qwen_segments)} segments, lang={language}")
             if qwen_segments:
                 print(f"[sabia:LOG] First segment: '{qwen_segments[0]['text'][:100]}'", flush=True)
@@ -150,6 +156,11 @@ def align_lyrics(
         )
 
     _trim_words_to_vocals(segments, audio)
+    _realign_backing_lines(
+        segments, clean_lines, line_spans, line_windows, mix_path, language,
+        (vocal_start, vocal_end, a_device), pre_align_cleanup,
+    )
+    _lock_line_starts(segments, clean_lines, line_windows)
 
     progress(90, f"Alignment complete: {len(segments)} segments, lang={language}")
     if segments:
@@ -161,6 +172,110 @@ def align_lyrics(
 # LRC line timestamps are often a little early or late, so each line is aligned
 # against its window widened by this much on both sides.
 WINDOW_PAD_SECONDS = 0.5
+
+
+# Lines written between brackets are backing vocals or asides ("(Wake me up)").
+_BACKING_LINE = re.compile(r"^\s*[(\[].*[)\]]\s*$")
+
+
+def _is_backing_line(text: str) -> bool:
+    return bool(_BACKING_LINE.match(text))
+
+
+def _realign_backing_lines(
+    segments: list[dict],
+    clean_lines: list[str],
+    line_spans: list[list[tuple[int, int, str]]],
+    line_windows: list[tuple[float, float]] | None,
+    mix_path: str | None,
+    language: str,
+    region: tuple[float, float, str],
+    pre_align_cleanup,
+) -> None:
+    """Second pass for backing-vocal lines, against the full mix.
+
+    The karaoke separator keeps only the lead voice in the vocal stem and leaves
+    backing vocals in the instrumental, so a line sung only by the backing
+    singers has little or nothing to align to there. Those lines are aligned
+    again, inside their own LRC window, on the original mix, and replace the
+    first-pass result in place. Needs line windows (so segments map one to one
+    to lines) and a non-CJK language.
+    """
+    if (
+        mix_path is None
+        or line_windows is None
+        or len(segments) != len(clean_lines)
+        or cjk.is_cjk(language)
+    ):
+        return
+    picked = [index for index, line in enumerate(clean_lines) if _is_backing_line(line)]
+    if not picked:
+        return
+
+    import qwen_align
+    import whisperx
+
+    vocal_start, vocal_end, a_device = region
+    mix = whisperx.load_audio(mix_path)
+    lines = [clean_lines[index] for index in picked]
+    spans = [line_spans[index] for index in picked]
+    windows = [line_windows[index] for index in picked]
+
+    redone = None
+    if get_align_backend() == "qwen" and qwen_align.is_supported(language):
+        redone = _align_lyrics_qwen(
+            lines, spans, mix, language, vocal_start, vocal_end, pre_align_cleanup, windows,
+        )
+    if redone is None:
+        raw_segments = _window_segments(lines, windows, len(mix) / 16000)
+        result = align_with_fallback(
+            raw_segments, mix, cjk.align_lang_code(language), a_device, pre_align_cleanup,
+            model_name=cjk.align_model_for(language),
+        )
+        redone = _map_words_to_lines(result, lines, spans, language, windows)
+    if len(redone) != len(picked):
+        return
+
+    replaced = 0
+    for index, segment in zip(picked, redone):
+        if segment.get("words"):
+            segments[index] = segment
+            replaced += 1
+    print(
+        f"[sabia:LOG] Backing-vocal pass: re-aligned {replaced} of {len(picked)} lines on the full mix",
+        flush=True,
+    )
+
+
+def _lock_line_starts(
+    segments: list[dict],
+    clean_lines: list[str],
+    line_windows: list[tuple[float, float]] | None,
+) -> None:
+    """Start each line's first word exactly at the time the LRC gives the line.
+
+    Optional (a setting): LRC line times are often a little off, but a person
+    chose this LRC, and a line that begins where it was published is what some
+    players and editors expect. The rest of the line's words are left as aligned.
+    """
+    if not get_lock_line_starts() or line_windows is None or len(segments) != len(clean_lines):
+        return
+    locked = 0
+    for segment, (start, _end) in zip(segments, line_windows):
+        words = segment.get("words") or []
+        if not words:
+            continue
+        first = words[0]
+        start = round(start, 3)
+        if abs(first["start"] - start) < 0.001:
+            continue
+        first["start"] = start
+        following = words[1]["start"] if len(words) > 1 else None
+        end = max(first["end"], start + 0.05)
+        first["end"] = round(min(end, following) if following is not None and following > start else end, 3)
+        segment["start"] = start
+        locked += 1
+    print(f"[sabia:LOG] Line starts locked to the LRC for {locked} of {len(segments)} lines", flush=True)
 
 
 def _line_windows(raw, line_count: int) -> list[tuple[float, float]] | None:

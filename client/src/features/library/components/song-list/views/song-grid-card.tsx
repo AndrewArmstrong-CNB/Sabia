@@ -8,7 +8,6 @@ import { formatSeconds } from '@/shared/utils/format-duration';
 import { AlbumArt } from '../../song/album-art';
 import { LanguageBadge, NgeBadge } from '../../song/language-badge';
 import { SongQuickActions } from '../../song/song-quick-actions';
-import { StatusBadge } from '../../song/status-badge';
 import type { SongItemProps, SongListActions } from '../types';
 
 type SongGridCardProps = {
@@ -17,16 +16,7 @@ type SongGridCardProps = {
 } & SongItemProps;
 
 export const SongGridCard = memo(
-  ({
-    song,
-    queueStatus,
-    index,
-    isFocused,
-    isSelected,
-    onSelect,
-    bestScore,
-    actions,
-  }: SongGridCardProps) => {
+  ({ song, index, isFocused, isSelected, onSelect, bestScore, actions }: SongGridCardProps) => {
     useTranslation();
 
     return (
@@ -56,7 +46,7 @@ export const SongGridCard = memo(
               {song.title}
             </div>
             <div className="relative z-10 shrink-0">
-              <SongQuickActions song={song} queueStatus={queueStatus} {...actions} />
+              <SongQuickActions song={song} {...actions} />
             </div>
           </div>
           <p className="mt-1 truncate text-xs text-muted-foreground">{song.artist || '—'}</p>
@@ -69,7 +59,6 @@ export const SongGridCard = memo(
             <div className="flex items-center gap-1">
               <LanguageBadge language={song.language} />
               <NgeBadge song={song} />
-              <StatusBadge song={song} queueStatus={queueStatus} />
             </div>
           </div>
         </div>

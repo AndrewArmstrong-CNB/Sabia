@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Verifies the given version string matches the version declared in:
-#   - client/src-tauri/tauri.conf.json
-#   - client/src-tauri/Cargo.toml
+#   - client/src-server/Cargo.toml
 #   - client/package.json
 #
 # Exits non-zero with a GitHub Actions error annotation on any mismatch.
@@ -15,16 +14,14 @@ if [ $# -ne 1 ]; then
 fi
 
 TAG_VERSION="$1"
-TAURI_VERSION=$(jq -r '.version' client/src-tauri/tauri.conf.json)
-CARGO_VERSION=$(awk -F'"' '/^version *= *"/ { print $2; exit }' client/src-tauri/Cargo.toml)
+CARGO_VERSION=$(awk -F'"' '/^version *= *"/ { print $2; exit }' client/src-server/Cargo.toml)
 PKG_VERSION=$(jq -r '.version' client/package.json)
 
-printf 'tag:    %s\ntauri:  %s\ncargo:  %s\npkg:    %s\n' \
-  "$TAG_VERSION" "$TAURI_VERSION" "$CARGO_VERSION" "$PKG_VERSION"
+printf 'tag:    %s\ncargo:  %s\npkg:    %s\n' \
+  "$TAG_VERSION" "$CARGO_VERSION" "$PKG_VERSION"
 
-if [ "$TAG_VERSION" != "$TAURI_VERSION" ] \
-  || [ "$TAG_VERSION" != "$CARGO_VERSION" ] \
+if [ "$TAG_VERSION" != "$CARGO_VERSION" ] \
   || [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
-  echo "::error::Tag $TAG_VERSION does not match all manifest versions. Bump tauri.conf.json, Cargo.toml, and package.json, then re-tag."
+  echo "::error::Tag $TAG_VERSION does not match all manifest versions. Bump Cargo.toml and package.json, then re-tag."
   exit 1
 fi

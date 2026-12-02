@@ -10,37 +10,6 @@ export const songsByFilter = (filters: LibraryMenuFilters): SongTarget => ({
   filters,
 });
 
-export const enqueue = async (target: SongTarget): Promise<number> => {
-  return await invoke<number>('enqueue', { target });
-};
-
-export const cancelAnalysis = async (target: SongTarget): Promise<number> => {
-  return await invoke<number>('cancel_analysis', { target });
-};
-
-export const deleteSongCache = async (target: SongTarget): Promise<number> => {
-  return await invoke<number>('delete_song_cache', { target });
-};
-
-export const reanalyzeTranscript = async (
-  target: SongTarget,
-  language?: string,
-): Promise<number> => {
-  return await invoke<number>('reanalyze_transcript', { target, language });
-};
-
-export const reanalyzeFull = async (target: SongTarget): Promise<number> => {
-  return await invoke<number>('reanalyze_full', { target });
-};
-
-export const realign = async (target: SongTarget, language?: string): Promise<number> => {
-  return await invoke<number>('realign', { target, language });
-};
-
-export const reanalyzeForceTranscribe = async (target: SongTarget): Promise<number> => {
-  return await invoke<number>('reanalyze_force_transcribe', { target });
-};
-
 export const refreshMetadata = async (target: SongTarget): Promise<number> => {
   return await invoke<number>('refresh_metadata', { target });
 };

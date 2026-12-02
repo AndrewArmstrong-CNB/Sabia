@@ -38,16 +38,6 @@ The analyzer auto-detects the best backend:
 
 Check the setup progress screen for which backend was detected.
 
-## Updates
-
-The auto-updater runs on **macOS and Windows only** — Linux ships without it. If you're on Linux and the **Update** dialog says "Auto-update isn't supported on Linux", that's expected. Click **Open GitHub Releases** to grab the new `.deb` or `.rpm` and install it the normal way for your distro.
-
-If the **Update** dialog reports a problem on macOS or Windows:
-
-- **Stuck on "Checking for updates…"** — the update server couldn't be reached. Confirm you have a working internet connection and that GitHub is reachable; the manifest is fetched from `github.com/AndrewArmstrong-CNB/sabia/releases/latest`. If the dialog shows a Wi-Fi-off icon, you're offline.
-- **"Couldn't reach the update server" / network error** — same cause as above. Click **Retry** once your connection is back, or download the new build manually from the [Releases](https://github.com/AndrewArmstrong-CNB/sabia/releases) page.
-- **"Signature error"** — the downloaded bundle didn't match the public key baked into the app. This usually means you're running an unofficial build. Re-download Sabiá from the [Releases](https://github.com/AndrewArmstrong-CNB/sabia/releases) page and try again.
-
 ## Reset Everything
 
 To completely reset Sabiá, delete your selected data directory. If you use the default location:

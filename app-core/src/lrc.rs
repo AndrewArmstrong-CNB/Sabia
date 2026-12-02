@@ -8,25 +8,29 @@
 //! Line-level lines produce a single token spanning the whole line, so the
 //! renderer highlights the line as a unit.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Fallback duration (seconds) for the final segment, whose end cannot be
 /// derived from a following line.
 const LAST_SEGMENT_SECS: f64 = 4.0;
 
-#[derive(Debug, Clone, Serialize)]
-pub(crate) struct LrcWord {
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LrcWord {
     pub word: String,
     pub start: f64,
     pub end: f64,
 }
 
-#[derive(Debug, Clone, Serialize)]
-pub(crate) struct LrcSegment {
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LrcSegment {
     pub text: String,
     pub start: f64,
     pub end: f64,
     pub words: Vec<LrcWord>,
+    /// Who sings the line when it is not the lead voice: `duet` (a second
+    /// singer, written `v2:` in LRC) or `backing`. Absent for the lead voice.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -40,6 +44,24 @@ struct RawEntry {
     text: String,
     /// `Some` when the line was enhanced (word tokens parsed from `<...>` tags).
     word_tokens: Option<Vec<(f64, String)>>,
+    voice: Option<String>,
+}
+
+/// A leading `v1:` or `v2:` names the singer of a line in duets; `v2` is the second voice.
+fn split_voice(content: &str) -> (Option<String>, String) {
+    let trimmed = content.trim_start();
+    let Some(head) = trimmed.get(..3) else {
+        return (None, content.to_string());
+    };
+    let voice = match head.to_ascii_lowercase().as_str() {
+        "v1:" => Some(None),
+        "v2:" => Some(Some("duet".to_string())),
+        _ => None,
+    };
+    match voice {
+        Some(voice) => (voice, trimmed[3..].trim_start().to_string()),
+        None => (None, content.to_string()),
+    }
 }
 
 /// Parse a fractional part expressed as decimal digits (e.g. `"45"` -> 0.45).
@@ -163,6 +185,7 @@ pub(crate) fn parse_lrc(text: &str) -> Result<ParsedLrc, String> {
 
     for raw_line in text.lines() {
         let (timestamps, content, offset_ms) = split_line(raw_line);
+        let (voice, content) = split_voice(&content);
         if let Some(ms) = offset_ms {
             offset_secs = ms / 1000.0;
         }
@@ -202,6 +225,7 @@ pub(crate) fn parse_lrc(text: &str) -> Result<ParsedLrc, String> {
                 start: (ts + offset_secs).max(0.0),
                 text: display_text.clone(),
                 word_tokens: word_tokens.clone(),
+                voice: voice.clone(),
             });
         }
     }
@@ -261,6 +285,7 @@ pub(crate) fn parse_lrc(text: &str) -> Result<ParsedLrc, String> {
             start: seg_start,
             end: seg_end,
             words,
+            voice: entry.voice.clone(),
         });
     }
 

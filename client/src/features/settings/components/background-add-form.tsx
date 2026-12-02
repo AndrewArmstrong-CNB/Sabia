@@ -1,7 +1,5 @@
 import { type Dispatch, type RefObject, type SetStateAction } from 'react';
-import { toast } from 'sonner';
 
-import { pickCustomBackgroundFile, usesNativeBackgroundPicker } from '@/bridge/backgrounds';
 import { t } from '@/i18n';
 import { Button } from '@/shared/components/ui/button';
 import { ButtonGroup } from '@/shared/components/ui/button-group';
@@ -25,30 +23,7 @@ export function BackgroundAddForm({
   fileInputRef: RefObject<HTMLInputElement | null>;
   getFocusClassName: (index: number) => string | undefined;
 }) {
-  const chooseNativeFile = async () => {
-    try {
-      const selected = await pickCustomBackgroundFile();
-      if (selected !== undefined) {
-        setDraft((current) => ({
-          ...current,
-          nativePath: selected.path,
-          nativeFileName: selected.name,
-          name: current.name === '' ? selected.name.replace(/\.[^.]+$/, '') : current.name,
-        }));
-      }
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : t('settings.backgrounds.chooseFileError'),
-      );
-    }
-  };
-  const chooseFile = () => {
-    if (usesNativeBackgroundPicker) {
-      void chooseNativeFile();
-    } else {
-      fileInputRef.current?.click();
-    }
-  };
+  const chooseFile = () => fileInputRef.current?.click();
 
   return (
     <FieldGroup>
@@ -131,7 +106,7 @@ export function BackgroundAddForm({
               {t('settings.backgroundAddForm.chooseFile')}
             </Button>
             <span className="truncate text-sm text-muted-foreground" aria-live="polite">
-              {draft.nativeFileName ?? draft.file?.name ?? t('settings.backgrounds.noFileSelected')}
+              {draft.file?.name ?? t('settings.backgrounds.noFileSelected')}
             </span>
           </div>
         </Field>

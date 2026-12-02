@@ -17,8 +17,7 @@ pub(crate) struct Bootstrap {
     library_pinned: bool,
 }
 
-/// Replaces the `initialization_script` Tauri injects on window creation:
-/// the web client awaits this once and seeds `window.__SABIA_*` from
+/// The web client awaits this once and seeds `window.__SABIA_*` from
 /// the response before mounting React.
 pub(crate) async fn handle(State(state): State<AppState>) -> Json<Bootstrap> {
     let config = AppConfig::load();

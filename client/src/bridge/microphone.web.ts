@@ -7,9 +7,8 @@ import type { MicrophoneAdapter } from './microphone';
 import { dispatchMicFrame, subscribeMicSamples } from './microphone-samples';
 
 /**
- * Matches `SAMPLE_CHUNK` in `client/src-tauri/src/microphones.rs` (=512) so JS
- * consumers (`SampleRing`, `useMicPitch`) see the same chunk cadence in either
- * transport. Smaller chunks lower latency but increase main-thread wakeups.
+ * Samples per chunk delivered to JS consumers (`SampleRing`, `useMicPitch`).
+ * Smaller chunks lower latency but increase main-thread wakeups.
  */
 const SAMPLE_CHUNK = 512;
 const DEFAULT_MONITOR_GAIN = 0.65;
@@ -88,9 +87,8 @@ const initialMonitorGain = (): number => {
 };
 
 /**
- * Updates the live monitor gain on an in-flight capture. Web mode applies the
- * config value locally because there is no server-side `cpal` monitor stream
- * to receive it through `save_config`.
+ * Updates the live monitor gain on an in-flight capture; the browser owns the
+ * monitor stream, so the value is applied locally.
  */
 export const setWebMicMonitorGain = (value: number): void => {
   const clamped = Math.min(Math.max(value, 0), MAX_MONITOR_GAIN);

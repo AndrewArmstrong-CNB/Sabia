@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
-import { clearAll, clearModels, clearVideos } from '@/bridge/cache';
+import { clearVideos } from '@/bridge/cache';
 import { t } from '@/i18n';
 import { CACHE_STATS } from '@/shared/query-keys';
 
@@ -28,7 +28,5 @@ export const useClearCache = () => {
 
   return {
     videos: clearCacheFactory(clearVideos),
-    models: clearCacheFactory(clearModels),
-    all: clearCacheFactory(clearAll),
   };
 };

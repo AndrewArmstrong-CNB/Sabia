@@ -1,14 +1,13 @@
 export const CONFIG = ['config'];
-export const ANALYZER_SETUP_REFRESH = ['analyzer-setup-refresh'];
 export const CACHE_STATS = ['cache-stats'];
 export const PROFILES = ['profiles'];
 export const PLAYBACK_QUEUE = ['playback-queue'];
+export const TV_SESSIONS = ['tv-sessions'];
 export const PLAYBACK_STATUS = ['playback-status'];
 export const PLAYBACK_PROGRESS = ['playback-progress'];
 export const PLAYBACK_OPTIONS = ['playback-options'];
 export const SONGS = ['songs'];
 export const SONGS_META = ['songs-meta'];
-export const ANALYSIS_QUEUE = ['analysis-queue'];
 export const MENU = ['menu'];
 export const UPDATER = ['updater'];
 export const LYRICS = ['lyrics'];

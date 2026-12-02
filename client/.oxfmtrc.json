@@ -8,14 +8,7 @@
   "jsxSingleQuote": false,
   "trailingComma": "all",
   "proseWrap": "preserve",
-  "ignorePatterns": [
-    "dist/**",
-    "node_modules/**",
-    "src/types/**",
-    "src-tauri/gen/**",
-    "pnpm-lock.yaml",
-    "**/*.tar.gz"
-  ],
+  "ignorePatterns": ["dist/**", "node_modules/**", "src/types/**", "pnpm-lock.yaml", "**/*.tar.gz"],
   "sortImports": {
     "groups": [
       ["side_effect_style", "side_effect"],

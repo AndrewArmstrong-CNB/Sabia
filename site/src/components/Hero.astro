@@ -3,7 +3,6 @@ import Video from "./Video.astro";
 import pkg from "../../package.json";
 
 const version = pkg.version;
-const base = "https://github.com/AndrewArmstrong-CNB/sabia/releases/latest/download";
 ---
 
 <section class="hero" id="download">
@@ -24,24 +23,8 @@ const base = "https://github.com/AndrewArmstrong-CNB/sabia/releases/latest/downl
           react to your voice.
         </p>
         <div class="download-options">
-          <details class="download-option" id="download-linux" data-platform="linux">
-            <summary>Download for Linux <span aria-hidden="true">↗</span></summary>
-            <div class="package-links">
-              <a href={`${base}/Sabia_${version}_amd64.deb`} target="_blank" rel="noopener noreferrer">.deb · x86_64</a>
-              <a href={`${base}/Sabia_${version}_arm64.deb`} target="_blank" rel="noopener noreferrer">.deb · ARM</a>
-              <a href={`${base}/Sabia-${version}-1.x86_64.rpm`} target="_blank" rel="noopener noreferrer">.rpm · x86_64</a>
-              <a href={`${base}/Sabia-${version}-1.aarch64.rpm`} target="_blank" rel="noopener noreferrer">.rpm · ARM</a>
-            </div>
-          </details>
-          <details class="download-option" id="download-windows" data-platform="windows">
-            <summary>Download for Windows <span aria-hidden="true">↗</span></summary>
-            <div class="package-links">
-              <a href={`${base}/Sabia_${version}_x64-setup.exe`} target="_blank" rel="noopener noreferrer">Installer (.exe)</a>
-              <a href={`${base}/Sabia_${version}_x64_en-US.msi`} target="_blank" rel="noopener noreferrer">MSI Installer</a>
-            </div>
-          </details>
-          <a class="download-option" id="download-macos" data-platform="macos" href="/docs/getting-started/">macOS <span aria-hidden="true">↗</span></a>
-          <a href="/docs/self-hosted/">Self-hosted web <span aria-hidden="true">↗</span></a>
+          <a class="is-detected" href="/docs/self-hosted/">Self-host on Linux <span aria-hidden="true">↗</span></a>
+          <a href="/docs/docker/">Run with Docker <span aria-hidden="true">↗</span></a>
         </div>
         <div class="hero-meta">
           <a href={`https://github.com/AndrewArmstrong-CNB/sabia/releases/tag/v${version}`} target="_blank" rel="noopener noreferrer">v{version} · free &amp; open source</a>
@@ -51,30 +34,6 @@ const base = "https://github.com/AndrewArmstrong-CNB/sabia/releases/latest/downl
     </div>
   </div>
 </section>
-
-<script>
-  const userAgent = navigator.userAgent;
-  const platform = /android|iphone|ipad|ipod|mobile/i.test(userAgent)
-    ? null
-    : /windows/i.test(userAgent)
-      ? "windows"
-      : /macintosh|mac os x/i.test(userAgent)
-        ? "macos"
-        : /linux/i.test(userAgent)
-          ? "linux"
-          : null;
-
-  const downloads = document.querySelector<HTMLElement>(".download-options");
-  const detected = [...(downloads?.children ?? [])].find(
-    (option) => option instanceof HTMLElement && option.dataset.platform === platform,
-  );
-
-  if (downloads && detected instanceof HTMLElement) {
-    downloads.prepend(detected);
-    detected.classList.add("is-detected");
-    document.querySelector<HTMLAnchorElement>(".nav-cta")?.setAttribute("href", `#${detected.id}`);
-  }
-</script>
 
 <style>
   .hero {

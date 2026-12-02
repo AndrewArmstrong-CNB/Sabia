@@ -9,8 +9,6 @@ coverage/
 .env
 .env.*
 !.env.example
-client/src-tauri/gen/
-client/src-tauri/icons/
 client/src/types/
 site/.astro/
 site/docs/book/

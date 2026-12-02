@@ -12,7 +12,7 @@ description: 'Security boundaries and karaoke-domain correctness'
 - Authenticate privileged or mutating endpoints and authorize each operation against its resource. Reverse-proxy authentication must be an explicit deployment contract, not an assumption.
 - Validate payload size, shape, identifiers, paths, URLs, byte ranges, media metadata, and analyzer messages before use. Canonicalize and constrain filesystem paths to approved roots; prevent traversal and symlink escape.
 - Constrain origins, CORS, WebSocket origins, and content types. Use secure cookie/token handling if browser authentication is added. Never place secrets in frontend bundles, URLs, logs, or persisted plaintext by default.
-- Tauri capabilities use least privilege. New commands, plugins, process access, filesystem scopes, remote origins, updater behavior, and CSP changes require explicit security review. Never construct shell commands from user input.
+- New commands, process access, filesystem scopes, remote origins, and CSP changes require explicit security review. Never construct shell commands from user input.
 - Keep CSP enabled and narrow for production. Scope development exceptions to development.
 - Dependencies, downloaded ML models, vendor binaries, Python environments, update artifacts, and build scripts are supply-chain boundaries. Verify integrity where supported, keep lockfiles, deny unknown Cargo sources, and audit advisories/licenses.
 - Treat Plex, Jellyfin, Navidrome, LRCLIB, Pixabay, and analyzer credentials/tokens as secrets. Redact them from logs, URLs shown to users, diagnostics, and errors.

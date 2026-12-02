@@ -34,7 +34,7 @@ Ships as a single binary. No manual installation of Python, ffmpeg, or ML models
 - **Sidebar Filters + Playlists** — combine search with artist, album, playlist, analysis-status, and lyric-source filters, and browse existing folder/Plex/Jellyfin/Navidrome playlists
 - **Playback Queue + Session Mode** — build a set list, manage what plays next, and keep the menu available while playback runs in a dedicated window or browser tab
 - **Custom Playback Layout** — place lyrics at the top, center, or bottom and left, center, or right; scale lyrics and the pitch graph independently from 50–250%
-- **Mic Monitoring + Setup Tests** — optional live mic monitoring with adjustable gain (0–200%), latency calibration, recording/playback testing, and Windows ASIO support
+- **Mic Monitoring + Setup Tests** — optional live mic monitoring with adjustable gain (0–200%), latency calibration, recording/playback testing
 - **Flexible Storage** — split cache, videos, models, and vendor tools into separate folders
 - **Gamepad + Touch Support** — full gamepad navigation and touch playback controls
 - **Self-Contained** — zero manual dependency setup

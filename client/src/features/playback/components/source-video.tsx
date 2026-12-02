@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { playbackAdapter } from '@/bridge/playback';
 import { useBackgroundLifecycle } from '@/features/playback/components/background-lifecycle-context';
@@ -17,26 +17,8 @@ type SourceVideoProps = {
 const playableSource = (path: string | undefined, src: string | null): src is string =>
   typeof path === 'string' && path !== '' && typeof src === 'string' && src !== '';
 
-function useMediaUrl(filePath: string): string | null {
-  const [media, setMedia] = useState<{ filePath: string; src: string } | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    void playbackAdapter.init().then(() => {
-      if (!cancelled) {
-        setMedia({ filePath, src: playbackAdapter.toMediaUrl(filePath) });
-      }
-      return undefined;
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [filePath]);
-
-  return media?.filePath === filePath ? media.src : null;
-}
+const useMediaUrl = (filePath: string): string | null =>
+  filePath === '' ? null : playbackAdapter.toMediaUrl(filePath);
 
 export const SourceVideo = ({ isActive }: SourceVideoProps) => {
   const { sourceVideoPath, sourceVideoTempoRatio } = usePlaybackThemeState();

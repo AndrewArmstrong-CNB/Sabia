@@ -158,11 +158,22 @@ export const appConfigSchema: z.ZodType<AppConfig> = z.object({
   lyrics_vertical_position: nullableString,
   lyrics_horizontal_position: nullableString,
   lyrics_scale: nullableNumber,
+  lyrics_style: z
+    .object({
+      font: z.string(),
+      sung_color: z.string(),
+      unsung_color: z.string(),
+      effect: z.string(),
+      transition: z.string(),
+      backdrop: z.boolean(),
+    })
+    .nullable(),
   pitch_graph_scale: nullableNumber,
   lyrics_romanization_mode: nullableString,
   separator: nullableString,
   asr_engine: nullableString,
   align_backend: nullableString,
+  lock_line_starts: nullableBoolean,
   vocal_detection_threshold_pct: nullableNumber,
   auto_analyze: nullableBoolean,
   auto_continue_queue: nullableBoolean,
@@ -241,6 +252,13 @@ export const songSchema: z.ZodType<Song> = z.object({
   usdx: usdxBundleSchema.nullable(),
   origin: songOriginSchema,
   no_stems: z.boolean(),
+  metadata_locks: z.object({
+    title: z.boolean(),
+    artist: z.boolean(),
+    album: z.boolean(),
+    genre: z.boolean(),
+    cover: z.boolean(),
+  }),
 });
 
 export const webBootstrapSchema = z.object({

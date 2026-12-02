@@ -13,10 +13,6 @@ import {
   PLAYBACK_SCALE_STEP,
   QUEUE_COUNTDOWN_MAX,
   SETTINGS_TABS,
-  VOCAL_THRESHOLD_MAX,
-  VOCAL_THRESHOLD_MIN,
-  VOCAL_THRESHOLD_STEP,
-  getAnalysisNav,
   getSettingsStops,
   type SettingsTab,
 } from '@/features/settings/components/constants';
@@ -49,7 +45,6 @@ type UseSettingsNavigationOptions = {
   containerRef: RefObject<HTMLDivElement | null>;
   enabled: boolean;
   tab: SettingsTab;
-  isParakeet: boolean;
   hasMultiChannelInput: boolean;
   micMonitorGain: number;
   micLatencySec: number;
@@ -57,7 +52,6 @@ type UseSettingsNavigationOptions = {
   queueCountdown: number;
   lyricsScale: number;
   pitchGraphScale: number;
-  vocalThresholdPct: number;
   onBack: () => void;
   onTabChange: (tab: SettingsTab) => void;
   onMicMonitorGainChange: (gain: number) => void;
@@ -66,14 +60,12 @@ type UseSettingsNavigationOptions = {
   onQueueCountdownChange: (seconds: number) => void;
   onLyricsScaleChange: (scale: number) => void;
   onPitchGraphScaleChange: (scale: number) => void;
-  onVocalThresholdChange: (pct: number) => void;
 };
 
 export function useSettingsNavigation({
   containerRef,
   enabled,
   tab,
-  isParakeet,
   hasMultiChannelInput,
   micMonitorGain,
   micLatencySec,
@@ -81,7 +73,6 @@ export function useSettingsNavigation({
   queueCountdown,
   lyricsScale,
   pitchGraphScale,
-  vocalThresholdPct,
   onBack,
   onTabChange,
   onMicMonitorGainChange,
@@ -90,11 +81,10 @@ export function useSettingsNavigation({
   onQueueCountdownChange,
   onLyricsScaleChange,
   onPitchGraphScaleChange,
-  onVocalThresholdChange,
 }: UseSettingsNavigationOptions) {
   const stops = useMemo(
-    () => getSettingsStops(tab, isParakeet, hasMultiChannelInput),
-    [hasMultiChannelInput, isParakeet, tab],
+    () => getSettingsStops(tab, hasMultiChannelInput),
+    [hasMultiChannelInput, tab],
   );
   const itemCount = useMemo(() => stops.reduce((sum, size) => sum + size, 0), [stops]);
   const footerSegment = stops.length - 1;
@@ -153,17 +143,6 @@ export function useSettingsNavigation({
         return false;
       };
 
-      const adjustAnalysis = (): boolean => {
-        if (segment !== getAnalysisNav(isParakeet).vocalThreshold) {
-          return false;
-        }
-        const delta = action.right ? VOCAL_THRESHOLD_STEP : -VOCAL_THRESHOLD_STEP;
-        onVocalThresholdChange(
-          Math.min(VOCAL_THRESHOLD_MAX, Math.max(VOCAL_THRESHOLD_MIN, vocalThresholdPct + delta)),
-        );
-        return true;
-      };
-
       if (segment === NAV.tabSegment && action.confirm) {
         onTabChange(SETTINGS_TABS[slot].value);
         return true;
@@ -176,7 +155,7 @@ export function useSettingsNavigation({
       if (tab === 'general') {
         return adjustGeneral();
       }
-      return tab === 'playback' ? adjustPlayback() : adjustAnalysis();
+      return adjustPlayback();
     },
   });
 

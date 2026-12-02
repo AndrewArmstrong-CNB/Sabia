@@ -3,35 +3,15 @@ title: Getting Started
 description: Install Sabiá and add your first songs.
 ---
 
-## Download
+## Install
 
-| Platform | Format                    | Architectures      |
-| -------- | ------------------------- | ------------------- |
-| Linux    | `.deb`, `.rpm` | x86_64, ARM (arm64) |
-| macOS    | `.dmg`                    | Apple Silicon, Intel |
-| Windows  | Installer `.exe`, `.msi` | x86_64 |
-
-<br />
-
-Download the latest version from the [Releases](https://github.com/AndrewArmstrong-CNB/sabia/releases) page.
+Sabiá runs as a web app on a machine you control. Install the server on Linux with the [self-hosted guide](/docs/self-hosted/), or run it in a container with [Docker](/docs/docker/), then open its address in any current browser on your computer, tablet, or phone.
 
 Supported audio formats: `.mp3`, `.flac`, `.ogg`, `.opus`, `.wav`, `.m4a`, `.aac`, `.wma`.
 
 Supported video formats: `.mp4`, `.mkv`, `.avi`, `.webm`, `.mov`, `.m4v`.
 
 UltraStar Deluxe songs (`.usdx`, plus `.txt` files whose contents look like USDX) are also picked up automatically and bypass the analyzer pipeline entirely. See [UltraStar Deluxe](/docs/usdx/) for the supported tags and folder layout.
-
-## macOS: Removing the Quarantine Flag
-
-macOS automatically adds a quarantine attribute to files downloaded from the internet. Since Sabiá is not signed with an Apple Developer ID, Gatekeeper will block it with a message like _"app is damaged and can't be opened"_ or _"Apple cannot check it for malicious software"_.
-
-To fix this, remove the quarantine attribute after moving the Sabiá.app to Applications:
-
-```bash
-xattr -cr /Applications/Sabiá.app
-```
-
-This tells macOS to clear (`-c`) all extended attributes recursively (`-r`) from the app bundle, which removes the `com.apple.quarantine` flag that triggers Gatekeeper. The app itself is safe — it's just not code-signed.
 
 ## First Launch
 
@@ -67,7 +47,7 @@ Songs you want to keep together with their prepared audio and lyrics can be pack
 
 Open the queue from the toolbar to see what is next, reorder or remove songs, start the queue in solo or multiplayer mode, or clear it. Key and tempo choices are stored with each queued song.
 
-Choose **Settings → Playback → Session mode** to open playback in a dedicated desktop window or browser tab while the menu remains available for queue management. The same settings page controls master volume, lyric placement, lyric romanization, and independent lyric and pitch-graph scaling with a live preview.
+Choose **Settings → Playback → Session mode** to open playback in a dedicated browser tab while the menu remains available for queue management. The same settings page controls master volume, lyric placement, lyric romanization, and independent lyric and pitch-graph scaling with a live preview.
 
 ## Analysis
 
@@ -88,24 +68,7 @@ Use the song-list actions menu to analyze songs, cancel active analysis, refresh
 
 ## Updating
 
-On **macOS** and **Windows**, Sabiá checks for new releases once at launch. When one is available:
-
-1. The sidebar avatar grows a small green dot.
-2. The **Update** entry in the sidebar dropdown menu also shows the badge and opens a dialog with the version, release date, and notes.
-3. Click **Install & Restart**. The signed bundle downloads (with a progress bar), installs, and the app relaunches.
-
-Platform notes:
-
-- **macOS**: the bundle is replaced in place and the app relaunches.
-- **Windows**: the installer runs in `passive` mode — a small progress window appears, the app exits, and it comes back automatically once the install finishes.
-
-### Linux
-
-The Linux build ships **without** the in-app updater. The **Update** entry is still in the sidebar menu, but instead of fetching a bundle it opens a dialog that explains this and gives you an **Open GitHub Releases** button. Pick the `.deb` or `.rpm` for your distro from the [Releases](https://github.com/AndrewArmstrong-CNB/sabia/releases) page and install it the usual way.
-
-There is no update badge on the sidebar avatar on Linux.
-
-If the macOS or Windows dialog reports an error, see [Troubleshooting → Updates](/docs/troubleshooting/#updates).
+Update the server, not the browser: re-run the installer for [self-hosted installs](/docs/self-hosted/#updating) or pull a new image for [Docker](/docs/docker/#updating). Your data stays in place.
 
 ## Force Re-setup
 

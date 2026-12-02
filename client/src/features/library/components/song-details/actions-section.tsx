@@ -3,22 +3,18 @@ import { Fragment } from 'react';
 import { toast } from 'sonner';
 
 import { exportSongNge } from '@/bridge/playback';
-import { useAnalysis } from '@/features/library/hooks/use-analysis';
+import { useRefreshMetadata } from '@/features/library/hooks/use-refresh-metadata';
 import { useDialog } from '@/features/menu/hooks/use-dialog';
 import { useProfiles } from '@/features/profiles/queries/use-profiles';
 import { t } from '@/i18n';
 import { Separator } from '@/shared/components/ui/separator';
 import type { Song } from '@/types/Song';
 
-import type { SongStatusInfo } from '../song/song-status';
 import { ActionItem } from './action-item';
 import { buildActionGroups } from './song-actions';
 
 type ActionsSectionProps = {
   song: Song;
-  status: SongStatusInfo;
-  analysisBusy: boolean;
-  supportsAnalysisActions: boolean;
 };
 
 const run =
@@ -34,27 +30,16 @@ const run =
     );
   };
 
-export const ActionsSection = ({
-  song,
-  status,
-  analysisBusy,
-  supportsAnalysisActions,
-}: ActionsSectionProps) => {
+export const ActionsSection = ({ song }: ActionsSectionProps) => {
   const { setMode } = useDialog();
-  const analysis = useAnalysis();
+  const { refreshMetadata } = useRefreshMetadata();
   const { data: profiles } = useProfiles();
   const hasScores = profiles?.scores.some((score) => score.song_hash === song.file_hash) ?? false;
 
   const onExport = async (): Promise<void> => {
     try {
-      const result = await exportSongNge(song.file_hash);
-      if (result?.delivery === 'filesystem') {
-        toast.success(t('library.songActions.exported', { title: song.title }), {
-          description: result.path,
-        });
-      } else if (result !== undefined) {
-        toast.success(t('library.songActions.exported', { title: song.title }));
-      }
+      await exportSongNge(song.file_hash);
+      toast.success(t('library.songActions.exported', { title: song.title }));
     } catch (error) {
       toast.error(
         t('library.songActions.exportFailed', {
@@ -66,12 +51,8 @@ export const ActionsSection = ({
 
   const groups = buildActionGroups({
     song,
-    status,
-    analysisBusy,
-    supportsAnalysisActions,
-    analysis,
-    onEditLyrics: () => setMode({ mode: 'edit-lyrics', song }),
-    onChangeLanguage: () => setMode({ mode: 'language', song }),
+    refreshMetadata,
+    onEditMetadata: () => setMode({ mode: 'edit-metadata', song }),
     onExport: () => {
       void onExport();
     },

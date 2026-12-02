@@ -95,7 +95,6 @@ async fn main() -> Result<(), String> {
     let state = AppState::new(
         commands,
         events,
-        app_core::RemoteControl::load(),
         server::RemoteAddress::new(args.bind, args.remote_url.clone()),
         data.is_some(),
         library.is_some(),

@@ -26,13 +26,7 @@
       "version": "19.1.0"
     }
   },
-  "ignorePatterns": [
-    "**/dist/**",
-    "**/node_modules/**",
-    "**/target/**",
-    "src/types/**",
-    "src-tauri/gen/**"
-  ],
+  "ignorePatterns": ["**/dist/**", "**/node_modules/**", "**/target/**", "src/types/**"],
   "rules": {
     "eslint/complexity": ["error", 10],
     "eslint/curly": ["error", "all"],
@@ -172,12 +166,6 @@
       "rules": {
         "import/no-unassigned-import": "off",
         "typescript/consistent-type-definitions": "off"
-      }
-    },
-    {
-      "files": ["src/bridge/microphone.tauri.ts"],
-      "rules": {
-        "unicorn/prefer-add-event-listener": "off"
       }
     },
     {

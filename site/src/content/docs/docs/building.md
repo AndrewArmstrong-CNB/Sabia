@@ -6,29 +6,31 @@ title: Building from Source
 
 | Tool | Version |
 |---|---|
-| Rust | 1.85+ (workspace uses edition 2024) |
-| Node.js | 20+ |
-| pnpm | latest |
-| Windows ASIO support | LLVM/Clang with `LIBCLANG_PATH`, Visual Studio C++ Build Tools, and the Steinberg ASIO SDK (set `CPAL_ASIO_DIR`) |
-| Linux only | `libwebkit2gtk-4.1-dev`, `libssl-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `libxdo-dev`, `libasound2-dev` |
+| Rust | 1.94.1 (pinned by `rust-toolchain.toml`) |
+| Node.js | 22.12+ |
+| pnpm | 11.2.2 |
+| Linux only | `libssl-dev` |
 
 ## Development
 
 ```bash
 git clone <repo-url> sabia
 cd sabia
-cargo desktop dev
+pnpm --dir client install --frozen-lockfile
+cargo run -p server
+pnpm --dir client dev
 ```
 
-This starts the Tauri development server with hot-reload for the React frontend.
+`cargo run -p server` starts the API on `http://localhost:8080`. `pnpm --dir client dev` serves the React frontend with hot reload on `http://localhost:1420` and proxies `/api`, `/media`, and `/ws` to the server.
 
 ## Release Build
 
 ```bash
-cargo desktop build
+pnpm --dir client build
+cargo build --release -p server
 ```
 
-Builds the production app bundle for your current platform using Tauri's bundler.
+The frontend bundle is embedded into the server binary, so build it first. The result is a single `target/release/server` executable.
 
 ## Re-running Setup
 

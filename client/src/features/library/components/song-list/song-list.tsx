@@ -1,8 +1,6 @@
 import { useCallback, useMemo, useState, type RefObject } from 'react';
 
 import type { PlaybackPlayer } from '@/bridge/playback-session';
-import { useAnalysis } from '@/features/library/hooks/use-analysis';
-import { useDialog } from '@/features/menu/hooks/use-dialog';
 import { useAddPlaybackQueueEntry } from '@/features/playback-queue/use-playback-queue';
 import { MultiplayerSetupDialog } from '@/features/playback/components/dialogs/multiplayer-setup';
 import { usePlaybackLauncher } from '@/features/playback/hooks/use-playback-launcher';
@@ -43,8 +41,6 @@ export const SongList = ({
   onSort,
 }: SongListProps) => {
   const { mutate: addToQueue, isLoading: addingToQueue } = useAddPlaybackQueueEntry();
-  const { enqueueOne } = useAnalysis();
-  const { setMode } = useDialog();
   const { launch, reserveTarget } = usePlaybackLauncher();
   const [multiplayerSong, setMultiplayerSong] = useState<Song | null>(null);
 
@@ -62,12 +58,10 @@ export const SongList = ({
       addingToQueue,
       onAddToQueue: (song, position) =>
         addToQueue({ song, tempo: song.tempo, keyOffset: song.key_offset, position }),
-      onAnalyze: (song) => void enqueueOne(song.file_hash),
       onPlay: play,
       onPlayMultiplayer: setMultiplayerSong,
-      onProvideLyrics: (song) => setMode({ mode: 'edit-lyrics', song }),
     }),
-    [addToQueue, addingToQueue, enqueueOne, play, setMode],
+    [addToQueue, addingToQueue, play],
   );
 
   if (songs.length === 0 && !loading) {

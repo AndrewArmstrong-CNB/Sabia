@@ -1,10 +1,11 @@
 import { z } from 'zod';
 
-import { invoke, isTauri } from './runtime';
+import { invoke } from './runtime';
 
 const remoteInfoSchema = z.object({
   url: z.string().nullable(),
   qrSvg: z.string().nullable(),
+  invite: z.string().nullable(),
 });
 
 export type RemoteInfo = z.infer<typeof remoteInfoSchema>;
@@ -17,15 +18,8 @@ const interfaceLanguageSchema = z.string().nullable();
 export const loadInterfaceLanguage = async (): Promise<string | null> =>
   interfaceLanguageSchema.parse(await invoke('load_interface_language'));
 
-/**
- * Describes the LAN queue link for this host. Tauri asks its own local server,
- * the self-hosted build asks the server it is already talking to.
- */
+/** Describes the LAN queue link served by the server this page is talking to. */
 export const loadRemoteInfo = async (): Promise<RemoteInfo> => {
-  if (isTauri) {
-    return parse(await invoke('remote_control_info'));
-  }
-
   const response = await fetch('/api/remote');
   if (!response.ok) {
     throw new Error(`HTTP ${response.status}`);

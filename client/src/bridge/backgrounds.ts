@@ -1,25 +1,13 @@
-import { open } from '@tauri-apps/plugin-dialog';
 import { z } from 'zod';
 
 import type { AppConfig } from '@/types/AppConfig';
 import type { CustomBackground } from '@/types/CustomBackground';
 
 import { playbackAdapter } from './playback';
-import { isTauri, invoke } from './runtime';
+import { invoke } from './runtime';
 import { appConfigSchema } from './schemas';
 
 const MAX_SHADER_BYTES = 256 * 1024;
-
-const BACKGROUND_FILTER = {
-  name: 'Supported backgrounds',
-  extensions: ['jpg', 'jpeg', 'png', 'webp', 'glsl', 'frag', 'fs', 'mp4', 'webm'],
-};
-
-export const usesNativeBackgroundPicker = isTauri;
-
-function fileName(path: string): string {
-  return path.split(/[\\/]/).at(-1) ?? path;
-}
 
 async function parseConfigResponse(response: Response): Promise<AppConfig> {
   if (!response.ok) {
@@ -29,30 +17,10 @@ async function parseConfigResponse(response: Response): Promise<AppConfig> {
   return appConfigSchema.parse(await response.json());
 }
 
-export async function pickCustomBackgroundFile(): Promise<
-  { path: string; name: string } | undefined
-> {
-  const path = await open({ multiple: false, filters: [BACKGROUND_FILTER] });
-  return typeof path === 'string' ? { path, name: fileName(path) } : undefined;
-}
-
 export async function importCustomBackgroundFile(input: {
   name: string;
   file?: File;
-  path?: string;
 }): Promise<AppConfig> {
-  if (isTauri) {
-    if (input.path === undefined || input.path === '') {
-      throw new Error('Choose a background file');
-    }
-    const value = await invoke('import_custom_background', {
-      path: input.path,
-      originalName: fileName(input.path),
-      name: input.name,
-    });
-    return appConfigSchema.parse(value);
-  }
-
   if (!input.file) {
     throw new Error('Choose a background file');
   }
@@ -86,7 +54,6 @@ export async function resolveCustomBackgroundUrl(background: CustomBackground): 
   }
   const value = await invoke('resolve_custom_background_path', { id: background.id });
   const path = z.string().parse(value);
-  await playbackAdapter.init();
   return playbackAdapter.toMediaUrl(path);
 }
 

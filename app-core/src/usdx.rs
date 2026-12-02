@@ -544,6 +544,7 @@ pub(crate) fn build_usdx_song(path: &Path, cache: &CacheDir) -> Result<Song, Sab
         usdx: Some(bundle),
         origin: crate::song::SongOrigin::LocalFile,
         no_stems: false,
+        metadata_locks: Default::default(),
     };
 
     Ok(song)

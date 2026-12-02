@@ -15,8 +15,6 @@ import {
 } from '@/shared/components/ui/select';
 import { cn } from '@/shared/utils/cn';
 
-import { NUMBER_PICKER_SIZE } from './constants';
-
 type SettingsSelectOption = { value: string; label: string; description?: string };
 
 type SettingsSelectProps = {
@@ -97,41 +95,6 @@ export function SettingsButtonGroup<T>({
           {t(option.label)}
         </Button>
       ))}
-    </ButtonGroup>
-  );
-}
-
-type NumberButtonGroupProps = {
-  name: string;
-  value: number;
-  segment: number;
-  getFocusClassName: (segment: number, slot?: number) => string;
-  onChange: (value: number) => void;
-};
-
-export function NumberButtonGroup({
-  name,
-  value,
-  segment,
-  getFocusClassName,
-  onChange,
-}: NumberButtonGroupProps) {
-  return (
-    <ButtonGroup className="scrollbar-hide w-full max-w-full items-center justify-start overflow-x-auto py-1 px-0.5">
-      {Array.from({ length: NUMBER_PICKER_SIZE }, (_, index) => {
-        const option = index + 1;
-
-        return (
-          <Button
-            key={`${name}-${option}`}
-            onClick={() => onChange(option)}
-            variant={value === option ? 'default' : 'outline'}
-            className={getFocusClassName(segment, index)}
-          >
-            {option}
-          </Button>
-        );
-      })}
     </ButtonGroup>
   );
 }

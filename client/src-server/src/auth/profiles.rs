@@ -64,9 +64,15 @@ impl Auth {
     }
 
     fn active_profile(&self, actor: Actor<'_>, owned: &[String]) -> Option<String> {
-        self.chosen_profile(actor)
-            .filter(|name| owned.contains(name))
-            .or_else(|| owned.first().cloned())
+        let chosen = self
+            .chosen_profile(actor)
+            .filter(|name| owned.contains(name));
+        // A paired phone has to say who it is; only the host falls back to a default.
+        if actor.phone.is_some() {
+            chosen
+        } else {
+            chosen.or_else(|| owned.first().cloned())
+        }
     }
 
     fn set_active(
@@ -195,6 +201,11 @@ impl Auth {
         let Value::Object(mut fields) = payload else {
             return payload;
         };
+        // A host screen such as an Apple TV may queue a song for nobody in particular by
+        // sending `addedBy: null`. Phones cannot: each one has to say who it is.
+        if actor.phone.is_none() && matches!(fields.get("addedBy"), Some(Value::Null)) {
+            return Value::Object(fields);
+        }
         let store = ProfileStore::load();
         let owned = self.owned_by(actor.user, &store);
         let suggested = fields

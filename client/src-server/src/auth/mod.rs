@@ -18,7 +18,7 @@ use axum::{
     Json,
 };
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
-use rand::{rngs::OsRng, RngCore};
+use rand::{rngs::OsRng, Rng, RngCore};
 use serde_json::json;
 use uuid::Uuid;
 use webauthn_rs::prelude::{PasskeyAuthentication, PasskeyRegistration, Url};
@@ -32,6 +32,8 @@ pub(crate) struct SessionUser {
     pub(crate) user: Uuid,
     /// Session token of a paired phone, which holds its own profile choice.
     pub(crate) phone: Option<String>,
+    /// Apple TV session a paired phone is bound to.
+    pub(crate) tv: Option<String>,
 }
 use store::Store;
 
@@ -113,6 +115,9 @@ enum Pending {
     TotpEnrollment(Uuid, String),
 }
 
+/// Who a pairing code signs in, the Apple TV session it joins, and when it expires.
+type Pairing = (Uuid, Option<String>, Instant);
+
 struct Session {
     user: Uuid,
     expires: Instant,
@@ -120,12 +125,14 @@ struct Session {
     remote: bool,
     /// Profile this phone chose from its owner's profiles.
     profile: Option<String>,
+    /// Apple TV session whose code paired this phone.
+    tv: Option<String>,
 }
 
 pub(crate) struct Auth {
     store: Mutex<Store>,
     sessions: Mutex<HashMap<String, Session>>,
-    pairings: Mutex<HashMap<String, (Uuid, Instant)>>,
+    pairings: Mutex<HashMap<String, Pairing>>,
     pending: Mutex<HashMap<String, (Pending, Instant)>>,
     failures: Mutex<HashMap<String, (u32, Instant)>>,
     last_totp_step: Mutex<HashMap<Uuid, u64>>,
@@ -146,6 +153,33 @@ fn random_token() -> String {
     let mut bytes = [0_u8; 32];
     OsRng.fill_bytes(&mut bytes);
     URL_SAFE_NO_PAD.encode(bytes)
+}
+
+/// Letters and digits without the look-alikes (0/O, 1/I/L), so a code read off a TV is typed correctly.
+const INVITE_ALPHABET: &[u8] = b"ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const INVITE_LENGTH: usize = 6;
+
+/// Pairing codes are six characters so a phone can type them when it cannot scan
+/// the QR: about 30 bits. Online guessing is capped by the pairing lockout and the
+/// code's short lifetime, not by the length alone.
+fn invite_word() -> String {
+    (0..INVITE_LENGTH)
+        .map(|_| char::from(INVITE_ALPHABET[OsRng.gen_range(0..INVITE_ALPHABET.len())]))
+        .collect()
+}
+
+/// Case, spaces, and hyphens do not matter when a person types the invite.
+fn normalize_invite(input: &str) -> String {
+    input
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_uppercase())
+        .collect()
+}
+
+/// The code is already short enough to read as one piece.
+pub(crate) fn display_invite(code: &str) -> String {
+    code.to_string()
 }
 
 fn constant_time_eq(left: &str, right: &str) -> bool {
@@ -289,34 +323,42 @@ impl Auth {
         self.read(|store| store.get(user).map(|u| (u.id, remote)))
     }
 
+    /// Apple TV session a paired phone is bound to.
+    fn session_tv(&self, headers: &HeaderMap) -> Option<String> {
+        let token = cookie(headers, COOKIE)?;
+        lock(&self.sessions).get(token)?.tv.clone()
+    }
+
     /// Only full sessions: account management never works from a paired phone.
     fn session_user(&self, headers: &HeaderMap) -> Option<Uuid> {
         self.session_of(headers)
             .and_then(|(user, remote)| (!remote).then_some(user))
     }
 
-    /// Code embedded in the phone QR. Several phones may scan the same one, so
-    /// it is reusable until it expires, and a fresh one replaces it as it ages.
-    pub(crate) fn pairing_code(&self, user: Uuid) -> String {
+    /// Code embedded in the phone QR and typeable as an invite. Several phones may scan the same one, so
+    /// it is reusable until it expires, and a fresh one replaces it as it ages. Each Apple TV gets its own.
+    pub(crate) fn pairing_code(&self, user: Uuid, tv: Option<&str>) -> String {
         let now = Instant::now();
         let mut pairings = lock(&self.pairings);
-        pairings.retain(|_, (_, expires)| *expires > now);
-        if let Some((code, _)) = pairings
-            .iter()
-            .find(|(_, (owner, expires))| *owner == user && *expires > now + PAIRING_REUSE_MIN)
-        {
+        pairings.retain(|_, (_, _, expires)| *expires > now);
+        if let Some((code, _)) = pairings.iter().find(|(_, (owner, scope, expires))| {
+            *owner == user && scope.as_deref() == tv && *expires > now + PAIRING_REUSE_MIN
+        }) {
             return code.clone();
         }
-        let code = random_token();
-        pairings.insert(code.clone(), (user, now + PAIRING_TTL));
+        let code = invite_word();
+        pairings.insert(
+            code.clone(),
+            (user, tv.map(str::to_string), now + PAIRING_TTL),
+        );
         code
     }
 
-    fn redeem_pairing(&self, code: &str) -> Option<Uuid> {
-        let (user, expires) = *lock(&self.pairings).get(code)?;
+    fn redeem_pairing(&self, code: &str) -> Option<(Uuid, Option<String>)> {
+        let (user, tv, expires) = lock(&self.pairings).get(&normalize_invite(code))?.clone();
         (expires > Instant::now())
-            .then_some(user)
-            .filter(|user| self.read(|store| store.get(*user).is_some()))
+            .then_some((user, tv))
+            .filter(|(user, _)| self.read(|store| store.get(*user).is_some()))
     }
 
     pub(crate) fn public_base(&self) -> Option<String> {
@@ -329,6 +371,7 @@ impl Auth {
         &self,
         user: Uuid,
         remote: bool,
+        tv: Option<String>,
         headers: &HeaderMap,
         peer: IpAddr,
     ) -> Response {
@@ -349,6 +392,7 @@ impl Auth {
                     expires: now + ttl,
                     remote,
                     profile: None,
+                    tv,
                 },
             );
         }
@@ -474,7 +518,10 @@ pub(crate) async fn require_session(
     let phone = remote
         .then(|| cookie(request.headers(), COOKIE).map(str::to_string))
         .flatten();
-    request.extensions_mut().insert(SessionUser { user, phone });
+    let tv = remote.then(|| auth.session_tv(request.headers())).flatten();
+    request
+        .extensions_mut()
+        .insert(SessionUser { user, phone, tv });
     next.run(request).await
 }
 
@@ -483,7 +530,7 @@ pub(crate) async fn require_session(
 const PHONE_PROFILE_COMMANDS: &[&str] = &["switch_profile", "create_profile"];
 
 /// What a QR-paired phone may reach: the queue commands, album art, and the
-/// live socket, the same surface the desktop's LAN listener exposes.
+/// live socket.
 fn remote_allowed(path: &str) -> bool {
     match path.strip_prefix("/api/cmd/") {
         Some(name) => REMOTE_COMMANDS.contains(&name) || PHONE_PROFILE_COMMANDS.contains(&name),
@@ -515,7 +562,15 @@ pub(crate) fn scope_command(
         }));
     }
     if name == "add_playback_queue_entry" {
-        return Ok(auth.stamp_queue_entry(actor, payload));
+        let stamped = auth.stamp_queue_entry(actor, payload);
+        if actor.phone.is_some()
+            && matches!(stamped.get("addedBy"), None | Some(serde_json::Value::Null))
+        {
+            return Err(Box::new(
+                (StatusCode::CONFLICT, "choose a profile first").into_response(),
+            ));
+        }
+        return Ok(stamped);
     }
     Ok(payload)
 }

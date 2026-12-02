@@ -50,7 +50,7 @@ pub struct ScanContext<'a> {
 }
 
 /// Source-agnostic streaming response, returned by `MediaSource::open_remote_stream`
-/// and proxied verbatim by `media_server`. Lives here (not in any single
+/// and proxied verbatim by the web server. Lives here (not in any single
 /// source impl) so Navidrome / Subsonic / etc. can build one without
 /// depending on the Jellyfin module.
 pub struct StreamResponse {
@@ -104,12 +104,14 @@ pub trait MediaSource: Send + Sync {
 }
 
 pub(crate) fn apply_refreshed_metadata(song: &mut Song, refreshed: Song) {
-    song.title = refreshed.title;
-    song.artist = refreshed.artist;
-    song.album = refreshed.album;
-    song.genre = refreshed.genre;
+    song.apply_source_metadata(
+        refreshed.title,
+        refreshed.artist,
+        refreshed.album,
+        refreshed.genre,
+        refreshed.album_art_path,
+    );
     song.duration_secs = refreshed.duration_secs;
-    song.album_art_path = refreshed.album_art_path;
     song.is_video = refreshed.is_video;
     song.origin = refreshed.origin;
 }

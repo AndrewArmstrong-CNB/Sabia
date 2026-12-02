@@ -4,8 +4,7 @@
  * radians 0..2pi angle, and `wave` is the downsampled time-domain waveform
  * for the oscilloscope shader.
  *
- * 1:1 port of the former Rust `ReactiveAnalyzer` so desktop and web share a
- * single DSP implementation. Runs on the main thread; for ~16ms cadence and
+ * Runs on the main thread; for ~16ms cadence and
  * 1024-point FFT the cost is negligible.
  */
 

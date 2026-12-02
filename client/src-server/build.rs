@@ -1,6 +1,6 @@
-//! `rust-embed` needs `../dist/` to exist at compile time, and the desktop app
-//! depends on this crate, so a checkout without a frontend build used to break
-//! every `cargo build`/`tauri dev` before a single line of Rust was at fault.
+//! `rust-embed` needs `../dist/` to exist at compile time, so a checkout without
+//! a frontend build used to break every `cargo build` before a single line of
+//! Rust was at fault.
 //!
 //! A debug build only needs the folder to be there: the static handler already
 //! reports a missing bundle at runtime, so an empty directory is enough. Release

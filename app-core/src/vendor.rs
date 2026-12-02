@@ -87,10 +87,25 @@ fn ready_marker() -> PathBuf {
     vendor_dir().join(".ready")
 }
 
+/// macOS 26 and later refuse the scipy wheels that exist for Python 3.10, so the
+/// Mac environment uses a newer Python that gets fixed scipy builds.
+const PYTHON_VERSION: &str = if cfg!(target_os = "macos") {
+    "3.12"
+} else {
+    "3.10"
+};
+
+/// An environment built with another Python (an older install) has to be rebuilt.
+fn venv_matches_python() -> bool {
+    std::fs::read_to_string(vendor_dir().join("venv").join("pyvenv.cfg"))
+        .is_ok_and(|config| config.contains(&format!("= {PYTHON_VERSION}.")))
+}
+
 pub fn is_ready() -> bool {
     ready_marker().is_file()
         && ffmpeg_path().is_file()
         && python_path().is_file()
+        && venv_matches_python()
         && analyzer_dir().join("analyze.py").is_file()
 }
 
@@ -146,7 +161,6 @@ fn migrate_cache_data_to_targets(targets: &CachePaths) -> Result<(), String> {
 pub fn run_vendor_setup(
     folders: SetupFolders,
     mut on_progress: impl FnMut(SetupProgress) + Send,
-    mut on_data_migrated: impl FnMut(&Path) -> Result<(), String>,
 ) -> Result<(), String> {
     let mut emit = |step: SetupStep, percent: usize, action: String| {
         on_progress(SetupProgress {
@@ -180,7 +194,6 @@ pub fn run_vendor_setup(
                 "Migrating app data...".to_string(),
             );
             let new_path = change_app_data_path(target)?;
-            on_data_migrated(&new_path)?;
             emit(
                 SetupStep::MigrateData,
                 18,
@@ -227,7 +240,7 @@ pub fn run_vendor_setup(
     emit(
         SetupStep::Python,
         46,
-        "Installing python3.10 via uv...".to_string(),
+        format!("Installing python{PYTHON_VERSION} via uv..."),
     );
     step_install_python()?;
 
@@ -239,7 +252,7 @@ pub fn run_vendor_setup(
         70,
         "Installing python dependencies...".to_string(),
     );
-    step_install_packages()?;
+    step_install_packages(&mut |line| emit(SetupStep::Dependencies, 70, line.to_string()))?;
 
     emit(
         SetupStep::ExtractScripts,
@@ -415,9 +428,53 @@ pub fn step_download_ffmpeg() -> Result<(), String> {
     })();
 
     let _ = std::fs::remove_dir_all(&tmp_dir);
-    result?;
+    if let Err(error) = result {
+        // The download host may refuse (rate limits) or be down; an ffmpeg already installed here does the same job.
+        let system = system_ffmpeg().ok_or(error)?;
+        link_or_copy(&system, &dest)?;
+    }
 
     Ok(())
+}
+
+/// An ffmpeg that already works on this computer, found on `PATH` or in the usual install folders.
+fn system_ffmpeg() -> Option<PathBuf> {
+    let name = if cfg!(windows) {
+        "ffmpeg.exe"
+    } else {
+        "ffmpeg"
+    };
+    let mut folders: Vec<PathBuf> = std::env::var_os("PATH")
+        .map(|path| std::env::split_paths(&path).collect())
+        .unwrap_or_default();
+    // A desktop app opened from the Finder does not inherit the shell's `PATH`.
+    if cfg!(target_os = "macos") {
+        folders.extend(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from));
+    }
+    folders
+        .into_iter()
+        .map(|folder| folder.join(name))
+        .find(|candidate| {
+            candidate.is_file()
+                && silent_command(candidate)
+                    .arg("-version")
+                    .output()
+                    .is_ok_and(|output| output.status.success())
+        })
+}
+
+/// Points at the installed binary so package-manager upgrades keep working; copies where links are not available.
+fn link_or_copy(source: &Path, dest: &Path) -> Result<(), String> {
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(source, dest).map_err(|e| format!("Failed to link ffmpeg: {e}"))
+    }
+    #[cfg(not(unix))]
+    {
+        std::fs::copy(source, dest)
+            .map(|_| ())
+            .map_err(|e| format!("Failed to copy ffmpeg: {e}"))
+    }
 }
 
 // ─── Step 2: Download uv ────────────────────────────────────────────
@@ -489,7 +546,7 @@ pub fn step_install_python() -> Result<(), String> {
     }
 
     let output = silent_command(uv_path())
-        .args(["python", "install", "3.10", "--install-dir"])
+        .args(["python", "install", PYTHON_VERSION, "--install-dir"])
         .arg(&python_dir)
         .output()
         .map_err(|e| format!("Failed to run uv: {e}"))?;
@@ -507,16 +564,16 @@ fn has_python_in(dir: &PathBuf) -> bool {
         return false;
     }
     let target = if cfg!(windows) {
-        "python.exe"
+        "python.exe".to_string()
     } else {
-        "python3.10"
+        format!("python{PYTHON_VERSION}")
     };
     for entry in walkdir::WalkDir::new(dir)
         .max_depth(5)
         .into_iter()
         .flatten()
     {
-        if entry.file_type().is_file() && entry.file_name().to_string_lossy() == target {
+        if entry.file_type().is_file() && entry.file_name().to_string_lossy() == target.as_str() {
             return true;
         }
     }
@@ -528,16 +585,16 @@ fn has_python_in(dir: &PathBuf) -> bool {
 fn find_installed_python() -> Option<PathBuf> {
     let python_dir = vendor_dir().join("python");
     let target = if cfg!(windows) {
-        "python.exe"
+        "python.exe".to_string()
     } else {
-        "python3.10"
+        format!("python{PYTHON_VERSION}")
     };
     for entry in walkdir::WalkDir::new(&python_dir)
         .max_depth(5)
         .into_iter()
         .flatten()
     {
-        if entry.file_type().is_file() && entry.file_name().to_string_lossy() == target {
+        if entry.file_type().is_file() && entry.file_name().to_string_lossy() == target.as_str() {
             return Some(entry.into_path());
         }
     }
@@ -619,6 +676,11 @@ fn detect_gpu() -> GpuInfo {
     }
 }
 
+/// The processor the AI will run on: `cuda` (NVIDIA), `mps` (Apple silicon) or `cpu`.
+pub fn accelerator() -> &'static str {
+    detect_gpu().device
+}
+
 #[cfg(not(target_os = "macos"))]
 fn nvidia_smi_path() -> Option<&'static str> {
     let ok = silent_command("nvidia-smi")
@@ -658,7 +720,62 @@ fn query_cuda_index(nvidia_smi: &str) -> &'static str {
     }
 }
 
-pub fn step_install_packages() -> Result<(), String> {
+/// Runs a command, handing each line it prints to `on_line` as it appears so a
+/// long install never looks frozen. On failure the last lines are the error.
+fn run_logged(mut command: Command, on_line: &mut dyn FnMut(&str)) -> Result<(), String> {
+    use std::collections::VecDeque;
+    use std::io::{BufRead, BufReader};
+    use std::process::Stdio;
+
+    const KEPT_LINES: usize = 40;
+
+    let mut child = command
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("could not start: {e}"))?;
+
+    let (sender, receiver) = std::sync::mpsc::channel::<String>();
+    let mut readers = Vec::new();
+    if let Some(output) = child.stdout.take() {
+        let sender = sender.clone();
+        readers.push(std::thread::spawn(move || {
+            for line in BufReader::new(output).lines().map_while(Result::ok) {
+                let _ = sender.send(line);
+            }
+        }));
+    }
+    if let Some(output) = child.stderr.take() {
+        let sender = sender.clone();
+        readers.push(std::thread::spawn(move || {
+            for line in BufReader::new(output).lines().map_while(Result::ok) {
+                let _ = sender.send(line);
+            }
+        }));
+    }
+    drop(sender);
+
+    let mut tail = VecDeque::new();
+    for line in receiver {
+        on_line(&line);
+        tail.push_back(line);
+        if tail.len() > KEPT_LINES {
+            tail.pop_front();
+        }
+    }
+    for reader in readers {
+        let _ = reader.join();
+    }
+
+    let status = child.wait().map_err(|e| e.to_string())?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(Vec::from(tail).join("\n"))
+    }
+}
+
+pub fn step_install_packages(on_line: &mut dyn FnMut(&str)) -> Result<(), String> {
     let gpu = detect_gpu();
 
     let uv = uv_path();
@@ -674,15 +791,11 @@ pub fn step_install_packages() -> Result<(), String> {
         ("audio-separator>=0.25", "whisperx>=3.8.7rc1")
     };
 
-    let cython_out = silent_command(&uv)
+    let mut build_deps = silent_command(&uv);
+    build_deps
         .args(["pip", "install", "cython", "setuptools", "--python"])
-        .arg(&py)
-        .output()
-        .map_err(|e| format!("Failed to install build deps: {e}"))?;
-    if !cython_out.status.success() {
-        let stderr = String::from_utf8_lossy(&cython_out.stderr);
-        return Err(format!("Build deps install failed: {stderr}"));
-    }
+        .arg(&py);
+    run_logged(build_deps, on_line).map_err(|e| format!("Build deps install failed: {e}"))?;
 
     let mut pkg_args: Vec<&str> = vec![
         "pip",
@@ -693,6 +806,8 @@ pub fn step_install_packages() -> Result<(), String> {
         "huggingface_hub>=0.27.0",
         "transformers>=5.13.0",
         audio_sep_pkg,
+        // audio-separator imports it, but current librosa releases no longer pull it in.
+        "audioread>=2.1.9",
         "onnx-asr>=0.5.0",
         "onnxruntime>=1.17",
         "fugashi[unidic-lite]>=1.3",
@@ -714,15 +829,9 @@ pub fn step_install_packages() -> Result<(), String> {
     pkg_args.push("--python");
     pkg_args.push(&py_str);
 
-    let output = silent_command(&uv)
-        .args(&pkg_args)
-        .output()
-        .map_err(|e| format!("Failed to run uv pip install: {e}"))?;
-
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(format!("Package install failed: {stderr}"));
-    }
+    let mut install = silent_command(&uv);
+    install.args(&pkg_args);
+    run_logged(install, on_line).map_err(|e| format!("Package install failed: {e}"))?;
 
     if gpu.device == "cuda" {
         let torch_args: Vec<&str> = vec![
@@ -743,15 +852,9 @@ pub fn step_install_packages() -> Result<(), String> {
             index,
         ];
 
-        let output = silent_command(&uv)
-            .args(&torch_args)
-            .output()
-            .map_err(|e| format!("Failed to install CUDA PyTorch: {e}"))?;
-
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(format!("CUDA PyTorch install failed: {stderr}"));
-        }
+        let mut install = silent_command(&uv);
+        install.args(&torch_args);
+        run_logged(install, on_line).map_err(|e| format!("CUDA PyTorch install failed: {e}"))?;
 
         let nemo_args: Vec<&str> = vec![
             "pip",
@@ -761,15 +864,9 @@ pub fn step_install_packages() -> Result<(), String> {
             &py_str,
         ];
 
-        let output = silent_command(&uv)
-            .args(&nemo_args)
-            .output()
-            .map_err(|e| format!("Failed to install NeMo: {e}"))?;
-
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(format!("NeMo install failed: {stderr}"));
-        }
+        let mut install = silent_command(&uv);
+        install.args(&nemo_args);
+        run_logged(install, on_line).map_err(|e| format!("NeMo install failed: {e}"))?;
 
         // `faster-whisper` pulls the CPU `onnxruntime` wheel and
         // `audio-separator[gpu]` pulls `onnxruntime-gpu`; both install under
@@ -788,15 +885,10 @@ pub fn step_install_packages() -> Result<(), String> {
             &py_str,
         ];
 
-        let output = silent_command(&uv)
-            .args(&ort_args)
-            .output()
-            .map_err(|e| format!("Failed to reinstall onnxruntime-gpu: {e}"))?;
-
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(format!("onnxruntime-gpu reinstall failed: {stderr}"));
-        }
+        let mut install = silent_command(&uv);
+        install.args(&ort_args);
+        run_logged(install, on_line)
+            .map_err(|e| format!("onnxruntime-gpu reinstall failed: {e}"))?;
     }
 
     Ok(())

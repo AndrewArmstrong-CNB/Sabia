@@ -487,14 +487,6 @@ function hudPositionClass(position: PlaybackHudPosition): string {
     : 'top-[4.25rem] items-start md:top-3';
 }
 
-function windowControlsOffsetClass(position: PlaybackHudPosition, windowControls: boolean): string {
-  return windowControls && position === 'top' ? 'md:pt-9' : '';
-}
-
-function creditPositionClass(position: PlaybackHudPosition, windowControls: boolean): string {
-  return windowControls && position === 'bottom' ? 'top-12' : notePositionClass(position);
-}
-
 const scoreTextClass = (score: number | null): string =>
   `text-sm md:text-base ${score !== null && score !== 0 ? 'text-white' : 'text-white/50'}`;
 
@@ -546,16 +538,9 @@ type PlaybackHudProps = {
   artist: string;
   config: AppConfig | null;
   position?: PlaybackHudPosition;
-  windowControls?: boolean;
 };
 
-function PlaybackHudImpl({
-  title,
-  artist,
-  config,
-  position = 'top',
-  windowControls = false,
-}: PlaybackHudProps) {
+function PlaybackHudImpl({ title, artist, config, position = 'top' }: PlaybackHudProps) {
   useTranslation();
   const { duration, guideAvailable, paused } = usePlaybackTransportState();
   const { subscribe, getCurrentTime, handlePause, handleContinue } = usePlaybackTransportActions();
@@ -621,7 +606,6 @@ function PlaybackHudImpl({
   }, [subscribe, getCurrentTime, firstSegmentStart, introSkipLeadSec, lastSegmentEnd, segments]);
 
   const hudPosition = hudPositionClass(position);
-  const rightHudOffset = windowControlsOffsetClass(position, windowControls);
   const rightHudFlowClass = position === 'bottom' ? 'flex-col-reverse' : 'flex-col';
   const skipButtonsClass = position === 'bottom' ? 'mb-2' : 'mt-2';
 
@@ -663,7 +647,7 @@ function PlaybackHudImpl({
           </div>
         </div>
 
-        <div className={`flex min-w-0 items-end ${rightHudFlowClass} ${rightHudOffset}`}>
+        <div className={`flex min-w-0 items-end ${rightHudFlowClass}`}>
           <div className={`flex ${rightHudFlowClass}`}>
             {multiplayer ? (
               <MultiplayerScores players={players} />
@@ -696,9 +680,7 @@ function PlaybackHudImpl({
       </div>
 
       {showPixabayCredit && (
-        <p
-          className={`${NOTE_BASE_CLASS} ${creditPositionClass(position, windowControls)} right-4`}
-        >
+        <p className={`${NOTE_BASE_CLASS} ${notePositionClass(position)} right-4`}>
           {t('playback.playbackHud.videosByPixabay')}
         </p>
       )}

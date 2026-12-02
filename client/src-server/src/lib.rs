@@ -1,4 +1,3 @@
-#[cfg(feature = "auth")]
 mod auth;
 mod backgrounds;
 mod bootstrap;
@@ -9,9 +8,9 @@ mod media;
 mod remote;
 mod state;
 mod static_files;
+mod tv;
 mod ws;
 
-#[cfg(feature = "auth")]
 pub use auth::AuthConfig;
 pub use events::EventBus;
 pub use state::{AppState, RemoteAddress};
@@ -24,10 +23,6 @@ use axum::{
 };
 
 /// Full self-hosted surface: every command, media, and the embedded frontend.
-///
-/// The desktop adapter does not mount this router — it only mounts the remote
-/// (LAN) surface built in [`remote_router`], so no phone can reach `/api/cmd`
-/// for commands the queue page does not need.
 pub fn router(state: AppState) -> Router {
     let body_limit = app_core::MAX_BACKGROUND_UPLOAD_BYTES as usize + 64 * 1024;
 
@@ -41,30 +36,16 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/asset", get(media::handle_asset))
         .route("/media/:hash/:kind", get(media::handle_hashed))
+        .route("/api/tv", get(tv::handle_list))
+        .route("/api/tv/heartbeat", post(tv::handle_heartbeat))
         .route("/ws", any(ws::handle_upgrade));
 
     let app = auth_routes(protect(protected, &state), &state);
 
-    app.fallback(static_files::handle).with_state(state)
-}
-
-/// LAN phone surface: the queue page plus the handful of commands it needs.
-/// Every request must carry the pairing token as a cookie, header, or `?t=`.
-pub fn remote_router(state: AppState) -> Router {
-    Router::new()
-        .route("/", get(|| async { axum::response::Redirect::to("/q") }))
-        .route("/api/cmd/:name", post(commands::handle_remote_cmd))
-        .route("/api/asset", get(media::handle_remote_asset))
-        .route("/ws", any(ws::handle_upgrade))
-        .fallback(static_files::handle)
-        .layer(middleware::from_fn_with_state(
-            state.clone(),
-            remote::require_token,
-        ))
+    app.fallback_service(static_files::service())
         .with_state(state)
 }
 
-#[cfg(feature = "auth")]
 fn protect(routes: Router<AppState>, state: &AppState) -> Router<AppState> {
     routes.route_layer(middleware::from_fn_with_state(
         state.clone(),
@@ -72,12 +53,6 @@ fn protect(routes: Router<AppState>, state: &AppState) -> Router<AppState> {
     ))
 }
 
-#[cfg(not(feature = "auth"))]
-fn protect(routes: Router<AppState>, _state: &AppState) -> Router<AppState> {
-    routes
-}
-
-#[cfg(feature = "auth")]
 fn auth_routes(app: Router<AppState>, state: &AppState) -> Router<AppState> {
     let app = app.route("/api/auth/status", get(auth::status));
 
@@ -88,25 +63,19 @@ fn auth_routes(app: Router<AppState>, state: &AppState) -> Router<AppState> {
     }
 }
 
-#[cfg(not(feature = "auth"))]
-fn auth_routes(app: Router<AppState>, _state: &AppState) -> Router<AppState> {
-    app.route(
-        "/api/auth/status",
-        get(|| async { Json(serde_json::json!({ "enabled": false })) }),
-    )
-}
-
 /// Self-hosted answers from the request that asked, so a phone gets an address
 /// it can actually resolve. Signed-in users get a link that pairs the phone.
 async fn handle_remote_info(
     axum::extract::State(state): axum::extract::State<AppState>,
-    #[cfg(feature = "auth")] session: Option<axum::Extension<auth::SessionUser>>,
+    session: Option<axum::Extension<auth::SessionUser>>,
     headers: axum::http::HeaderMap,
 ) -> Json<app_core::RemoteInfo> {
-    #[cfg(feature = "auth")]
+    let scope = tv::requested_scope(session.as_ref().map(|session| &session.0), &headers)
+        .filter(|id| state.tv_exists(id));
+
     if let Some(axum::Extension(session)) = session {
-        return Json(state.remote_info_for_user(&headers, session.user));
+        return Json(state.remote_info_for_user(&headers, session.user, scope.as_deref()));
     }
 
-    Json(state.remote_info_for(&headers))
+    Json(state.remote_info_for(&headers, scope.as_deref()))
 }

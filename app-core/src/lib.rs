@@ -8,7 +8,9 @@ mod library_menu;
 mod library_model;
 mod lrc;
 mod lyrics;
-pub mod media_server;
+mod lyricsfile;
+pub mod media_roots;
+mod metadata_lookup;
 pub mod nge_format;
 mod playback;
 mod playback_queue;
@@ -18,6 +20,7 @@ mod remote_control;
 mod scanner;
 mod secret;
 mod song;
+mod song_edit;
 mod song_export;
 mod source;
 mod usdx;
@@ -25,8 +28,9 @@ mod vendor;
 mod vendor_scripts;
 
 pub use analyzer::{
-    AnalysisQueue, cancel_analysis, delete_cache, enqueue, realign, reanalyze_force_transcribe,
-    reanalyze_full, reanalyze_transcript, refresh_metadata, shutdown_server,
+    AnalysisQueue, ProcessOutcome, cancel_analysis, delete_cache, enqueue, process_with_lyrics,
+    realign, reanalyze_force_transcribe, reanalyze_full, reanalyze_transcript, refresh_metadata,
+    separate_stems, shutdown_server,
 };
 pub use backgrounds::{
     BackgroundSelection, CustomBackground, CustomBackgroundKind, CustomBackgroundSource,
@@ -39,19 +43,21 @@ pub use cache::{
     clear_videos, default_sabia_dir, normalized_target_path, sabia_dir, same_path,
     set_default_data_path,
 };
-pub use config::{AppConfig, LibrarySource, WindowState};
+pub use config::{AppConfig, LibrarySource};
 pub use library_db::{init_library, library_db_path};
 pub use library_menu::{LibraryMenuItem, LibraryMenuItems, load_library_menu_items};
 pub use library_model::{
     LibraryMenuFilters, LoadSongsParams, SongSort, SongSortColumn, SongTarget, SongsMeta,
     SongsStore, SortDirection,
 };
+pub use lrc::{LrcSegment as TranscriptSegment, LrcWord as TranscriptWord};
 pub use lyrics::{
     LineWindow, LrclibCandidate, LyricsFile, SidecarLrc, SidecarLrcKind, align_lrc_lyrics,
-    apply_timed_lyrics, load_lyrics_file, load_sidecar_lrc, provide_lrc, save_lyrics_and_realign,
-    search_lrclib_for_hash,
+    apply_timed_lyrics, apply_transcript_segments, load_lyrics_file, load_sidecar_lrc, provide_lrc,
+    save_lyrics_and_realign, search_lrclib_for_hash,
 };
-pub use media_server::{MediaEndpoint, local_media_roots};
+pub use media_roots::local_media_roots;
+pub use metadata_lookup::{MetadataCandidate, fetch_cover_jpeg, lookup_metadata};
 pub use playback::{
     AudioPaths, PixabayVideoDownloaded, ShiftDone, ShiftResult, StemsReady,
     download_pixabay_videos, ensure_mp3_stems, ensure_mp3_stems_ready_payload,
@@ -62,9 +68,10 @@ pub use playback::{
 pub use playback_queue::{PlaybackQueue, PlaybackQueueEntry};
 pub use playback_session::{PlaybackPlayer, PlaybackSession, PlaybackSessionStore};
 pub use profile::ProfileStore;
-pub use remote_control::{REMOTE_PORT, RemoteControl, RemoteInfo, lan_base, lan_ip};
+pub use remote_control::{RemoteInfo, lan_ip};
 pub use scanner::{CacheReconcileSummary, reconcile_cache, start_scan};
 pub use song::{Song, SongOrigin};
+pub use song_edit::{CoverEdit, SongMetadataEdit, update_song_metadata};
 pub use song_export::{export_song_nge, exports_dir};
 pub use source::{
     JellyfinAuth, JellyfinSource, MediaSource, NavidromeAuth, NavidromeSource, PlexAuth,
@@ -84,7 +91,7 @@ pub use source::{
     },
 };
 pub use vendor::{
-    SetupFolders, SetupProgress, SetupStep, clear_vendor_dir, is_ready, mark_ready,
+    SetupFolders, SetupProgress, SetupStep, accelerator, clear_vendor_dir, is_ready, mark_ready,
     refresh_analyzer_scripts_if_ready, resolve_data_path_input, run_vendor_setup, step_create_venv,
     step_download_ffmpeg, step_download_uv, step_extract_scripts, step_install_packages,
     step_install_python,

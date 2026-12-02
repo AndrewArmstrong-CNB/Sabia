@@ -170,6 +170,25 @@ impl LibrarySource {
     }
 }
 
+/// How lyrics are drawn during playback. Values are interpreted and
+/// sanitised by the client; unknown fonts, effects, or colors fall back to
+/// the default look.
+#[derive(Debug, Clone, Serialize, Deserialize, TS, PartialEq, Eq)]
+#[ts(export)]
+pub struct LyricsStyle {
+    pub font: String,
+    /// `#rrggbb` color of words already sung.
+    pub sung_color: String,
+    /// `#rrggbb` color of words still to sing.
+    pub unsung_color: String,
+    pub effect: String,
+    /// How a new line enters; empty (older configs) means the default.
+    #[serde(default)]
+    pub transition: String,
+    /// Dark panel behind the lyrics.
+    pub backdrop: bool,
+}
+
 pub(crate) const ANALYZER_SETUP_REFRESH_VERSION: u32 = 1;
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -194,12 +213,6 @@ pub struct AppConfig {
     #[serde(default)]
     pub queue_countdown_sec: Option<u8>,
     pub fullscreen: Option<bool>,
-    #[serde(default)]
-    #[ts(skip)]
-    pub desktop_window: WindowState,
-    #[serde(default)]
-    #[ts(skip)]
-    pub playback_window: WindowState,
     pub playback_mode: Option<String>,
     pub dark_mode: Option<bool>,
     pub mic_active: Option<bool>,
@@ -222,11 +235,16 @@ pub struct AppConfig {
     pub lyrics_vertical_position: Option<String>,
     pub lyrics_horizontal_position: Option<String>,
     pub lyrics_scale: Option<f64>,
+    #[serde(default)]
+    pub lyrics_style: Option<LyricsStyle>,
     pub pitch_graph_scale: Option<f64>,
     pub lyrics_romanization_mode: Option<String>,
     pub separator: Option<String>,
     pub asr_engine: Option<String>,
     pub align_backend: Option<String>,
+    /// When `true`, the first word of each line starts exactly at the time the
+    /// LRC gives the line, instead of where the aligner found the voice.
+    pub lock_line_starts: Option<bool>,
     pub vocal_detection_threshold_pct: Option<f64>,
     pub auto_analyze: Option<bool>,
     /// When `true`, the results screen starts the next queued song by itself
@@ -283,8 +301,6 @@ impl Default for AppConfig {
             master_volume: None,
             queue_countdown_sec: None,
             fullscreen: None,
-            desktop_window: WindowState::default(),
-            playback_window: WindowState::default(),
             playback_mode: None,
             dark_mode: None,
             mic_active: None,
@@ -302,11 +318,13 @@ impl Default for AppConfig {
             lyrics_vertical_position: None,
             lyrics_horizontal_position: None,
             lyrics_scale: None,
+            lyrics_style: None,
             pitch_graph_scale: None,
             lyrics_romanization_mode: None,
             separator: None,
             asr_engine: None,
             align_backend: None,
+            lock_line_starts: None,
             vocal_detection_threshold_pct: None,
             auto_analyze: None,
             auto_continue_queue: None,
@@ -318,13 +336,6 @@ impl Default for AppConfig {
             analyzer_setup_version: None,
         }
     }
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct WindowState {
-    pub width: Option<u32>,
-    pub height: Option<u32>,
-    pub maximized: bool,
 }
 
 impl AppConfig {
@@ -471,7 +482,11 @@ impl AppConfig {
     }
 
     pub fn align_backend(&self) -> &str {
-        self.align_backend.as_deref().unwrap_or("whisperx")
+        self.align_backend.as_deref().unwrap_or("qwen")
+    }
+
+    pub fn lock_line_starts(&self) -> bool {
+        self.lock_line_starts.unwrap_or(false)
     }
 
     pub fn vocal_detection_threshold_pct(&self) -> f64 {

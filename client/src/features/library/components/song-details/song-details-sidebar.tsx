@@ -13,10 +13,8 @@ import { Button } from '@/shared/components/ui/button';
 import { Separator } from '@/shared/components/ui/separator';
 import { Spinner } from '@/shared/components/ui/spinner';
 import { SONGS } from '@/shared/query-keys';
-import type { QueuedStatus } from '@/types/QueuedStatus';
 import type { Song } from '@/types/Song';
 
-import { getSongStatusInfo } from '../song/song-status';
 import { ActionsSection } from './actions-section';
 import { KeyTempoSection } from './key-tempo-section';
 import { SongDetailsHeader } from './song-details-header';
@@ -24,43 +22,24 @@ import { useSongDetailsNav } from './use-song-details-nav';
 
 type SongDetailsSidebarProps = {
   song: Song;
-  queueStatus?: QueuedStatus;
   onClose: () => void;
 };
-
-function deriveAnalysisCaps(
-  song: Song,
-  isReady: boolean,
-  keyPending: boolean,
-): { supportsShifts: boolean; supportsAnalysisActions: boolean } {
-  if (song.path.toLowerCase().endsWith('.nge')) {
-    return {
-      supportsShifts: song.is_analyzed && song.transcript_source !== 'Usdx' && !keyPending,
-      supportsAnalysisActions: false,
-    };
-  }
-  return {
-    supportsShifts: song.is_analyzed && song.transcript_source !== 'Usdx' && !keyPending,
-    supportsAnalysisActions: isReady && song.transcript_source !== 'Usdx',
-  };
-}
 
 type AddToQueueButtonProps = {
   song: Song;
   tempo: number;
   keyOffset: number;
-  ready: boolean;
   preparing: boolean;
 };
 
-function AddToQueueButton({ song, tempo, keyOffset, ready, preparing }: AddToQueueButtonProps) {
+function AddToQueueButton({ song, tempo, keyOffset, preparing }: AddToQueueButtonProps) {
   const { mutate: addToQueue, isLoading } = useAddPlaybackQueueEntry();
 
   return (
     <Button
       variant="outline"
       size="icon-lg"
-      disabled={!ready || preparing || isLoading}
+      disabled={preparing || isLoading}
       onClick={() => addToQueue({ song, tempo, keyOffset })}
       aria-label={t('library.songDetails.addToQueueLabel', { title: song.title })}
       title={t('library.songDetails.songDetailsSidebar.addToQueue')}
@@ -70,7 +49,7 @@ function AddToQueueButton({ song, tempo, keyOffset, ready, preparing }: AddToQue
   );
 }
 
-export const SongDetailsSidebar = ({ song, queueStatus, onClose }: SongDetailsSidebarProps) => {
+export const SongDetailsSidebar = ({ song, onClose }: SongDetailsSidebarProps) => {
   const queryClient = useQueryClient();
   const bestScores = useBestScoresBySongForActiveProfile();
   const { detailsRef, closeDetails } = useSongDetailsNav(onClose);
@@ -80,19 +59,13 @@ export const SongDetailsSidebar = ({ song, queueStatus, onClose }: SongDetailsSi
   const [keyOffset, setKeyOffset] = useState(song.key_offset);
   const [multiplayerOpen, setMultiplayerOpen] = useState(false);
 
-  const status = getSongStatusInfo(song.is_analyzed, queueStatus);
-  const analysisBusy = queueStatus === 'Queued' || Boolean(status.isAnalyzing);
   // LRC songs played over the original mix are playable immediately while their
   // key is still being detected off-queue. Until the key lands, treat the
   // key/tempo section as pending rather than showing controls.
   const keyPending =
     song.is_analyzed && song.transcript_source === 'Lrc' && song.no_stems && song.key === null;
-  const { supportsShifts, supportsAnalysisActions } = deriveAnalysisCaps(
-    song,
-    status.isReady === true,
-    keyPending,
-  );
-  const playbackDisabled = status.isReady !== true || preparingPlayback;
+  const supportsShifts = song.transcript_source !== 'Usdx' && !keyPending;
+  const playbackDisabled = preparingPlayback;
 
   // Off-queue key detection doesn't invalidate any query, so poll the song list
   // while the key is pending to pick it up and unlock the shift controls.
@@ -137,7 +110,6 @@ export const SongDetailsSidebar = ({ song, queueStatus, onClose }: SongDetailsSi
     >
       <SongDetailsHeader
         song={song}
-        queueStatus={queueStatus}
         bestScore={bestScores.get(song.file_hash)}
         onClose={closeDetails}
       />
@@ -155,12 +127,7 @@ export const SongDetailsSidebar = ({ song, queueStatus, onClose }: SongDetailsSi
 
         <Separator />
 
-        <ActionsSection
-          song={song}
-          status={status}
-          analysisBusy={analysisBusy}
-          supportsAnalysisActions={supportsAnalysisActions}
-        />
+        <ActionsSection song={song} />
       </div>
 
       <footer
@@ -200,7 +167,6 @@ export const SongDetailsSidebar = ({ song, queueStatus, onClose }: SongDetailsSi
           song={song}
           tempo={tempo}
           keyOffset={keyOffset}
-          ready={status.isReady === true}
           preparing={preparingPlayback}
         />
       </footer>

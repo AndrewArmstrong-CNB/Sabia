@@ -6,7 +6,7 @@ description: 'Sabiá engineering contract and required quality gates'
 
 # Sabiá engineering contract
 
-Sabiá is a karaoke application delivered through a React client, a Tauri desktop adapter, and a self-hosted web adapter. Shared karaoke behavior lives in the Rust application core. The repository also contains an Astro/mdBook website. Follow repository evidence instead of guessing. Read relevant manifests, nearby implementation, and these rules before changing code.
+Sabiá is a karaoke application delivered only as a self-hosted web app: a React client served by a Rust web server. There is no desktop or native build. Shared karaoke behavior lives in the Rust application core. The repository also contains an Astro/mdBook website. Follow repository evidence instead of guessing. Read relevant manifests, nearby implementation, and these rules before changing code.
 
 Use `pnpm` exclusively for JavaScript tooling. Run application tooling from `client/` and site tooling from `site/`. Do not use npm, yarn, bun, or npx. Keep committed lockfiles reproducible and do not weaken dependency build-script controls.
 
@@ -17,9 +17,9 @@ Treat `.rulesync/rules/*.md` as the only source of truth for agent instructions.
 - Make the smallest coherent change that satisfies the request. Do not add speculative layers, compatibility shims, dead code, or unrelated cleanup.
 - Separate logically distinct or modular code blocks with one blank line. Keep tightly coupled declarations and operations together.
 - UI copy must earn its space: add text only when it communicates state, enables an action, prevents confusion, or improves accessibility.
-- Preserve the shared-core, dual-adapter direction in `10-architecture.md`; do not fork karaoke behavior between desktop and server transports.
+- Preserve the shared-core direction in `10-architecture.md`; keep karaoke behavior in the Rust core, not in the web adapter or the UI.
 - Do not invent karaoke scoring, library, metadata, authentication, persistence, or deployment semantics. Ask when repository evidence does not decide them.
-- Treat self-hosted endpoints, Tauri commands, media-server integrations, analyzer IPC, files, URLs, and metadata as trust boundaries.
+- Treat self-hosted endpoints, media-server integrations, analyzer IPC, files, URLs, and metadata as trust boundaries.
 - Keep generated output, vendored code, lockfiles, and binary assets out of manual edits unless the task specifically requires them.
 
 ## Required validation

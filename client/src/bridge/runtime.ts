@@ -1,54 +1,76 @@
 /**
- * Single source of truth for `invoke`/`listen`/`Channel` so the bridge layer
- * works identically in two transports:
- *  - Tauri: uses `@tauri-apps/api/core` + `/event` directly.
- *  - Web: posts JSON to `/api/cmd/<name>` and multiplexes events over a single
- *    `/ws` connection.
- *
- * Detection happens once at module-eval. Switching transports requires a full
- * page reload, which matches Tauri's existing semantics (no IPC hot-swap).
+ * Single source of truth for `invoke`/`listen`: posts JSON to `/api/cmd/<name>`
+ * and multiplexes events over a single `/ws` connection.
  */
 
-import { Channel as TauriChannel, invoke as tauriInvoke } from '@tauri-apps/api/core';
-import { listen as tauriListen, type UnlistenFn } from '@tauri-apps/api/event';
-
-export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+export type UnlistenFn = () => void;
 
 export type EventCallback<T> = (event: { payload: T }) => void;
 
 type InvokeArgs = Record<string, unknown> | undefined;
 
-// ─── Web transport ──────────────────────────────────────────────────────────
+const TV_STORAGE_KEY = 'sabia.tv';
+const TV_HEADER = 'X-Sabia-Tv';
 
-/**
- * Web-side `Channel` lookalike. The Tauri `Channel` is used by mic capture to
- * stream high-rate PCM frames over IPC; the web build never crosses the
- * bridge for that path (the browser owns the mic), so this class only needs
- * to satisfy the type at construction time and not actually carry traffic.
- */
-class WebChannel {
-  onmessage: ((message: unknown) => void) | null = null;
-}
-
-const nativeCommands = new Set([
-  'frontend_ready',
-  'window_immersive',
-  'minimize_window',
-  'load_window_state',
-  'track_window_state',
-  'import_custom_background',
-  'get_media_endpoint',
-  'remote_control_info',
-  'list_microphones',
-  'start_mic_capture',
-  'set_mic_monitoring',
-  'stop_mic_capture',
+/** What this browser publishes as a playback surface of its own; never on behalf of a TV. */
+const OWN_SURFACE_COMMANDS = new Set([
+  'set_playback_status',
+  'set_playback_progress',
+  'set_playback_options',
+  'set_remote_microphones',
+  'save_playback_session',
 ]);
+
+/** Apple TV session this page acts on; `null` is this computer's own playback. */
+let activeTv: string | null = (() => {
+  try {
+    return window.localStorage.getItem(TV_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+})();
+const activeTvListeners = new Set<() => void>();
+
+export const getActiveTv = (): string | null => activeTv;
+
+export const subscribeActiveTv = (listener: () => void): (() => void) => {
+  activeTvListeners.add(listener);
+
+  return () => activeTvListeners.delete(listener);
+};
+
+/** Commands and events follow the chosen TV, so the socket is reopened scoped to it. */
+export const setActiveTv = (id: string | null): void => {
+  if (id === activeTv) {
+    return;
+  }
+  activeTv = id;
+  try {
+    if (id === null) {
+      window.localStorage.removeItem(TV_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(TV_STORAGE_KEY, id);
+    }
+  } catch {
+    // Storage is only a convenience; the choice still applies to this page.
+  }
+  const stale = socket;
+  socket = null;
+  connecting = null;
+  stale?.close();
+  void ensureSocket().catch(() => undefined);
+  for (const listener of activeTvListeners) {
+    listener();
+  }
+};
 
 const apiCall = async (name: string, args: InvokeArgs): Promise<unknown> => {
   const res = await fetch(`/api/cmd/${name}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(activeTv === null || OWN_SURFACE_COMMANDS.has(name) ? {} : { [TV_HEADER]: activeTv }),
+    },
     body: JSON.stringify(args ?? {}),
   });
 
@@ -59,6 +81,10 @@ const apiCall = async (name: string, args: InvokeArgs): Promise<unknown> => {
 
   if (!res.ok) {
     const body = await res.text().catch(() => '');
+    if (res.status === 404 && activeTv !== null) {
+      // The TV session is gone; fall back to this computer instead of failing every call.
+      setActiveTv(null);
+    }
     throw new Error(body || `HTTP ${res.status}`);
   }
 
@@ -84,7 +110,9 @@ const wsListeners = new Map<string, Set<WsListener>>();
 const wsUrl = (): string => {
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
 
-  return `${proto}//${window.location.host}/ws`;
+  const scope = activeTv === null ? '' : `?tv=${encodeURIComponent(activeTv)}`;
+
+  return `${proto}//${window.location.host}/ws${scope}`;
 };
 
 function parseWsEnvelope(data: unknown): WsEnvelope | null {
@@ -206,13 +234,7 @@ const webListen = async (event: string, cb: EventCallback<unknown>): Promise<Unl
 
 export function invoke<T>(name: string, args?: InvokeArgs): Promise<T>;
 export function invoke(name: string, args?: InvokeArgs): Promise<unknown> {
-  if (!isTauri) {
-    return apiCall(name, args);
-  }
-  if (nativeCommands.has(name)) {
-    return tauriInvoke(name, args);
-  }
-  return tauriInvoke('dispatch_command', { name, payload: args ?? {} });
+  return apiCall(name, args);
 }
 
 /**
@@ -221,11 +243,6 @@ export function invoke(name: string, args?: InvokeArgs): Promise<unknown> {
  * beacon instead. Only for small bodies (browsers cap beacons at 64 KiB).
  */
 export const invokeOnUnload = (name: string, args?: InvokeArgs): void => {
-  if (isTauri) {
-    void invoke(name, args).catch(() => undefined);
-    return;
-  }
-
   const body = new Blob([JSON.stringify(args ?? {})], { type: 'application/json' });
   if (!navigator.sendBeacon(`/api/cmd/${name}`, body)) {
     void invoke(name, args).catch(() => undefined);
@@ -234,13 +251,5 @@ export const invokeOnUnload = (name: string, args?: InvokeArgs): void => {
 
 export function listen<T>(event: string, cb: EventCallback<T>): Promise<UnlistenFn>;
 export function listen(event: string, cb: EventCallback<unknown>): Promise<UnlistenFn> {
-  return isTauri ? tauriListen(event, cb) : webListen(event, cb);
+  return webListen(event, cb);
 }
-
-export type RuntimeChannel<T> = { onmessage: ((message: T) => void) | null };
-
-export function createChannel<T>(): RuntimeChannel<T> {
-  return isTauri ? new TauriChannel<T>() : new WebChannel();
-}
-
-export type { UnlistenFn };

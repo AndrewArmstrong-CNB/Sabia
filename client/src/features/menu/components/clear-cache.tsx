@@ -35,17 +35,9 @@ const focusClass = (open: boolean, focusedIndex: number, index: number): string 
   cn(NO_FOCUS_RING, open && focusedIndex === index && RING);
 
 const COPY: Record<ClearCacheTarget, { title: TranslationKey; description: TranslationKey }> = {
-  all: {
-    title: 'menu.clearCache.clearAllCache',
-    description: 'menu.clearCache.thisWillPermanentlyDeleteEveryDescription',
-  },
   videos: {
     title: 'menu.clearCache.clearVideosCache',
     description: 'menu.clearCache.thisWillPermanentlyDeleteAllDescription',
-  },
-  models: {
-    title: 'menu.clearCache.clearModelsCache',
-    description: 'menu.clearCache.thisWillPermanentlyDeleteTheDescription',
   },
 };
 

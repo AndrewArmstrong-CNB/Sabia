@@ -1,4 +1,4 @@
-import logoUrl from '@/assets/images/logo.png';
+import logoUrl from '@/assets/images/logo.webp';
 import { RemoteConnect } from '@/features/remote/remote-connect';
 import { SidebarHeader } from '@/shared/components/ui/sidebar';
 

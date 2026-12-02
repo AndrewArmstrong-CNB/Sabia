@@ -60,3 +60,7 @@ replit.md
 .windsurf/
 .github/copilot-instructions.md
 .github/instructions/
+
+# tvOS generated project
+tvos/Sabia.xcodeproj/
+tvos/build/

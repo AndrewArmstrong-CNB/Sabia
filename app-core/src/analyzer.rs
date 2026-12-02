@@ -686,6 +686,119 @@ fn reanalyze_full_one(file_hash: &str) -> bool {
     true
 }
 
+fn separate_stems_one(file_hash: &str) -> bool {
+    if is_usdx_song(file_hash) {
+        return false;
+    }
+    let Some(song) = library_db::load_song_by_hash(file_hash).ok().flatten() else {
+        return false;
+    };
+
+    // Only the voice and the instrumental are made; the song's lyrics, if any, stay as they are.
+    update_song_analyzed(file_hash, false, song.language, None, None, None);
+    mark_stems_only(file_hash);
+    enqueue_one(file_hash);
+    true
+}
+
+/// Separates the sung voice from the music without transcribing or touching lyrics.
+pub fn separate_stems(target: SongTarget) -> Result<usize, String> {
+    run_for_target(
+        target,
+        library_db::iter_file_hashes_filtered_not_analyzed,
+        |hash| Ok(separate_stems_one(hash)),
+    )
+}
+
+/// Longest gap between the song's length and a candidate lyric's length for them to be the same recording.
+const MAX_LYRICS_DURATION_DIFF_SECS: f64 = 3.0;
+
+/// What `process_song` found and decided; it describes the work queued, not its end result.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProcessOutcome {
+    pub lrc_found: bool,
+    pub enhanced: bool,
+    pub title: Option<String>,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub duration_diff_secs: Option<f64>,
+}
+
+/// Word-level timing tags (`<mm:ss.xx>`) are what make an LRC "enhanced".
+fn is_enhanced_lrc(lrc: &str) -> bool {
+    lrc.split('<').skip(1).any(|part| {
+        part.split_once('>').is_some_and(|(tag, _)| {
+            tag.contains(':') && tag.chars().next().is_some_and(|c| c.is_ascii_digit())
+        })
+    })
+}
+
+/// A candidate that parses as timed lyrics and has about the song's length.
+fn compatible_lrc(
+    song: &Song,
+    candidate: crate::lyrics::LrclibCandidate,
+) -> Option<(crate::lyrics::LrclibCandidate, String, bool, f64)> {
+    // Word-by-word timing from LRCLIB's Lyricsfile comes first, then plain line timing.
+    let lrc = candidate
+        .enhanced_lyrics
+        .clone()
+        .or_else(|| candidate.synced_lyrics.clone())
+        .filter(|text| !text.trim().is_empty())?;
+    crate::lrc::parse_lrc(&lrc).ok()?;
+    let diff = (candidate.duration_secs - song.duration_secs).abs();
+    if song.duration_secs > 0.0 && diff > MAX_LYRICS_DURATION_DIFF_SECS {
+        return None;
+    }
+    let enhanced = is_enhanced_lrc(&lrc);
+    Some((candidate, lrc, enhanced, diff))
+}
+
+/// Separates the voice, finds timed lyrics online of about the same length (an
+/// enhanced LRC first), then has the AI place every word inside its line's
+/// time. With no usable LRC the AI works from the audio alone.
+pub fn process_with_lyrics(file_hash: &str) -> Result<ProcessOutcome, String> {
+    if is_usdx_song(file_hash) {
+        return Err("Cannot process USDX songs".to_string());
+    }
+    let song = library_db::load_song_by_hash(file_hash)
+        .ok()
+        .flatten()
+        .ok_or("Song not found")?;
+
+    let best = crate::lyrics::lrclib_candidates(&song)
+        .into_iter()
+        .filter_map(|candidate| compatible_lrc(&song, candidate))
+        .min_by_key(|(_, _, enhanced, diff)| (u8::from(!enhanced), (diff * 10.0) as i64));
+
+    let Some((candidate, lrc, enhanced, diff)) = best else {
+        if song.is_analyzed {
+            realign_one(file_hash, None);
+        } else {
+            enqueue_one(file_hash);
+        }
+        return Ok(ProcessOutcome {
+            lrc_found: false,
+            enhanced: false,
+            title: None,
+            artist: None,
+            album: None,
+            duration_diff_secs: None,
+        });
+    };
+
+    // One pass separates the voice and aligns each line's words inside the LRC's time for that line.
+    crate::lyrics::align_lrc_lyrics(file_hash, &lrc)?;
+    Ok(ProcessOutcome {
+        lrc_found: true,
+        enhanced,
+        title: Some(candidate.track_name),
+        artist: Some(candidate.artist_name),
+        album: Some(candidate.album_name),
+        duration_diff_secs: Some(diff),
+    })
+}
+
 pub fn reanalyze_full(target: SongTarget) -> Result<usize, String> {
     run_for_target(
         target,
@@ -797,8 +910,15 @@ fn reanalyze(file_hash: &str, full: bool) {
     enqueue_one(file_hash);
 }
 
+/// Prepares the lyrics a realignment starts from. Line times already kept from
+/// an imported or edited LRC are used as they are; otherwise they come from the
+/// transcript's own lines, so each line is aligned inside its window.
 fn materialize_lyrics_from_transcript(cache: &CacheDir, file_hash: &str) {
-    if cache.lyrics_path(file_hash).is_file() {
+    let existing = crate::lyrics::load_lyrics_file(file_hash);
+    if existing
+        .as_ref()
+        .is_some_and(|lyrics| lyrics.windows.is_some())
+    {
         return;
     }
 
@@ -811,6 +931,10 @@ fn materialize_lyrics_from_transcript(cache: &CacheDir, file_hash: &str) {
     struct Segment {
         #[serde(default)]
         text: String,
+        #[serde(default)]
+        start: f64,
+        #[serde(default)]
+        end: f64,
     }
 
     #[derive(Deserialize)]
@@ -823,18 +947,45 @@ fn materialize_lyrics_from_transcript(cache: &CacheDir, file_hash: &str) {
         return;
     };
 
-    let lines: Vec<String> = parsed
+    let kept: Vec<(String, crate::lyrics::LineWindow)> = parsed
         .segments
         .into_iter()
-        .map(|s| s.text.trim().to_string())
-        .filter(|l| !l.is_empty())
+        .filter(|segment| !segment.text.trim().is_empty())
+        .map(|segment| {
+            (
+                segment.text.trim().to_string(),
+                crate::lyrics::LineWindow {
+                    start: segment.start,
+                    end: segment.end,
+                },
+            )
+        })
         .collect();
 
-    if lines.is_empty() {
+    if kept.is_empty() {
         return;
     }
 
-    if let Err(e) = write_lyrics_file(cache, file_hash, &lines) {
+    // A window is only usable when it is a real span; otherwise the lines alone are kept.
+    let usable = kept.iter().all(|(_, window)| {
+        window.start.is_finite()
+            && window.end.is_finite()
+            && window.start >= 0.0
+            && window.end > window.start
+    });
+    let (lines, windows): (Vec<String>, Vec<crate::lyrics::LineWindow>) = kept.into_iter().unzip();
+    let written = match existing {
+        // Lyrics that are already kept stay as they are; they only gain times when the lines match one to one.
+        Some(lyrics) if usable && lyrics.lines.len() == windows.len() => {
+            crate::lyrics::write_lyrics_with_windows(cache, file_hash, lyrics.lines, windows)
+        }
+        Some(_) => return,
+        None if usable => {
+            crate::lyrics::write_lyrics_with_windows(cache, file_hash, lines, windows)
+        }
+        None => write_lyrics_file(cache, file_hash, &lines),
+    };
+    if let Err(e) = written {
         warn!("[analyzer] Failed to materialize lyrics from transcript for {file_hash}: {e}");
     }
 }
@@ -938,6 +1089,7 @@ fn process_song(initial_hash: &str, cache: &CacheDir) {
         "separator": config.separator(),
         "engine": config.asr_engine(),
         "align_backend": config.align_backend(),
+        "lock_line_starts": config.lock_line_starts(),
         "vocal_detection_threshold_pct": config.vocal_detection_threshold_pct(),
     });
 

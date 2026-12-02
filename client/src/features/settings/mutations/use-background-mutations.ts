@@ -63,7 +63,6 @@ export function useBackgroundMutations({
           : await importCustomBackgroundFile({
               name: draft.name,
               file: draft.file,
-              path: draft.nativePath,
             });
       return validateAddedShader(config.custom_backgrounds, saved, cacheConfig);
     },

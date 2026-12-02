@@ -11,16 +11,7 @@ type SongTableRowProps = {
 } & SongItemProps;
 
 export const SongTableRow = memo(
-  ({
-    song,
-    queueStatus,
-    index,
-    isFocused,
-    isSelected,
-    onSelect,
-    bestScore,
-    actions,
-  }: SongTableRowProps) => {
+  ({ song, index, isFocused, isSelected, onSelect, bestScore, actions }: SongTableRowProps) => {
     const onKeyDown = (event: KeyboardEvent<HTMLTableRowElement>) => {
       if (event.key !== 'Enter' && event.key !== ' ') {
         return;
@@ -43,7 +34,7 @@ export const SongTableRow = memo(
       >
         {SONG_COLUMNS.map((column) => (
           <td key={column.id} className={column.tdClassName}>
-            {column.cell(song, queueStatus, bestScore, actions)}
+            {column.cell(song, bestScore, actions)}
           </td>
         ))}
       </tr>

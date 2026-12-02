@@ -25,27 +25,13 @@ pub(crate) fn trigger_setup(events: EventEmitter, payload: Value) -> CmdResult {
     };
 
     std::thread::spawn(move || {
-        if let Some(paths) = args.cache_paths.as_ref() {
-            for path in [&paths.songs, &paths.videos, &paths.models, &paths.vendor]
-                .into_iter()
-                .flatten()
-            {
-                if let Err(error) = events.allow_directory(path) {
-                    events.emit_value("setup-error", Value::String(error));
-                    return;
-                }
-            }
-        }
-
         let events_for_progress = events.clone();
-        let events_for_migration = events.clone();
         if let Err(error) = app_core::run_vendor_setup(
             SetupFolders {
                 data_path: args.data_path,
                 cache_paths: args.cache_paths,
             },
             move |progress| events_for_progress.emit("setup-progress", &progress),
-            move |new_path| events_for_migration.allow_directory(new_path),
         ) {
             events.emit_value("setup-error", Value::String(error));
         }

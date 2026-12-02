@@ -1,7 +1,6 @@
 /**
- * Browser sign-in for the self-hosted server (`SABIA_AUTH=true`). The
- * desktop build never talks to these endpoints, and a server without
- * authentication reports `enabled: false`.
+ * Browser sign-in for the self-hosted server (`SABIA_AUTH=true`). A server
+ * without authentication reports `enabled: false`.
  */
 
 import { z } from 'zod';

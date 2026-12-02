@@ -1,6 +1,6 @@
-import type { AnalysisQueue } from '@/types/AnalysisQueue';
 import type { LoadSongsParams } from '@/types/LoadSongsParams';
 import type { Song } from '@/types/Song';
+import type { SongMetadataEdit } from '@/types/SongMetadataEdit';
 import type { SongsMeta } from '@/types/SongsMeta';
 import type { SongsStore } from '@/types/SongsStore';
 
@@ -25,6 +25,9 @@ export const loadSongsMeta = async (): Promise<SongsMeta> => {
   return await invoke<SongsMeta>('load_songs_meta');
 };
 
-export const loadAnalysisQueue = async (): Promise<AnalysisQueue> => {
-  return await invoke<AnalysisQueue>('load_analysis_queue');
+export const updateSongMetadata = async (
+  fileHash: string,
+  edit: SongMetadataEdit,
+): Promise<Song> => {
+  return await invoke<Song>('update_song_metadata', { fileHash, edit });
 };

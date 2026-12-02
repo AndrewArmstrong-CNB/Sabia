@@ -29,7 +29,7 @@ globs:
 - Store minimal source state. Derive values during render; effects only synchronize with external systems and must clean up listeners, timers, subscriptions, media resources, and in-flight work.
 - Keep direct parent-child data flow explicit. Use narrowly typed context or Jotai atoms for cohesive client playback/UI state shared across independent branches; do not use ambient state to hide simple props.
 - Do not silence exhaustive dependency checks. Stabilize values only when identity has real semantics, not as blanket optimization.
-- Keep karaoke/domain behavior outside presentation components and transport calls behind typed bridge adapters. Shared UI must work in browser and Tauri environments.
+- Keep karaoke/domain behavior outside presentation components and transport calls behind typed bridge adapters. Shared UI must work in current desktop and mobile browsers.
 - Use TanStack React Query for asynchronous server/native reads and mutations. Use Jotai or context for cohesive local interaction/playback state, not as duplicate remote caches. Scope polling to mounted surfaces.
 - Use semantic HTML, labeled controls, keyboard and gamepad-compatible interaction where applicable, visible focus, stable domain keys, meaningful alternative text, and safe external links. Accessibility failures are correctness failures.
 - Playback and audio-reactive interfaces must honor reduced motion and remain understandable without animation, color, audio, hover, or precise pointer input.

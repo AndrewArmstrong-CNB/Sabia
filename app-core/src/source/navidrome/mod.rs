@@ -227,6 +227,7 @@ impl NavidromeSource {
                 cover_tag,
             },
             no_stems: false,
+            metadata_locks: Default::default(),
         })
     }
 

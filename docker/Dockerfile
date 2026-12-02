@@ -47,7 +47,7 @@ FROM rust:1-bookworm AS builder
 WORKDIR /build
 
 # Bring in the whole workspace so `cargo build -p server` can resolve every
-# member manifest (app-core, client/src-server, client/src-tauri, xtask).
+# member manifest (app-core, app-api, client/src-server).
 COPY . .
 
 # Drop in the pre-built frontend bundle for rust-embed.

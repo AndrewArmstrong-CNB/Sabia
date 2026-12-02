@@ -1,8 +1,7 @@
 /**
  * Operator-controlled deployment flags surfaced by the self-hosted server via
  * `/api/bootstrap` (seeded into `window.__SABIA_SERVER_FLAGS__` before
- * React mounts). The Tauri desktop build never sets these, so both default to
- * `false` there.
+ * React mounts); both default to `false` when absent.
  */
 export type ServerFlags = {
   /** Data folder is fixed via `SABIA_DATA_PATH`; hide the data picker. */

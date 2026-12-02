@@ -1,4 +1,3 @@
-import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEffect } from 'react';
 
 import {
@@ -8,7 +7,6 @@ import {
   type PlaybackCommand,
   type PlaybackStatus,
 } from '@/bridge/playback-status';
-import { isTauri } from '@/bridge/runtime';
 import { useLatestRef } from '@/shared/hooks/use-latest-ref';
 
 type PlaybackCommandHandlers = Record<PlaybackCommand, () => void>;
@@ -55,36 +53,11 @@ export function usePlaybackRemote(status: PlaybackStatus, handlers: PlaybackComm
       return undefined;
     }
 
-    if (!isTauri) {
-      const onPageHide = () => {
-        setPlaybackStatusOnUnload(IDLE_STATUS);
-      };
-      window.addEventListener('pagehide', onPageHide);
-      return () => window.removeEventListener('pagehide', onPageHide);
-    }
-
-    const win = getCurrentWindow();
-    let cancelled = false;
-    let unlisten: (() => void) | undefined;
-
-    void win
-      .onCloseRequested((event) => {
-        event.preventDefault();
-        void publishIdleStatus().finally(() => void win.destroy().catch(() => undefined));
-      })
-      .then((fn) => {
-        if (cancelled) {
-          fn();
-          return undefined;
-        }
-        unlisten = fn;
-        return undefined;
-      });
-
-    return () => {
-      cancelled = true;
-      unlisten?.();
+    const onPageHide = () => {
+      setPlaybackStatusOnUnload(IDLE_STATUS);
     };
+    window.addEventListener('pagehide', onPageHide);
+    return () => window.removeEventListener('pagehide', onPageHide);
   }, [sessionPlayback]);
 
   useEffect(() => {

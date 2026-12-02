@@ -17,8 +17,7 @@ use crate::state::AppState;
 /// guarantees the final path lives inside one of the app's media roots, so
 /// the caller can hand it to `ServeFile` without worrying about
 /// path-traversal. The roots come from `app_core::local_media_roots()` rather
-/// than a list kept here, so these routes and the desktop media server's
-/// local-file route serve the same folders.
+/// than a list kept here, so the asset and media routes serve the same folders.
 struct ResolvedPath(PathBuf);
 
 impl ResolvedPath {
@@ -74,22 +73,6 @@ pub(crate) async fn handle_asset(
     } else {
         response
     }
-}
-
-/// Album art for the LAN phone page. The remote surface may only fetch cover
-/// images, so it cannot read configs, the secret seed, cached stems, or the
-/// music itself even with a valid pairing token.
-pub(crate) async fn handle_remote_asset(
-    State(_state): State<AppState>,
-    Query(query): Query<AssetQuery>,
-    headers: HeaderMap,
-    request: Request<Body>,
-) -> Response<Body> {
-    if query.download || !app_core::media_server::is_cover_art_path(Path::new(&query.path)) {
-        return not_found("media path not found or outside media roots");
-    }
-
-    serve(query.path.as_ref(), headers, request).await
 }
 
 /// Resolves an export download only when the path lives inside the exports

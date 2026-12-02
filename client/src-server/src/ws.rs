@@ -1,25 +1,46 @@
 use axum::{
     extract::{
         ws::{Message, WebSocket, WebSocketUpgrade},
-        State,
+        Query, State,
     },
-    response::IntoResponse,
+    http::StatusCode,
+    response::{IntoResponse, Response},
+    Extension,
 };
 use futures_util::{sink::SinkExt, stream::StreamExt};
 use serde::{Deserialize, Serialize};
 
+use crate::auth::SessionUser;
 use crate::events::EventEnvelope;
 use crate::jukebox::{next_client_id, ClientId, JukeboxState};
 use crate::state::AppState;
 
-pub(crate) async fn handle_upgrade(
-    State(state): State<AppState>,
-    upgrade: WebSocketUpgrade,
-) -> impl IntoResponse {
-    upgrade.on_upgrade(move |socket| run(state, socket))
+#[derive(Deserialize)]
+pub(crate) struct WsQuery {
+    tv: Option<String>,
 }
 
-async fn run(state: AppState, socket: WebSocket) {
+pub(crate) async fn handle_upgrade(
+    State(state): State<AppState>,
+    session: Option<Extension<SessionUser>>,
+    Query(query): Query<WsQuery>,
+    upgrade: WebSocketUpgrade,
+) -> Response {
+    // A paired phone is bound to its TV; a browser picks one in the query,
+    // because it cannot set headers on a socket.
+    let scope = match session.as_ref().map(|session| &session.0) {
+        Some(session) if session.phone.is_some() => session.tv.clone(),
+        _ => query.tv.filter(|id| !id.is_empty()),
+    };
+    if let Some(id) = &scope {
+        if !state.tv_exists(id) {
+            return (StatusCode::NOT_FOUND, "unknown tv session").into_response();
+        }
+    }
+    upgrade.on_upgrade(move |socket| run(state, socket, scope))
+}
+
+async fn run(state: AppState, socket: WebSocket, scope: Option<String>) {
     let client_id = next_client_id();
     tracing::debug!(%client_id, "ws connected");
 
@@ -32,6 +53,7 @@ async fn run(state: AppState, socket: WebSocket) {
         r#type: "jukebox".to_string(),
         payload: serde_json::to_value(state.jukebox.snapshot().await)
             .unwrap_or(serde_json::Value::Null),
+        session: None,
     }) {
         let _ = sender.send(Message::Text(text)).await;
     }
@@ -42,6 +64,9 @@ async fn run(state: AppState, socket: WebSocket) {
             loop {
                 match events.recv().await {
                     Ok(envelope) => {
+                        if envelope.session.is_some() && envelope.session != scope {
+                            continue;
+                        }
                         let Ok(text) = serde_json::to_string(&envelope) else {
                             continue;
                         };

@@ -1,4 +1,3 @@
-import { open } from '@tauri-apps/plugin-dialog';
 import { z } from 'zod';
 
 import { t } from '@/i18n';
@@ -14,30 +13,23 @@ import type { PlexPinPollResult } from '@/types/PlexPinPollResult';
 import type { PlexPinStart } from '@/types/PlexPinStart';
 import type { PlexServer } from '@/types/PlexServer';
 
-import { invoke, isTauri } from './runtime';
+import { invoke } from './runtime';
 
 /**
- * Prompt the user for a local folder path. Returns `undefined` when the user
- * dismisses the picker.
+ * Prompt the user for a library folder path. Returns `undefined` when the
+ * prompt is dismissed. Browsers don't expose absolute filesystem paths via
+ * file pickers, so the user types a path the server can see.
  */
-export const selectFolderPath = async (): Promise<string | undefined> => {
-  if (!isTauri) {
-    // Browsers don't expose absolute filesystem paths via file pickers, so the
-    // server-hosted build asks the user to type a path the server can see.
-    const input = window.prompt(t('sources.folder.serverPathPrompt'), '/songs');
+export const selectFolderPath = (): Promise<string | undefined> => {
+  const input = window.prompt(t('sources.folder.serverPathPrompt'), '/songs');
 
-    if (typeof input !== 'string' || input === '') {
-      return undefined;
-    }
-
-    const trimmed = input.trim();
-
-    return trimmed.length > 0 ? trimmed : undefined;
+  if (typeof input !== 'string' || input === '') {
+    return Promise.resolve(undefined);
   }
 
-  const folder = await open({ directory: true, multiple: false });
+  const trimmed = input.trim();
 
-  return folder ?? undefined;
+  return Promise.resolve(trimmed.length > 0 ? trimmed : undefined);
 };
 
 export const triggerScan = async (): Promise<void> => {

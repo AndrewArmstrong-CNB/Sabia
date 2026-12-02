@@ -13,6 +13,9 @@ import {
   useStartNextPlaybackQueueSong,
 } from '@/features/playback-queue/use-playback-queue';
 import { MultiplayerSetupDialog } from '@/features/playback/components/dialogs/multiplayer-setup';
+import { RemotePlaybackControl } from '@/features/remote/remote-playback-control';
+import { TvSessionPicker } from '@/features/tv-sessions/tv-session-picker';
+import { useActiveTv } from '@/features/tv-sessions/use-tv-sessions';
 import { t } from '@/i18n';
 import { Button } from '@/shared/components/ui/button';
 
@@ -34,6 +37,7 @@ export function QueueSidebar({ entries, onClose }: QueueSidebarProps) {
   const { mutate: clear, isLoading: clearing } = useClearPlaybackQueue();
   const { detailsRef, closeDetails } = useSongDetailsNav(onClose);
   const [multiplayerOpen, setMultiplayerOpen] = useState(false);
+  const activeTv = useActiveTv();
   const playbackDisabled =
     queuePlaybackDisabled(entries.length, isPreparing, clearing) || reordering;
 
@@ -58,6 +62,8 @@ export function QueueSidebar({ entries, onClose }: QueueSidebarProps) {
         </Button>
       </header>
 
+      <TvSessionPicker />
+
       <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto p-3">
         <QueueList
           entries={entries}
@@ -68,19 +74,25 @@ export function QueueSidebar({ entries, onClose }: QueueSidebarProps) {
       </div>
 
       <footer
-        className="flex gap-2 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        className="flex flex-col gap-2 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
         data-song-details-nav-group
       >
-        <QueuePlaybackButtons
-          label={t('playbackQueue.queueSidebar.playQueue')}
-          disabled={playbackDisabled}
-          preparing={isPreparing}
-          entries={entries.length}
-          clearing={clearing}
-          onPlay={() => playNext()}
-          onPlayMultiplayer={() => setMultiplayerOpen(true)}
-          onClear={() => clear()}
-        />
+        {activeTv === null ? (
+          <div className="flex gap-2">
+            <QueuePlaybackButtons
+              label={t('playbackQueue.queueSidebar.playQueue')}
+              disabled={playbackDisabled}
+              preparing={isPreparing}
+              entries={entries.length}
+              clearing={clearing}
+              onPlay={() => playNext()}
+              onPlayMultiplayer={() => setMultiplayerOpen(true)}
+              onClear={() => clear()}
+            />
+          </div>
+        ) : (
+          <RemotePlaybackControl entryCount={entries.length} />
+        )}
       </footer>
 
       <MultiplayerSetupDialog

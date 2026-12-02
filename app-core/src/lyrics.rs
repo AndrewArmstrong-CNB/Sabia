@@ -35,6 +35,15 @@ pub struct LrclibCandidate {
     #[serde(default, rename = "plainLyrics", skip_serializing)]
     #[ts(skip)]
     plain_lyrics: String,
+    /// True when LRCLIB has the timing of every word, in its Lyricsfile.
+    #[serde(default, alias = "hasWordSync")]
+    pub has_word_sync: bool,
+    /// Enhanced LRC built from the word-timed Lyricsfile, when there is one.
+    #[serde(default, skip_deserializing)]
+    pub enhanced_lyrics: Option<String>,
+    #[serde(default, skip_serializing)]
+    #[ts(skip)]
+    lyricsfile: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -171,7 +180,16 @@ pub(crate) fn lrclib_candidates(song: &Song) -> Vec<LrclibCandidate> {
             {
                 r.synced_lyrics = None;
             }
-            if r.lines.is_empty() && r.synced_lyrics.is_none() {
+            if r.has_word_sync {
+                r.enhanced_lyrics = r
+                    .lyricsfile
+                    .as_deref()
+                    .and_then(|yaml| crate::lyricsfile::parse_lyricsfile(yaml).ok())
+                    .filter(|parsed| parsed.word_synced)
+                    .map(|parsed| crate::lyricsfile::enhanced_lrc(&parsed.segments));
+            }
+            r.lyricsfile = None;
+            if r.lines.is_empty() && r.synced_lyrics.is_none() && r.enhanced_lyrics.is_none() {
                 None
             } else {
                 Some(r)
@@ -407,7 +425,7 @@ pub fn provide_lrc(file_hash: &str, lrc_text: &str, separate_stems: bool) -> Res
 
     let cache = CacheDir::new();
     cache.delete_transcript_variants(file_hash);
-    let _ = std::fs::remove_file(cache.lyrics_path(file_hash));
+    refresh_line_windows(&cache, file_hash, &parsed.segments);
 
     let language = song.language.clone();
 
@@ -436,11 +454,50 @@ pub fn provide_lrc(file_hash: &str, lrc_text: &str, separate_stems: bool) -> Res
 /// Apply provided timed LRC to an already-analyzed song, rebuilding the
 /// transcript directly (no realignment) while keeping the existing stems.
 pub fn apply_timed_lyrics(file_hash: &str, lrc_text: &str) -> Result<(), String> {
+    let parsed = lrc::parse_lrc(lrc_text)?;
+    store_timed_transcript(file_hash, parsed.segments)
+}
+
+const MAX_EDITED_SEGMENTS: usize = 5_000;
+const MAX_EDITED_WORDS: usize = 100_000;
+
+/// Replace an analyzed song's transcript with hand-edited segments, keeping the
+/// stems. Timings are seconds on the song's own timeline; they are validated
+/// but never rounded or reordered here.
+pub fn apply_transcript_segments(
+    file_hash: &str,
+    segments: Vec<lrc::LrcSegment>,
+) -> Result<(), String> {
+    let words: usize = segments.iter().map(|segment| segment.words.len()).sum();
+    if segments.len() > MAX_EDITED_SEGMENTS || words > MAX_EDITED_WORDS {
+        return Err("Transcript is too large".to_string());
+    }
+    let valid_span =
+        |start: f64, end: f64| start.is_finite() && end.is_finite() && 0.0 <= start && start <= end;
+    for segment in &segments {
+        if segment
+            .voice
+            .as_deref()
+            .is_some_and(|voice| !matches!(voice, "duet" | "backing"))
+        {
+            return Err("Transcript has an unknown voice".to_string());
+        }
+        if !valid_span(segment.start, segment.end)
+            || segment
+                .words
+                .iter()
+                .any(|word| !valid_span(word.start, word.end))
+        {
+            return Err("Transcript has an invalid time".to_string());
+        }
+    }
+    store_timed_transcript(file_hash, segments)
+}
+
+fn store_timed_transcript(file_hash: &str, segments: Vec<lrc::LrcSegment>) -> Result<(), String> {
     if is_usdx_song(file_hash) {
         return Err("Cannot edit lyrics for USDX songs".to_string());
     }
-
-    let parsed = lrc::parse_lrc(lrc_text)?;
 
     let Some(song) = library_db::load_song_by_hash(file_hash).ok().flatten() else {
         return Err("Song not found".to_string());
@@ -452,13 +509,14 @@ pub fn apply_timed_lyrics(file_hash: &str, lrc_text: &str) -> Result<(), String>
     let key = song.key.clone().or(meta.key);
     let no_stems = song.no_stems;
 
-    // Timing changed: drop any tempo-shifted transcript variants and the plain
-    // lyrics sidecar, and reset the song back to its base key/tempo.
+    // Timing changed: drop any tempo-shifted transcript variants and reset the
+    // song back to its base key/tempo. The line times become the anchors a
+    // later realignment works inside.
     cache.delete_transcript_variants(file_hash);
-    let _ = std::fs::remove_file(cache.lyrics_path(file_hash));
+    refresh_line_windows(&cache, file_hash, &segments);
 
     let value = build_lrc_transcript(
-        &parsed,
+        &ParsedLrc { segments },
         song.language.as_deref(),
         key.as_deref(),
         1.0,
@@ -480,6 +538,16 @@ pub fn apply_timed_lyrics(file_hash: &str, lrc_text: &str) -> Result<(), String>
     Ok(())
 }
 
+/// Replaces the lyrics sidecar with the given lines and their times (or removes it when there are no lines).
+fn refresh_line_windows(cache: &CacheDir, file_hash: &str, segments: &[lrc::LrcSegment]) {
+    let (lines, windows) = lines_and_windows(segments);
+    if lines.is_empty() {
+        let _ = std::fs::remove_file(cache.lyrics_path(file_hash));
+    } else if let Err(error) = write_lyrics_with_windows(cache, file_hash, lines, windows) {
+        warn!("Failed to keep line times for {file_hash}: {error}");
+    }
+}
+
 pub(crate) fn write_lyrics_file(
     cache: &CacheDir,
     file_hash: &str,
@@ -493,6 +561,41 @@ pub(crate) fn write_lyrics_file(
             windows: None,
         },
     )
+}
+
+/// Keeps the lines and their start/end times, so a later realignment places each
+/// line's words inside its own window instead of searching the whole song.
+pub(crate) fn write_lyrics_with_windows(
+    cache: &CacheDir,
+    file_hash: &str,
+    lines: Vec<String>,
+    windows: Vec<LineWindow>,
+) -> std::io::Result<PathBuf> {
+    write_lyrics_json(
+        cache,
+        file_hash,
+        &LyricsFile {
+            lines,
+            windows: Some(windows),
+        },
+    )
+}
+
+/// Lyric lines (blank ones dropped) with the time window of each, from timed segments.
+fn lines_and_windows(segments: &[lrc::LrcSegment]) -> (Vec<String>, Vec<LineWindow>) {
+    segments
+        .iter()
+        .filter(|segment| !segment.text.trim().is_empty())
+        .map(|segment| {
+            (
+                segment.text.trim().to_string(),
+                LineWindow {
+                    start: segment.start,
+                    end: segment.end,
+                },
+            )
+        })
+        .unzip()
 }
 
 fn write_lyrics_json(

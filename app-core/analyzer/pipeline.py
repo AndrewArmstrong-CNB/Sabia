@@ -124,6 +124,7 @@ def transcribe_or_align(
             language_override=language_override,
             whisper_model=whisper_model,
             pre_align_cleanup=pre_align_cleanup,
+            mix_path=audio_path,
         )
 
     return transcribe_vocals(
@@ -191,6 +192,9 @@ def run_pipeline(
                     print(f"[sabia:LOG] Failed to read provided transcript: {e}", flush=True)
             transcript["key"] = detected_key
             transcript["tempo"] = normalize_tempo(tempo)
+            # A song separated without lyrics still needs a well-formed transcript.
+            transcript.setdefault("segments", [])
+            transcript["no_stems"] = bool(skip_separation)
             progress(95, "Writing transcript...")
             with open(transcript_path, "w", encoding="utf-8") as f:
                 json.dump(transcript, f, ensure_ascii=False, indent=2)

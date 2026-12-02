@@ -408,7 +408,7 @@ const ProfilesSection = ({ users }: { users: Account[] }) => {
 
 /**
  * Account and security controls. Renders nothing unless the self-hosted
- * server requires a login, so the desktop app and open servers never see it.
+ * server requires a login.
  */
 export const AccountSettings = () => {
   useTranslation();

@@ -4,29 +4,13 @@ import ReactDOM from 'react-dom/client';
 import { App } from '@/app/app';
 import { ThemeProvider } from '@/app/providers/theme-context';
 import { loadAuthStatus, redeemPairing } from '@/bridge/auth';
-import { getMediaEndpoint } from '@/bridge/playback.tauri';
-import { isTauri } from '@/bridge/runtime';
 import { webBootstrapSchema } from '@/bridge/schemas';
 import { AuthGate } from '@/features/auth/auth-gate';
 
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
-/**
- * Tauri injects `window.__SABIA_*` ahead of script execution via the
- * main webview's `initialization_script`; dynamically created webviews fetch
- * the media endpoint before React mounts. The web target gets its payload from
- * `/api/bootstrap` and also seeds the globals before mounting.
- */
+/** The server seeds the page globals from `/api/bootstrap` before React mounts. */
 async function loadBootstrap(): Promise<void> {
-  if (isTauri) {
-    if (!window.__SABIA_MEDIA_ENDPOINT__) {
-      try {
-        window.__SABIA_MEDIA_ENDPOINT__ = await getMediaEndpoint();
-      } catch {}
-    }
-    return;
-  }
-
   try {
     const res = await fetch('/api/bootstrap');
     if (!res.ok) {
@@ -55,7 +39,7 @@ async function loadBootstrap(): Promise<void> {
 async function redeemPairingLink(): Promise<void> {
   const url = new URL(window.location.href);
   const code = url.searchParams.get('pair');
-  if (isTauri || code === null) {
+  if (code === null) {
     return;
   }
 
@@ -69,10 +53,6 @@ async function redeemPairingLink(): Promise<void> {
 }
 
 async function loadLoginRequirement(): Promise<{ setupRequired: boolean } | null> {
-  if (isTauri) {
-    return null;
-  }
-
   try {
     const status = await loadAuthStatus();
     return status.enabled && status.authenticated !== true

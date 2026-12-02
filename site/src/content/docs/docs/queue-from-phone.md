@@ -10,10 +10,9 @@ Show a QR code, they scan it, and they get a queue page: search the library, add
 
 Hover the QR button at the top right of the sidebar for the code and its link. Click it (or press it with a keyboard or gamepad) to open the same code in a dialog, where the link can be copied with one click.
 
-- **Desktop:** the app serves the queue page itself on port `64449`.
-- **Self-hosted:** the server you already run serves it on the port it listens on, or on whatever your proxy publishes it as.
+The server you already run serves the queue page on the port it listens on, or on whatever your proxy publishes it as.
 
-The link is printed under the code, so it can be typed in when a camera is not handy.
+The link is printed under the code, with an invite word you can type on the phone when a camera is not handy. To let phones join from outside your home network, see [Web login → Phones and the queue QR](/docs/web-login/#phones-and-the-queue-qr).
 
 ## What guests can do
 
@@ -59,13 +58,11 @@ server --remote-url http://192.168.1.10:64448
 
 - The phone must be on the same network and subnet.
 - Many guest Wi-Fi networks enable client isolation, which blocks phone-to-computer traffic. Use the normal network.
-- The port must pass the host firewall: `64449` on desktop, or the server port on self-hosted installs.
+- The server port must pass the host firewall.
 - A VPN active on the phone routes traffic away from the LAN.
 
 ## Security
 
-Anyone who can scan the code can manage the queue and the playback controls above. To invalidate existing links, quit Sabiá and delete `remote-control.json` from the data folder; a new token is generated on the next start.
-
-On desktop, the phone page is served by a small LAN listener that only answers with the queue page, its album art, and the commands the queue needs — it is not the app's normal command or media surface. Self-hosted mode already answers its full API to anything on the LAN, and the queue link does not widen that; treat a self-hosted install like any other unauthenticated service on your network.
+The queue link is the server's own address, so it grants whatever the server grants: without [login](/docs/web-login/), anyone who can reach it on your network can manage the queue and use the full app. Turn on login, or keep the server on a trusted network, when guests are on the Wi-Fi.
 
 Everything the phone sends is checked on the host before it runs: a transport request may only name actions, themes, flavors, and microphones the host is currently publishing, and a seek is clamped to the song's length.

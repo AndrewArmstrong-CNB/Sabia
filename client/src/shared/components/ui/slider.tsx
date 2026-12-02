@@ -3,6 +3,14 @@ import * as React from 'react';
 
 import { cn } from '@/shared/utils/cn';
 
+// The key must not follow the value: remounting the thumb mid-drag drops the pointer.
+function thumbKey(position: number): string {
+  if (position === 0) {
+    return 'start';
+  }
+  return 'end';
+}
+
 function Slider({
   className,
   defaultValue,
@@ -43,10 +51,10 @@ function Slider({
           className="absolute bg-primary select-none data-horizontal:h-full data-vertical:w-full"
         />
       </SliderPrimitive.Track>
-      {values.map((thumbValue) => (
+      {values.map((_, index) => (
         <SliderPrimitive.Thumb
           data-slot="slider-thumb"
-          key={thumbValue}
+          key={thumbKey(index)}
           className="block size-4 shrink-0 rounded-md border border-primary bg-white shadow-sm ring-ring/30 transition-colors select-none hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
         />
       ))}

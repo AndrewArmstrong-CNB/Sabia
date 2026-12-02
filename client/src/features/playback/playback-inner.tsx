@@ -8,10 +8,9 @@
 
 import { useCallback } from 'react';
 
-import type { PlaybackOptions, PlaybackProgress } from '@/bridge/playback-remote';
+import type { PlaybackControl, PlaybackOptions, PlaybackProgress } from '@/bridge/playback-remote';
 import type { PlaybackPlayer } from '@/bridge/playback-session';
 import type { PlaybackCommand, PlaybackStatus } from '@/bridge/playback-status';
-import { isTauri } from '@/bridge/runtime';
 import { Background } from '@/features/playback/components/background';
 import { ResultDialog } from '@/features/playback/components/dialogs/result';
 import { LyricsDisplay } from '@/features/playback/components/lyrics-display';
@@ -68,10 +67,16 @@ function displaySettings(config: AppConfig | null) {
     lyricsVerticalPosition: config?.lyrics_vertical_position ?? 'bottom',
     lyricsHorizontalPosition: config?.lyrics_horizontal_position ?? 'center',
     lyricsScale: config?.lyrics_scale,
+    lyricsStyle: config?.lyrics_style,
     pitchGraphScale: config?.pitch_graph_scale,
     lyricsRomanizationMode: config?.lyrics_romanization_mode ?? 'enabled',
   };
 }
+
+type VolumeControl = Extract<PlaybackControl, { type: 'set-guide-volume' | 'set-master-volume' }>;
+
+const isVolumeControl = (control: PlaybackControl): control is VolumeControl =>
+  control.type === 'set-guide-volume' || control.type === 'set-master-volume';
 
 function PlaybackLayout({
   song,
@@ -81,12 +86,14 @@ function PlaybackLayout({
   sessionPlayback,
   players,
 }: PlaybackLayoutProps) {
-  const { paused, isPlaying, duration, guideVolume, guideAvailable } = usePlaybackTransportState();
+  const { paused, isPlaying, duration, guideVolume, masterVolume, guideAvailable } =
+    usePlaybackTransportState();
   const {
     getCurrentTime,
     subscribe,
     seek,
     setGuideVolume,
+    setMasterVolume,
     handlePause,
     handleContinue,
     handleExit,
@@ -104,11 +111,11 @@ function PlaybackLayout({
     lyricsVerticalPosition,
     lyricsHorizontalPosition,
     lyricsScale,
+    lyricsStyle,
     pitchGraphScale,
     lyricsRomanizationMode,
   } = displaySettings(config);
   const hudPosition = lyricsVerticalPosition === 'top' ? 'bottom' : 'top';
-  const sessionWindowControls = sessionPlayback && isTauri;
 
   const result = usePlaybackResult(song, queuePlayback, players ?? []);
   usePlaybackInput(config, !result.open);
@@ -176,8 +183,10 @@ function PlaybackLayout({
 
   const remoteOptions: PlaybackOptions = {
     guideVolume,
+    masterVolume,
     guideAvailable,
     multiplayer: mic.multiplayer,
+    micAvailable: true,
     micEnabled: mic.micUserEnabled,
     micMonitorEnabled: mic.micMonitorUserEnabled,
     selectedMicId: mic.selectedMicId,
@@ -197,7 +206,22 @@ function PlaybackLayout({
 
   usePlaybackRemotePublisher(readProgress, remoteOptions, subscribe);
 
+  const applyVolume = (control: VolumeControl) => {
+    const volume = Math.max(0, Math.min(1, control.volume));
+    if (control.type === 'set-guide-volume') {
+      setGuideVolume(volume);
+      persistConfig({ guide_volume: volume });
+    } else {
+      setMasterVolume(volume);
+      persistConfig({ master_volume: volume });
+    }
+  };
+
   usePlaybackRemoteControls((control) => {
+    if (isVolumeControl(control)) {
+      applyVolume(control);
+      return;
+    }
     switch (control.type) {
       case 'seek':
         seek(Math.max(0, Math.min(duration, control.positionMs / 1000)));
@@ -208,12 +232,6 @@ function PlaybackLayout({
       case 'skip-outro':
         transcriptActions.handleSkipOutro();
         return;
-      case 'set-guide-volume': {
-        const volume = Math.max(0, Math.min(1, control.volume));
-        setGuideVolume(volume);
-        persistConfig({ guide_volume: volume });
-        return;
-      }
       case 'toggle-mic':
         micActions.handleToggleMic();
         return;
@@ -235,13 +253,7 @@ function PlaybackLayout({
   return (
     <div className="fixed inset-0 overflow-hidden bg-black" style={{ contain: 'strict' }}>
       <Background />
-      <PlaybackHud
-        title={song.title}
-        artist={song.artist}
-        config={config}
-        position={hudPosition}
-        windowControls={sessionWindowControls}
-      />
+      <PlaybackHud title={song.title} artist={song.artist} config={config} position={hudPosition} />
       {!isPitchGuideTheme(theme) && (
         <PitchGraph series={mic.series} position={hudPosition} scale={pitchGraphScale} />
       )}
@@ -250,6 +262,7 @@ function PlaybackLayout({
         verticalPosition={lyricsVerticalPosition}
         horizontalPosition={lyricsHorizontalPosition}
         scale={lyricsScale}
+        lyricsStyle={lyricsStyle}
         romanizationMode={lyricsRomanizationMode}
       />
 

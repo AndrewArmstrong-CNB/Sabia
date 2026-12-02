@@ -3,14 +3,12 @@ import type { ReactNode } from 'react';
 import { type TranslationKey } from '@/i18n';
 import { Stars } from '@/shared/components/shared/stars';
 import { formatSeconds } from '@/shared/utils/format-duration';
-import type { QueuedStatus } from '@/types/QueuedStatus';
 import type { Song } from '@/types/Song';
 import type { SongSortColumn } from '@/types/SongSortColumn';
 
 import { AlbumArt } from '../song/album-art';
 import { LanguageBadge, NgeBadge } from '../song/language-badge';
 import { SongQuickActions } from '../song/song-quick-actions';
-import { StatusBadge } from '../song/status-badge';
 import type { SongListActions } from './types';
 
 export type SongColumn = {
@@ -20,12 +18,7 @@ export type SongColumn = {
   sortColumn?: SongSortColumn;
   thClassName: string;
   tdClassName: string;
-  cell: (
-    song: Song,
-    queueStatus?: QueuedStatus,
-    bestScore?: number,
-    actions?: SongListActions,
-  ) => ReactNode;
+  cell: (song: Song, bestScore?: number, actions?: SongListActions) => ReactNode;
 };
 
 export const SONG_COLUMNS: SongColumn[] = [
@@ -50,7 +43,7 @@ export const SONG_COLUMNS: SongColumn[] = [
     sortColumn: 'title',
     thClassName: 'song-table-song px-2 py-2 font-medium',
     tdClassName: 'song-table-song px-2 py-2 align-middle font-medium',
-    cell: (song, _queueStatus, bestScore) => (
+    cell: (song, bestScore) => (
       <div className="min-w-0">
         <div className="flex h-5 min-w-0 items-center gap-2">
           <span className="min-w-0 truncate leading-5">{song.title}</span>
@@ -87,22 +80,12 @@ export const SONG_COLUMNS: SongColumn[] = [
     cell: (song) => formatSeconds(song.duration_secs),
   },
   {
-    id: 'status',
-    header: 'library.columns.analysisStatus',
-    sortColumn: 'status',
-    thClassName: 'song-table-status px-2 py-2 text-right font-medium',
-    tdClassName: 'song-table-status px-2 py-2 text-right',
-    cell: (song, queueStatus) => <StatusBadge song={song} queueStatus={queueStatus} />,
-  },
-  {
     id: 'actions',
     header: 'common.actions.label',
     headerClassName: 'sr-only',
     thClassName: 'song-table-actions px-2 py-2',
     tdClassName: 'song-table-actions px-2 py-2 text-right',
-    cell: (song, queueStatus, _bestScore, actions) =>
-      actions === undefined ? null : (
-        <SongQuickActions song={song} queueStatus={queueStatus} {...actions} />
-      ),
+    cell: (song, _bestScore, actions) =>
+      actions === undefined ? null : <SongQuickActions song={song} {...actions} />,
   },
 ];

@@ -27,8 +27,10 @@ const remoteOptionSchema = z.object({
 
 const playbackOptionsSchema = z.object({
   guideVolume: z.number(),
+  masterVolume: z.number().default(1),
   guideAvailable: z.boolean(),
   multiplayer: z.boolean(),
+  micAvailable: z.boolean().default(true),
   micEnabled: z.boolean(),
   micMonitorEnabled: z.boolean(),
   selectedMicId: z.string().nullable(),
@@ -48,6 +50,7 @@ const playbackControlSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('skip-intro') }),
   z.object({ type: z.literal('skip-outro') }),
   z.object({ type: z.literal('set-guide-volume'), volume: z.number() }),
+  z.object({ type: z.literal('set-master-volume'), volume: z.number() }),
   z.object({ type: z.literal('toggle-mic') }),
   z.object({ type: z.literal('select-mic'), deviceId: z.string() }),
   z.object({ type: z.literal('toggle-monitoring') }),

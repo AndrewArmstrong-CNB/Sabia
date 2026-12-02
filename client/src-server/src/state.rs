@@ -1,18 +1,17 @@
 use std::{
     net::{IpAddr, SocketAddr},
-    sync::{Arc, RwLock},
+    sync::Arc,
 };
 
 use app_api::CommandState;
-use app_core::{RemoteControl, RemoteInfo};
+use app_core::RemoteInfo;
 use axum::http::HeaderMap;
-#[cfg(feature = "auth")]
 use uuid::Uuid;
 
-#[cfg(feature = "auth")]
 use crate::auth::{Auth, AuthConfig};
 use crate::events::EventBus;
 use crate::jukebox::JukeboxStore;
+use crate::tv::TvRegistry;
 
 /// Where phones can reach the queue page. Phones resolve plain IP addresses
 /// far more reliably than mDNS names (`*.local` is unsupported on many
@@ -46,22 +45,17 @@ pub struct AppState {
     pub commands: CommandState,
     pub events: Arc<EventBus>,
     pub(crate) jukebox: Arc<JukeboxStore>,
-    remote: Arc<RwLock<RemoteControl>>,
+    pub(crate) tvs: Arc<TvRegistry>,
     address: RemoteAddress,
-    #[cfg(feature = "auth")]
     auth: Option<Arc<Auth>>,
     pub data_path_pinned: bool,
     pub library_pinned: bool,
 }
 
 impl AppState {
-    /// The caller owns the [`CommandState`] and its runtime so several
-    /// transports (e.g. Tauri IPC and this server) can share one playback
-    /// queue and one event bus.
     pub fn new(
         commands: CommandState,
         events: Arc<EventBus>,
-        remote: RemoteControl,
         address: RemoteAddress,
         data_path_pinned: bool,
         library_pinned: bool,
@@ -70,18 +64,15 @@ impl AppState {
             commands,
             events,
             jukebox: Arc::new(JukeboxStore::new()),
-            remote: Arc::new(RwLock::new(remote)),
+            tvs: Arc::new(TvRegistry::default()),
             address,
-            #[cfg(feature = "auth")]
             auth: None,
             data_path_pinned,
             library_pinned,
         }
     }
 
-    #[cfg(feature = "auth")]
-    /// Requires a login for the full self-hosted surface. The desktop adapter
-    /// never calls this, so its behavior is unchanged.
+    /// Requires a login for the full self-hosted surface.
     pub fn with_auth(mut self, config: AuthConfig) -> Result<Self, String> {
         let auth = Auth::new(config)?;
         if let Some(code) = auth.setup_code() {
@@ -93,46 +84,27 @@ impl AppState {
         Ok(self)
     }
 
-    #[cfg(feature = "auth")]
     pub(crate) fn auth(&self) -> Option<&Arc<Auth>> {
         self.auth.as_ref()
     }
 
-    #[cfg(feature = "auth")]
     /// Phone link for a signed-in user: carries a pairing code that signs the
     /// phone in as a limited session, so it never meets the login screen. The
     /// operator's public URL wins, since that is where phones will connect.
-    pub fn remote_info_for_user(&self, headers: &HeaderMap, user: Uuid) -> RemoteInfo {
+    pub fn remote_info_for_user(
+        &self,
+        headers: &HeaderMap,
+        user: Uuid,
+        tv: Option<&str>,
+    ) -> RemoteInfo {
         let Some(auth) = self.auth() else {
-            return self.remote_info_for(headers);
+            return self.remote_info_for(headers, tv);
         };
         let base = auth.public_base().or_else(|| self.remote_base(headers));
-        let url = base.map(|base| format!("{base}/q?pair={}", auth.pairing_code(user)));
+        let code = auth.pairing_code(user, tv);
+        let url = base.map(|base| format!("{base}/q?pair={code}"));
 
-        self.remote
-            .read()
-            .map(|control| control.info_with_url(url))
-            .unwrap_or(RemoteInfo {
-                url: None,
-                qr_svg: None,
-            })
-    }
-
-    pub fn remote_token(&self) -> String {
-        self.remote
-            .read()
-            .map(|control| control.token.clone())
-            .unwrap_or_default()
-    }
-
-    pub fn remote_info(&self) -> RemoteInfo {
-        self.remote
-            .read()
-            .map(|control| control.info())
-            .unwrap_or(RemoteInfo {
-                url: None,
-                qr_svg: None,
-            })
+        RemoteInfo::for_url(url, Some(crate::auth::display_invite(&code)))
     }
 
     /// Builds the QR for the request that asked for it. An IP host is kept
@@ -140,21 +112,21 @@ impl AppState {
     /// the same network can use it too). A hostname such as `sabia.local`
     /// is replaced with the machine's LAN address, and the operator pin wins
     /// over both.
-    pub fn remote_info_for(&self, headers: &HeaderMap) -> RemoteInfo {
+    pub fn remote_info_for(&self, headers: &HeaderMap, tv: Option<&str>) -> RemoteInfo {
         let Some(base) = self.remote_base(headers) else {
             return RemoteInfo {
                 url: None,
                 qr_svg: None,
+                invite: None,
             };
         };
 
-        self.remote
-            .read()
-            .map(|control| control.info_with_url(Some(control.url_with_base(&base))))
-            .unwrap_or(RemoteInfo {
-                url: None,
-                qr_svg: None,
-            })
+        let url = match tv {
+            Some(tv) => format!("{base}/q?tv={tv}"),
+            None => format!("{base}/q"),
+        };
+
+        RemoteInfo::for_url(Some(url), None)
     }
 
     fn remote_base(&self, headers: &HeaderMap) -> Option<String> {

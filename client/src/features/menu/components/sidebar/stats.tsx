@@ -8,7 +8,6 @@ import { CacheActions } from './cache-actions';
 const rows = [
   { label: 'menu.sidebar.stats.songs', color: 'bg-blue-500', key: 'songs_bytes' as const },
   { label: 'menu.sidebar.stats.videos', color: 'bg-green-500', key: 'videos_bytes' as const },
-  { label: 'menu.sidebar.stats.models', color: 'bg-yellow-500', key: 'models_bytes' as const },
   { label: 'menu.sidebar.stats.other', color: 'bg-gray-500', key: 'other_bytes' as const },
 ] as const;
 

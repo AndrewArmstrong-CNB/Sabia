@@ -1,21 +1,11 @@
 import { Grid2X2Icon, ListIcon, ListMusicIcon } from 'lucide-react';
 import { useRef } from 'react';
 
-import { useLibraryFilter } from '@/features/menu/hooks/use-library-filter';
 import { useSearch } from '@/features/menu/hooks/use-search';
 import { useMenuFocus } from '@/features/menu/providers/menu-focus-context';
 import { t, tp } from '@/i18n';
 import { Button } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/components/ui/select';
 import { SidebarTrigger } from '@/shared/components/ui/sidebar';
 import { cn } from '@/shared/utils/cn';
 
@@ -41,7 +31,6 @@ export const LibraryToolbar = ({
 }: LibraryToolbarProps) => {
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const { search, setSearch } = useSearch();
-  const { status, transcript_source, setLibraryFilter } = useLibraryFilter();
   const { focus } = useMenuFocus();
   const isActionFocused = (index: number) =>
     focus.active &&
@@ -55,8 +44,8 @@ export const LibraryToolbar = ({
   };
 
   return (
-    <div className="grid w-full grid-cols-2 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] 2xl:grid-cols-[minmax(12rem,1fr)_auto_auto_auto]">
-      <div className="col-span-2 flex min-w-0 items-center gap-2 sm:col-span-3 2xl:col-span-1">
+    <div className="grid w-full grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="flex min-w-0 items-center gap-2">
         <SidebarTrigger variant="outline" size="icon" className="shrink-0 md:hidden" />
         <Input
           defaultValue={search}
@@ -66,59 +55,7 @@ export const LibraryToolbar = ({
           aria-label={t('library.libraryToolbar.searchSongs')}
         />
       </div>
-      <Select
-        value={status ?? 'all'}
-        onValueChange={(value) =>
-          setLibraryFilter((current) => ({
-            ...current,
-            status: value === 'all' ? null : value,
-          }))
-        }
-      >
-        <SelectTrigger
-          aria-label={t('library.libraryToolbar.filterByAnalysisStatus')}
-          className="w-full min-w-0 2xl:w-32"
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            <SelectLabel>{t('library.libraryToolbar.status')}</SelectLabel>
-            <SelectItem value="all">{t('library.libraryToolbar.allStatuses')}</SelectItem>
-            <SelectItem value="not_analyzed">{t('library.libraryToolbar.notAnalyzed')}</SelectItem>
-            <SelectItem value="queued">{t('library.libraryToolbar.queued')}</SelectItem>
-            <SelectItem value="analyzing">{t('library.libraryToolbar.analyzing')}</SelectItem>
-            <SelectItem value="analyzed">{t('library.libraryToolbar.analyzed')}</SelectItem>
-            <SelectItem value="failed">{t('library.libraryToolbar.failed')}</SelectItem>
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-      <Select
-        value={transcript_source ?? 'all'}
-        onValueChange={(value) =>
-          setLibraryFilter((current) => ({
-            ...current,
-            transcript_source: value === 'all' ? null : value,
-          }))
-        }
-      >
-        <SelectTrigger
-          aria-label={t('library.libraryToolbar.filterByTranscriptType')}
-          className="w-full min-w-0 2xl:w-32"
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            <SelectLabel>{t('library.libraryToolbar.type')}</SelectLabel>
-            <SelectItem value="all">{t('library.libraryToolbar.allTypes')}</SelectItem>
-            <SelectItem value="generated">{t('library.libraryToolbar.generated')}</SelectItem>
-            <SelectItem value="lyrics">{t('library.libraryToolbar.aiAligned')}</SelectItem>
-            <SelectItem value="lrc">LRC</SelectItem>
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-      <div className="col-span-2 flex items-center justify-end gap-2 sm:col-span-1">
+      <div className="flex items-center justify-end gap-2">
         <Button
           variant="outline"
           size="icon"

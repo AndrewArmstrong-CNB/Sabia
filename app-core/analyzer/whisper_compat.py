@@ -53,6 +53,19 @@ def get_align_backend() -> str:
     return _align_backend
 
 
+_lock_line_starts = False
+
+
+def set_lock_line_starts(flag):
+    """Whether each line's first word starts exactly at its LRC time."""
+    global _lock_line_starts
+    _lock_line_starts = bool(flag)
+
+
+def get_lock_line_starts() -> bool:
+    return _lock_line_starts
+
+
 def detect_device() -> str:
     if torch.cuda.is_available():
         return "cuda"

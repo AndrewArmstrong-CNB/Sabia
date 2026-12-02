@@ -4,32 +4,20 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-const host = process.env.TAURI_DEV_HOST;
-const hasHost = typeof host === 'string' && host !== '';
+// The dev server proxies the API and event socket to a locally running
+// `cargo run -p server` (default bind 0.0.0.0:8080).
+const SERVER = 'http://127.0.0.1:8080';
 
 // https://vite.dev/config/
-export default defineConfig(async () => ({
+export default defineConfig({
   plugins: [react(), tailwindcss()],
-
-  // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
-  //
-  // 1. prevent Vite from obscuring rust errors
-  clearScreen: false,
-  // 2. tauri expects a fixed port, fail if that port is not available
   server: {
     port: 1420,
     strictPort: true,
-    host: hasHost ? host : false,
-    hmr: hasHost
-      ? {
-          protocol: 'ws',
-          host,
-          port: 1421,
-        }
-      : undefined,
-    watch: {
-      // 3. tell Vite to ignore watching `src-tauri`
-      ignored: ['**/src-tauri/**'],
+    proxy: {
+      '/api': SERVER,
+      '/media': SERVER,
+      '/ws': { target: SERVER, ws: true },
     },
   },
   resolve: {
@@ -37,4 +25,4 @@ export default defineConfig(async () => ({
       '@': path.resolve(__dirname, './src'),
     },
   },
-}));
+});

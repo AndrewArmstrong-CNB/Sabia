@@ -1,6 +1,6 @@
 export default {
   extends: ['stylelint-config-standard'],
-  ignoreFiles: ['dist/**', 'node_modules/**', 'src-tauri/gen/**'],
+  ignoreFiles: ['dist/**', 'node_modules/**'],
   rules: {
     'at-rule-no-unknown': [
       true,

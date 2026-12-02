@@ -109,10 +109,8 @@ export function usePixabaySlots(flavor: VideoFlavor, isPlaying: boolean): UsePix
   const flavorRef = useLatestRef(flavor);
   const isPlayingRef = useLatestRef(isPlaying);
 
-  const adapterReadyRef = useRef(false);
   const inflightFetchesRef = useRef(new Set<VideoFlavor>());
   const lastRefreshAtRef = useRef(new Map<VideoFlavor, number>());
-  const pendingDownloadsRef = useRef<PixabayVideoDownloaded[]>([]);
 
   const writeSrcs = useCallback((next: string[]) => {
     srcsRef.current = next;
@@ -130,14 +128,6 @@ export function usePixabaySlots(flavor: VideoFlavor, isPlaying: boolean): UsePix
     },
     [isPlayingRef, videoRefs],
   );
-
-  const ensureAdapter = useCallback(async () => {
-    if (adapterReadyRef.current) {
-      return;
-    }
-    await playbackAdapter.init();
-    adapterReadyRef.current = true;
-  }, []);
 
   const toUrl = useCallback((path: string): string => {
     return playbackAdapter.toMediaUrl(path);
@@ -290,7 +280,6 @@ export function usePixabaySlots(flavor: VideoFlavor, isPlaying: boolean): UsePix
     inflightFetchesRef.current.add(slotFlavor);
 
     try {
-      await ensureAdapter();
       const paths = await fetchPixabayVideos(slotFlavor);
       const urls = paths.map((path) => toUrl(path));
       library.registerUrls(slotFlavor, urls);
@@ -306,11 +295,6 @@ export function usePixabaySlots(flavor: VideoFlavor, isPlaying: boolean): UsePix
 
   const ingestDownload = useCallback(
     (event: PixabayVideoDownloaded) => {
-      if (!adapterReadyRef.current) {
-        pendingDownloadsRef.current.push(event);
-        return;
-      }
-
       if (!isVideoFlavor(event.flavor)) {
         return;
       }
@@ -327,16 +311,6 @@ export function usePixabaySlots(flavor: VideoFlavor, isPlaying: boolean): UsePix
     },
     [ensureFlavorPlayback, flavorRef, library, toUrl],
   );
-
-  const flushPendingDownloads = useCallback(() => {
-    if (!adapterReadyRef.current || pendingDownloadsRef.current.length === 0) {
-      return;
-    }
-
-    const queued = [...pendingDownloadsRef.current];
-    pendingDownloadsRef.current = [];
-    queued.forEach((event) => ingestDownload(event));
-  }, [ingestDownload]);
 
   const handleEnded = useCallback(() => {
     const currentFlavor = flavorRef.current;
@@ -439,11 +413,7 @@ export function usePixabaySlots(flavor: VideoFlavor, isPlaying: boolean): UsePix
     let disposed = false;
     let unlisten: (() => void) | undefined;
 
-    void ensureAdapter().then(() => {
-      flushPendingDownloads();
-      ensureFlavorPlayback(flavorRef.current);
-      return undefined;
-    });
+    ensureFlavorPlayback(flavorRef.current);
 
     void onPixabayVideoDownloaded((event) => {
       ingestDownload(event);
@@ -463,7 +433,7 @@ export function usePixabaySlots(flavor: VideoFlavor, isPlaying: boolean): UsePix
       }
       void Promise.resolve(unlisten()).catch(() => {});
     };
-  }, [ensureAdapter, ensureFlavorPlayback, flavorRef, flushPendingDownloads, ingestDownload]);
+  }, [ensureFlavorPlayback, flavorRef, ingestDownload]);
 
   const slots: PixabaySlot[] = [
     { id: 'primary', ref: firstVideoRef, src: srcs[0], isActive: activeIdx === 0 },

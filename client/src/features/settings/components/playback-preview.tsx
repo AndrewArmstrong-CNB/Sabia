@@ -1,11 +1,15 @@
 import type { CSSProperties } from 'react';
 
+import { resolveLyricsStyle } from '@/features/playback/lib/lyrics-style';
 import { t } from '@/i18n';
+import { cn } from '@/shared/utils/cn';
+import type { LyricsStyle } from '@/types/LyricsStyle';
 
 type PlaybackPreviewProps = {
   lyricsVerticalPosition: string;
   lyricsHorizontalPosition: string;
   lyricsScale: number;
+  lyricsStyle: LyricsStyle;
   pitchGraphScale: number;
 };
 
@@ -41,8 +45,12 @@ export function PlaybackPreview({
   lyricsVerticalPosition,
   lyricsHorizontalPosition,
   lyricsScale,
+  lyricsStyle,
   pitchGraphScale,
 }: PlaybackPreviewProps) {
+  const look = resolveLyricsStyle(lyricsStyle);
+  const current = Array.from(t('settings.playbackPreview.singLikeNobodyIsListening'));
+  const sungLength = Math.ceil(current.length / 2);
   const hudPosition = lyricsVerticalPosition === 'top' ? 'bottom' : 'top';
 
   return (
@@ -111,14 +119,33 @@ export function PlaybackPreview({
         className={`pointer-events-none absolute inset-x-[3%] z-10 flex flex-col gap-[0.8cqh] ${verticalClass(lyricsVerticalPosition)} ${horizontalClass(lyricsHorizontalPosition)}`}
       >
         <div
-          className="max-w-[78%] rounded-[0.7cqh] bg-black/45 px-[1.1cqh] py-[0.7cqh] leading-tight font-bold text-white shadow-lg"
-          style={{ fontSize: `${3.7037 * lyricsScale}cqh` }}
+          className={cn(
+            'max-w-[78%] rounded-[0.7cqh] px-[1.1cqh] py-[0.7cqh] leading-tight font-bold',
+            look.backdrop && 'bg-black/45 shadow-lg',
+          )}
+          style={{
+            fontSize: `${3.7037 * lyricsScale}cqh`,
+            fontFamily: look.fontFamily,
+            textShadow: look.textShadow,
+          }}
         >
-          {t('settings.playbackPreview.singLikeNobodyIsListening')}
+          <span style={{ color: look.sungRgb }}>{current.slice(0, sungLength).join('')}</span>
+          <span style={{ color: look.unsungRgb, opacity: 0.5 }}>
+            {current.slice(sungLength).join('')}
+          </span>
         </div>
         <div
-          className="max-w-[78%] rounded-[0.5cqh] bg-black/30 px-[0.9cqh] py-[0.5cqh] leading-tight text-white/40"
-          style={{ fontSize: `${2.2222 * lyricsScale}cqh` }}
+          className={cn(
+            'max-w-[78%] rounded-[0.5cqh] px-[0.9cqh] py-[0.5cqh] leading-tight',
+            look.backdrop && 'bg-black/30',
+          )}
+          style={{
+            fontSize: `${2.2222 * lyricsScale}cqh`,
+            fontFamily: look.fontFamily,
+            textShadow: look.textShadow,
+            color: look.unsungRgb,
+            opacity: 0.4,
+          }}
         >
           {t('settings.playbackPreview.letTheMusicCarryYouHome')}
         </div>
