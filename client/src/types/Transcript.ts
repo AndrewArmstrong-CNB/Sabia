@@ -12,6 +12,7 @@ export type Segment = {
   start: number;
   end: number;
   words: Word[];
+  voice?: 'duet' | 'backing';
 };
 
 export type Transcript = {

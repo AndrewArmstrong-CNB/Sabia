@@ -115,8 +115,6 @@ export { PEAKS_PER_SECOND };
 
 const ONSET_STEP_SECONDS = 0.05;
 const ONSET_LEVEL = 0.2;
-const QUIET_STEPS = 3;
-const MAX_ONSETS = 2000;
 
 /** Loudness of the separated voice every 50 ms, and its usual loud level; null without a voice track. */
 function voiceLevels(engine: Engine): { levels: number[]; loud: number } | null {
@@ -147,25 +145,4 @@ export function vocalOnset(engine: Engine): number | null {
   const voice = voiceLevels(engine);
   const first = voice?.levels.findIndex((level) => level >= voice.loud * ONSET_LEVEL && level > 0);
   return first === undefined || first < 0 ? null : first * ONSET_STEP_SECONDS;
-}
-
-/** Every moment the voice comes back in after a quiet stretch, for snapping to. */
-export function vocalOnsets(engine: Engine): number[] {
-  const voice = voiceLevels(engine);
-  if (voice === null || voice.loud <= 0) {
-    return [];
-  }
-  const onsets: number[] = [];
-  let quiet = QUIET_STEPS;
-  for (const [index, level] of voice.levels.entries()) {
-    if (level >= voice.loud * ONSET_LEVEL) {
-      if (quiet >= QUIET_STEPS && onsets.length < MAX_ONSETS) {
-        onsets.push(index * ONSET_STEP_SECONDS);
-      }
-      quiet = 0;
-    } else {
-      quiet += 1;
-    }
-  }
-  return onsets;
 }

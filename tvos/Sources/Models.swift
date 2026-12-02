@@ -32,6 +32,7 @@ struct Segment: Codable, Hashable {
     let start: Double
     let end: Double
     let words: [Word]
+    let voice: String?
 }
 
 struct Transcript: Codable {

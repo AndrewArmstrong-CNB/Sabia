@@ -35,7 +35,10 @@ export function LyricsView({ engine, segments }: { engine: Engine | null; segmen
 
   return (
     <div className="lyrics">
-      <p className="line current" key={Math.max(index, 0)}>
+      <p
+        className={current?.voice === 'duet' ? 'line current duet' : 'line current'}
+        key={Math.max(index, 0)}
+      >
         {current?.words.map((word, at) => (
           <span
             key={`${word.start}-${word.word}`}
@@ -48,7 +51,7 @@ export function LyricsView({ engine, segments }: { engine: Engine | null; segmen
           </span>
         ))}
       </p>
-      <p className="line next">{next?.text ?? ' '}</p>
+      <p className={next?.voice === 'duet' ? 'line next duet' : 'line next'}>{next?.text ?? ' '}</p>
     </div>
   );
 }

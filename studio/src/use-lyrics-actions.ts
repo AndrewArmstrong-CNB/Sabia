@@ -23,7 +23,6 @@ import {
   splitWord,
   syncRepeats,
   type Repeat,
-  type Times,
 } from './lyrics-groups';
 import type { Transcript } from './types';
 
@@ -32,6 +31,7 @@ type WordChange = { word?: string; start?: number; end?: number };
 /** A word held down for at least this long keeps its end where the key or button was let go. */
 const HOLD_SECONDS = 0.15;
 const TAP_WINDOW_MS = 8000;
+const NUDGE_WINDOW_MS = 1500;
 
 /** The ids of every word in the line whose first word has this id. */
 const idsOfFirstWord = (transcript: Transcript, id: number): number[] =>
@@ -137,10 +137,26 @@ export function useLyricsActions({
     tap,
     release,
     toggleSync,
-    gestureStart: () => history.record(),
-    /** Many words at once, from dragging blocks on the timeline. */
-    applyTimes: (updates: Map<number, Times>) =>
-      commit(applyTimes(transcript, updates), [...updates.keys()]),
+    /** Moves the selected words together, never before the start of the song. */
+    nudge: (seconds: number) => {
+      const words = transcript.segments
+        .flatMap((segment) => segment.words)
+        .filter((word) => group.includes(word.id));
+      if (words.length === 0) {
+        return;
+      }
+      const shift = Math.max(seconds, -Math.min(...words.map((word) => word.start)));
+      history.record('nudge', NUDGE_WINDOW_MS);
+      commit(
+        applyTimes(
+          transcript,
+          new Map(
+            words.map((word) => [word.id, { start: word.start + shift, end: word.end + shift }]),
+          ),
+        ),
+        words.map((word) => word.id),
+      );
+    },
     /** Moves the whole lyrics and returns the result so a save can follow right away. */
     shiftAll: (seconds: number) => {
       history.record();

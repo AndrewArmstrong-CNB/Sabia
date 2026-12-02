@@ -13,6 +13,16 @@ below.
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-02
+
+### Features
+
+- Duets now have their own color: lines sung by the second singer are shown in pink, with the two lines of the block one above the other, in the web app, on the Apple TV and in Sabiá Studio's preview.
+
+### Changes
+
+- Sabiá Studio's timeline is now a list of lines with a block for each word, showing its start time. Click a word to select it, hold Shift for a stretch or Cmd/Ctrl for several, double-click to play from it, and nudge the selected words by 0.1 s. The whole song's waveform sits above the lines to jump around, and the line being sung follows the music.
+
 ## [0.1.3] - 2026-12-02
 
 ### Features

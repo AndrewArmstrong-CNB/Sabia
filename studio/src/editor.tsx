@@ -6,12 +6,12 @@ import { call, exportSong, loadSong, pickFolder, saveLyricsFile } from './api';
 import { vocalOnset } from './engine';
 import { useHistory } from './history';
 import { Inspector } from './inspector';
+import { LineBlocks } from './line-blocks';
 import { toEnhancedLrc } from './lyrics-edit';
 import { LyricsImport } from './lyrics-import';
 import { LyricsView } from './lyrics-view';
 import { sendSong } from './server';
 import { SidePanel } from './side-panel';
-import { Timeline } from './timeline';
 import { Transport } from './transport';
 import { toTtml } from './ttml';
 import type { Song, Transcript } from './types';
@@ -97,14 +97,12 @@ export function Editor({
   const { loaded, transcript, setTranscript, status, setStatus } = useSongSession(song);
   const [dirty, setDirty] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const [zoom, setZoom] = useState(80);
   const [importing, setImporting] = useState(false);
   const [sending, setSending] = useState(false);
 
   const engine = loaded?.engine ?? null;
   const { group, selection, select, setSelection, selectLine } = useSelection(transcript);
   const history = useHistory(transcript, setTranscript);
-  const [snap, setSnap] = useState(true);
   const actions = useLyricsActions({
     engine,
     transcript,
@@ -281,8 +279,22 @@ export function Editor({
           }}
         />
         <div className="stage">
-          <LyricsView engine={engine} segments={transcript.segments} />
-          {status === '' ? null : <p className="muted status">{status}</p>}
+          <div className="preview">
+            <LyricsView engine={engine} segments={transcript.segments} />
+            {status === '' ? null : <p className="muted status">{status}</p>}
+          </div>
+          {loaded === null ? null : (
+            <LineBlocks
+              engine={loaded.engine}
+              peaks={loaded.peaks}
+              transcript={transcript}
+              group={group}
+              onSelect={select}
+              onSeek={seekTo}
+              onScrubStart={startScrub}
+              onScrubEnd={() => void endScrub()}
+            />
+          )}
         </div>
       </div>
 
@@ -325,47 +337,9 @@ export function Editor({
           onAddWord={actions.addWord}
           onSplit={actions.split}
           onMerge={actions.merge}
+          onNudge={actions.nudge}
         />
-        <label
-          className="snap"
-          title="Os blocos grudam nas palavras vizinhas, no cursor e onde a voz começa. Segure Alt para soltar."
-        >
-          <input
-            type="checkbox"
-            checked={snap}
-            onChange={(event) => setSnap(event.target.checked)}
-          />
-          Encaixe
-        </label>
-        <label className="zoom">
-          Zoom
-          <input
-            type="range"
-            min={20}
-            max={300}
-            value={zoom}
-            onChange={(event) => setZoom(Number(event.target.value))}
-          />
-        </label>
       </div>
-
-      {loaded === null ? null : (
-        <Timeline
-          engine={loaded.engine}
-          peaks={loaded.peaks}
-          onsets={loaded.onsets}
-          transcript={transcript}
-          group={group}
-          snap={snap}
-          zoom={zoom}
-          onSelect={select}
-          onApplyTimes={actions.applyTimes}
-          onGestureStart={actions.gestureStart}
-          onSeek={seekTo}
-          onScrubStart={startScrub}
-          onScrubEnd={() => void endScrub()}
-        />
-      )}
     </section>
   );
 }

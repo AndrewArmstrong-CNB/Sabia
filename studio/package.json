@@ -1,6 +1,6 @@
 {
   "name": "sabia-studio",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "private": true,
   "description": "Sabiá Studio — create and edit karaoke songs for a Sabiá server.",
   "type": "module",

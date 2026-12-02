@@ -222,6 +222,14 @@ label {
 
 .stage {
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.preview {
+  flex: 0 0 42%;
+  min-height: 220px;
   display: grid;
   place-items: center;
   position: relative;
@@ -264,6 +272,16 @@ label {
   color: transparent;
 }
 
+.line.duet .word {
+  background: linear-gradient(90deg, #ff6fb5 var(--fill), #ffd6eb var(--fill));
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.line.next.duet {
+  color: #ff9fcf;
+}
+
 @keyframes rise {
   from {
     transform: translateY(14px);
@@ -289,106 +307,6 @@ label {
 
 .inspector label {
   width: 130px;
-}
-
-.zoom {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  width: 200px;
-}
-
-.timeline {
-  height: 205px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  background: var(--panel);
-  border-top: 1px solid var(--line);
-}
-
-.canvas {
-  position: relative;
-  height: 100%;
-}
-
-.ruler {
-  position: relative;
-  border-bottom: 1px solid var(--line);
-  cursor: pointer;
-}
-
-.ruler span {
-  position: absolute;
-  top: 3px;
-  padding-left: 4px;
-  font-size: 10px;
-  color: var(--muted);
-  border-left: 1px solid var(--line);
-}
-
-.wave {
-  display: block;
-  cursor: pointer;
-}
-
-.lanes {
-  position: relative;
-}
-
-.clip {
-  position: absolute;
-  border-radius: 6px;
-  background: #3a4a8a;
-  border: 1px solid #5970c4;
-  overflow: hidden;
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-}
-
-.clip span {
-  display: block;
-  padding: 4px 6px;
-  font-size: 12px;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-.clip::before,
-.clip::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 7px;
-  cursor: ew-resize;
-}
-
-.clip::before {
-  left: 0;
-}
-
-.clip::after {
-  right: 0;
-}
-
-.clip.selected {
-  background: var(--accent);
-  border-color: #ffd29a;
-  color: #1a1206;
-  z-index: 2;
-}
-
-.playhead {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 2px;
-  background: var(--danger);
-  pointer-events: none;
-  z-index: 3;
 }
 
 footer {
@@ -882,36 +800,6 @@ footer {
   width: auto;
 }
 
-.clip.duet {
-  background: #7a3f8a;
-  border-color: #b06ac4;
-}
-
-.clip.backing {
-  background: #2f6f6f;
-  border-color: #52a3a3;
-}
-
-.clip.selected {
-  background: var(--accent);
-  border-color: #ffd29a;
-  color: #1a1206;
-}
-
-.lane-label {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  width: fit-content;
-  padding: 0 6px;
-  font-size: 10px;
-  color: var(--muted);
-  background: rgba(21, 23, 34, 0.8);
-  pointer-events: none;
-}
-
 .lane-select {
   width: 78px;
   padding: 2px 4px;
@@ -942,16 +830,6 @@ footer {
   color: var(--ok);
 }
 
-.guide {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: var(--accent);
-  pointer-events: none;
-  z-index: 4;
-}
-
 .history {
   display: flex;
   gap: 6px;
@@ -962,18 +840,6 @@ footer {
 .repeats button {
   padding: 4px 10px;
   font-size: 12px;
-}
-
-.snap {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-}
-
-.snap input {
-  width: auto;
 }
 
 .split {
@@ -1195,4 +1061,144 @@ footer {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+
+.blocks {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.overview {
+  position: relative;
+  flex: 0 0 56px;
+  cursor: pointer;
+  touch-action: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.overview canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.overview-head {
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  background: var(--danger);
+  pointer-events: none;
+}
+
+.blocks-empty {
+  padding: 20px;
+}
+
+.rows {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.row {
+  display: flex;
+  gap: 10px;
+  padding: 6px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.row.current {
+  border-color: var(--blue);
+}
+
+.row-head {
+  flex: 0 0 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 4px 8px;
+  font-size: 11px;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+}
+
+.row-head span {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.cards {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tag {
+  align-self: center;
+  font-size: 10px;
+  font-style: normal;
+  color: var(--muted);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 56px;
+  padding: 5px 10px;
+  background: #3a4a8a;
+  border: 1px solid #5970c4;
+  border-radius: 8px;
+  user-select: none;
+}
+
+.row.duet .card {
+  background: #8a3a64;
+  border-color: #ff6fb5;
+}
+
+.row.backing .card {
+  background: #2f6f6f;
+  border-color: #52a3a3;
+}
+
+.card time {
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+  color: #ffd29a;
+}
+
+.card span {
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.card.sung {
+  outline: 2px solid var(--ok);
+}
+
+.card.selected {
+  background: var(--accent);
+  border-color: #ffd29a;
+  color: #1a1206;
+}
+
+.card.selected time {
+  color: #5a3b0a;
 }

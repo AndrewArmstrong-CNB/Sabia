@@ -13,6 +13,7 @@ type Props = {
   onAddWord: () => void;
   onSplit: (parts: string[], position: number | null) => void;
   onMerge: () => void;
+  onNudge: (seconds: number) => void;
 };
 
 /** Syllables typed with hyphens ("mo-ment"); without one, the word is cut in the middle. */
@@ -25,6 +26,21 @@ const syllablesOf = (text: string): string[] => {
   const middle = Math.ceil(word.length / 2);
   return [word.slice(0, middle), word.slice(middle)].filter((part) => part !== '');
 };
+
+const NUDGE_SECONDS = 0.1;
+
+function Nudge({ onNudge }: { onNudge: Props['onNudge'] }) {
+  return (
+    <span className="split">
+      <button type="button" title="Adianta 0,1 s" onClick={() => onNudge(-NUDGE_SECONDS)}>
+        −0,1 s
+      </button>
+      <button type="button" title="Atrasa 0,1 s" onClick={() => onNudge(NUDGE_SECONDS)}>
+        +0,1 s
+      </button>
+    </span>
+  );
+}
 
 function Split({
   word,
@@ -65,13 +81,15 @@ export function Inspector({
   onAddWord,
   onSplit,
   onMerge,
+  onNudge,
 }: Props) {
   const word =
     selection === null ? undefined : transcript.segments[selection.segment]?.words[selection.word];
   if (group.length > 1) {
     return (
       <div className="inspector">
-        <span>{group.length} palavras selecionadas — arraste para mover juntas.</span>
+        <span>{group.length} palavras selecionadas</span>
+        <Nudge onNudge={onNudge} />
         <button type="button" className="danger" onClick={onRemove}>
           Remover selecionadas
         </button>
@@ -81,7 +99,7 @@ export function Inspector({
   if (word === undefined) {
     return (
       <div className="inspector muted">
-        Selecione uma palavra na linha do tempo (Shift para um trecho, Cmd/Ctrl para várias).
+        Selecione uma palavra (Shift para um trecho, Cmd/Ctrl para várias).
       </div>
     );
   }
@@ -115,6 +133,7 @@ export function Inspector({
       <button type="button" onClick={() => onEdit({ end: position() })}>
         Fim = agora
       </button>
+      <Nudge onNudge={onNudge} />
       <Split key={word.id} word={word.word} position={position} onSplit={onSplit} />
       <button type="button" onClick={onMerge}>
         Juntar com a próxima

@@ -1,6 +1,6 @@
 # Sabiá Studio
 
-The desktop app that makes Sabiá songs: it separates the voice, finds and times the lyrics, lets you fix every word on a timeline, and exports finished songs for the server. See the [main README](../README.md#studio) for what it does.
+The desktop app that makes Sabiá songs: it separates the voice, finds and times the lyrics, lets you fix every word in line-by-line blocks, and exports finished songs for the server. See the [main README](../README.md#studio) for what it does.
 
 Studio is standalone. Its Rust side (`src-tauri/`) depends on `app-core` and `app-api` by path and runs the same commands the server offers, in-process, so it needs no server and no sign-in. It keeps its own library, cache and AI models in the app data folder, apart from any Sabiá server on the same computer.
 
@@ -54,8 +54,8 @@ The **Studio (Windows)** workflow in `.github/workflows/studio-windows.yml` buil
 
 ## Layout
 
-| Path                                         | What it holds                                                                |
-| -------------------------------------------- | ---------------------------------------------------------------------------- |
-| `src/`                                       | React UI: song list, player and lyrics view, timeline, side panels, AI panel |
-| `src/lyrics-edit.ts`, `src/lyrics-groups.ts` | Pure lyric editing: words, lines, lanes, syllables, repeated sections        |
-| `src-tauri/src/main.rs`                      | The Rust shell: in-process commands, media reading, `.nge` and lyrics export |
+| Path                                         | What it holds                                                                   |
+| -------------------------------------------- | ------------------------------------------------------------------------------- |
+| `src/`                                       | React UI: song list, player and lyrics view, line blocks, side panels, AI panel |
+| `src/lyrics-edit.ts`, `src/lyrics-groups.ts` | Pure lyric editing: words, lines, lanes, syllables, repeated sections           |
+| `src-tauri/src/main.rs`                      | The Rust shell: in-process commands, media reading, `.nge` and lyrics export    |

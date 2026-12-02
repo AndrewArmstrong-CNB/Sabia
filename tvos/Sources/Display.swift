@@ -262,6 +262,22 @@ struct LyricsStyleResolved {
         backdrop = style?.backdrop ?? true
     }
 
+    private init(_ base: LyricsStyleResolved, sung: Color, unsung: Color) {
+        font = base.font
+        self.sung = sung
+        self.unsung = unsung
+        effect = base.effect
+        transition = base.transition
+        backdrop = base.backdrop
+    }
+
+    /// A duet line is sung in its own pair of colors; the rest of the look stays.
+    func forVoice(_ voice: String?) -> LyricsStyleResolved {
+        voice == "duet"
+            ? LyricsStyleResolved(self, sung: Color(red: 1, green: 0.435, blue: 0.71), unsung: Color(red: 1, green: 0.84, blue: 0.92))
+            : self
+    }
+
     func font(size: CGFloat) -> Font {
         switch font {
         case "rounded": .system(size: size, weight: .bold, design: .rounded)
@@ -331,6 +347,7 @@ private struct LyricLine: View {
 
     var body: some View {
         let words = segment.words.isEmpty ? [Word(word: segment.text, start: segment.start, end: segment.end)] : segment.words
+        let style = self.style.forVoice(segment.voice)
         FlowLayout(spacing: size * 0.28, lineSpacing: size * 0.15, alignment: alignment) {
             ForEach(Array(words.enumerated()), id: \.offset) { _, word in
                 KaraokeWord(text: word.word, progress: sing ? wordProgress(word) : 0, size: size, style: style, dim: sing ? 0.55 : 0.45)

@@ -142,6 +142,9 @@ export const sameLyricsStyle = (a: LyricsStyle, b: LyricsStyle): boolean =>
   a.transition === b.transition &&
   a.backdrop === b.backdrop;
 
+export const DUET_SUNG_RGB = 'rgb(255,111,181)';
+export const DUET_UNSUNG_RGB = 'rgb(255,214,235)';
+
 const hexToRgb = (hex: string): string =>
   `rgb(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)})`;
 

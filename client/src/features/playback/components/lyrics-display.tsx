@@ -1,7 +1,12 @@
 import { memo, useLayoutEffect, useRef, useState } from 'react';
 
 import { clampPlaybackScale } from '@/features/playback/lib/display-scale';
-import { resolveLyricsStyle, type ResolvedLyricsStyle } from '@/features/playback/lib/lyrics-style';
+import {
+  DUET_SUNG_RGB,
+  DUET_UNSUNG_RGB,
+  resolveLyricsStyle,
+  type ResolvedLyricsStyle,
+} from '@/features/playback/lib/lyrics-style';
 import {
   usePlaybackTransportActions,
   usePlaybackTransportState,
@@ -257,10 +262,17 @@ const lyricPositions = (props: LyricsDisplayProps) => ({
   horizontal: props.horizontalPosition ?? 'center',
 });
 
-type StyledLyricsProps = LyricsDisplayProps & { look: ResolvedLyricsStyle; styles: Styles };
+type StyledLyricsProps = LyricsDisplayProps & {
+  look: ResolvedLyricsStyle;
+  styles: Styles;
+  duetStyles: Styles;
+};
+
+const stylesFor = (segment: Segment, styles: Styles, duetStyles: Styles): Styles =>
+  segment.voice === 'duet' ? duetStyles : styles;
 
 function LyricsDisplayImpl(props: StyledLyricsProps) {
-  const { segments, romanizationMode, look, styles } = props;
+  const { segments, romanizationMode, look, styles, duetStyles } = props;
   const { vertical, horizontal } = lyricPositions(props);
   const scale = clampPlaybackScale(props.scale);
   const currentFontSize = `clamp(${1.35 * scale}rem, ${7 * scale}svh, ${2.5 * scale}rem)`;
@@ -314,10 +326,15 @@ function LyricsDisplayImpl(props: StyledLyricsProps) {
       updateCountdown(countdownRef.current, visibility.showCountdown, visibility.timeUntil);
       // Bridged finished lines are past every word's end, so treating them as
       // active keeps the already-sung colors instead of dropping to unsung.
-      updateWordSpans(styles, wordRefs.current, visibility.segment.words, {
-        time,
-        isActive: visibility.isActive || visibility.bridgeShortGap,
-      });
+      updateWordSpans(
+        stylesFor(visibility.segment, styles, duetStyles),
+        wordRefs.current,
+        visibility.segment.words,
+        {
+          time,
+          isActive: visibility.isActive || visibility.bridgeShortGap,
+        },
+      );
       appliedIdxRef.current = idx;
     };
 
@@ -352,7 +369,7 @@ function LyricsDisplayImpl(props: StyledLyricsProps) {
       cleanup();
       unsubscribe();
     };
-  }, [segments, subscribe, getCurrentTime, animate, styles]);
+  }, [segments, subscribe, getCurrentTime, animate, styles, duetStyles]);
 
   // Synchronize visibility with the committed segment before paint.
   useLayoutEffect(() => {
@@ -410,7 +427,7 @@ function LyricsDisplayImpl(props: StyledLyricsProps) {
                 refSetter={(el) => {
                   wordRefs.current[wi] = el;
                 }}
-                style={styles.unsung}
+                style={stylesFor(seg, styles, duetStyles).unsung}
                 textShadow={look.textShadow}
               />
             ))}
@@ -439,7 +456,7 @@ function LyricsDisplayImpl(props: StyledLyricsProps) {
                 hasReading={nextHasReading}
                 isLast={wi === nextSeg.words.length - 1}
                 readingClass="text-[0.467em]"
-                style={nextLineStyle(styles, word)}
+                style={nextLineStyle(stylesFor(nextSeg, styles, duetStyles), word)}
                 textShadow={look.textShadow}
               />
             ))}
@@ -453,7 +470,8 @@ function LyricsDisplayImpl(props: StyledLyricsProps) {
 function LyricsDisplayStyled(props: LyricsDisplayProps) {
   const look = resolveLyricsStyle(props.lyricsStyle);
   const styles = buildStyles(look.sungRgb, look.unsungRgb);
-  return <LyricsDisplayImpl {...props} look={look} styles={styles} />;
+  const duetStyles = buildStyles(DUET_SUNG_RGB, DUET_UNSUNG_RGB);
+  return <LyricsDisplayImpl {...props} look={look} styles={styles} duetStyles={duetStyles} />;
 }
 
 export const LyricsDisplay = memo(LyricsDisplayStyled);

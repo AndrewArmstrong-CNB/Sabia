@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 
 import { call, fetchMedia } from './api';
-import { Engine, peaksOf, vocalOnsets } from './engine';
+import { Engine, peaksOf } from './engine';
 import { audioPathsSchema, parseTranscript, type Song, type Transcript } from './types';
 
-export type Loaded = { engine: Engine; peaks: Float32Array; onsets: number[] };
+export type Loaded = { engine: Engine; peaks: Float32Array };
 
 const empty: Transcript = { segments: [] };
 
@@ -22,7 +22,7 @@ async function loadAudio(song: Source): Promise<Loaded> {
   } else {
     await engine.addTrack('instrumental', await fetchMedia(song.path));
   }
-  return { engine, peaks: peaksOf(engine), onsets: vocalOnsets(engine) };
+  return { engine, peaks: peaksOf(engine) };
 }
 
 async function loadTranscript(song: Source): Promise<Transcript> {
