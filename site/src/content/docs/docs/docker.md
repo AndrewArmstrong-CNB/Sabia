@@ -4,7 +4,7 @@ title: Docker
 
 Run the self-hosted web server in a container instead of installing it with `scripts/install.sh`. This skips the systemd / Caddy / Avahi setup and just runs the `server` binary, so you bring your own networking (port mapping or a reverse proxy).
 
-Two image flavors are built from the same [`docker/Dockerfile`](https://github.com/AndrewArmstrong-CNB/sabia/blob/master/docker/Dockerfile):
+Two image flavors are built from the same [`docker/Dockerfile`](https://github.com/AndrewArmstrong-CNB/sabia/blob/main/docker/Dockerfile):
 
 - **CPU** — `debian:bookworm-slim` base. Works everywhere.
 - **CUDA / GPU** — `nvidia/cuda` base. Needs the NVIDIA Container Toolkit on the host for faster analysis.

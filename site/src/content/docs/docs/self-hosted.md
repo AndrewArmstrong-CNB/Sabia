@@ -19,7 +19,7 @@ Guests can also manage the queue from their phones. See [Queue From Your Phone](
 On the Linux host:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/AndrewArmstrong-CNB/sabia/master/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/AndrewArmstrong-CNB/sabia/main/scripts/install.sh | bash
 ```
 
 When system changes start, the installer shows the first `sudo` command, asks for confirmation, then prints each admin command before it runs.
@@ -140,7 +140,7 @@ You can also grant access with normal Unix groups if that fits your setup better
 Run the installer again:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/AndrewArmstrong-CNB/sabia/master/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/AndrewArmstrong-CNB/sabia/main/scripts/install.sh | bash
 ```
 
 This replaces the server binary and restarts Sabiá. Your config, library, cache, and music stay in place.
@@ -148,7 +148,7 @@ This replaces the server binary and restarts Sabiá. Your config, library, cache
 To install a specific version:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/AndrewArmstrong-CNB/sabia/master/scripts/install.sh | SABIA_VERSION=v1.4.1 bash
+curl -fsSL https://raw.githubusercontent.com/AndrewArmstrong-CNB/sabia/main/scripts/install.sh | SABIA_VERSION=v1.4.1 bash
 ```
 
 ## Useful commands
@@ -165,7 +165,7 @@ sudo systemctl restart sabia
 To use a friendlier URL like `sabia.local`, follow the setup prompts or use an environmental variable:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/AndrewArmstrong-CNB/sabia/master/scripts/install.sh | SABIA_HOSTNAME=sabia.local bash
+curl -fsSL https://raw.githubusercontent.com/AndrewArmstrong-CNB/sabia/main/scripts/install.sh | SABIA_HOSTNAME=sabia.local bash
 ```
 
 Then open:

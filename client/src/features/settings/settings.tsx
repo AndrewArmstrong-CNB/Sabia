@@ -46,7 +46,7 @@ import type { AppConfig } from '@/types/AppConfig';
 import type { LyricsStyle } from '@/types/LyricsStyle';
 
 const TRANSLATIONS_URL =
-  'https://github.com/AndrewArmstrong-CNB/sabia/tree/master/client/src/i18n/translations#readme';
+  'https://github.com/AndrewArmstrong-CNB/sabia/tree/main/client/src/i18n/translations#readme';
 
 const generalSettings = (config: AppConfig | undefined) => {
   if (!config) {

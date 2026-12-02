@@ -4,7 +4,7 @@
 #
 # Default mode (release): downloads a prebuilt binary from a GitHub Release.
 #
-#   curl -fsSL https://raw.githubusercontent.com/AndrewArmstrong-CNB/sabia/master/scripts/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/AndrewArmstrong-CNB/sabia/main/scripts/install.sh | bash
 #
 # Source mode (--from-source): compiles the binary from a local checkout.
 # Auto-detected when run from inside a clone; pass --from-source=PATH or set
@@ -849,8 +849,8 @@ resolve_assets_dir() {
     die "cannot locate companion assets (Caddyfile, units/) - expected next to this script or under \$SABIA_SOURCE/scripts"
   fi
   # Release mode + piped install: fetch from GitHub at the same ref as the
-  # script (defaults to master; override with SABIA_REF=<tag>).
-  local ref="${SABIA_REF:-master}" tmp path
+  # script (defaults to main; override with SABIA_REF=<tag>).
+  local ref="${SABIA_REF:-main}" tmp path
   tmp="$(mktemp -d)"
   log "fetching companion assets at ref $ref" >&2
   mkdir -p "$tmp/units"

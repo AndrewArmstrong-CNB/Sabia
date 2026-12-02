@@ -81,4 +81,4 @@ Sabiá ships with English, German, and Simplified Chinese, and picks the system 
 
 The choice travels with your settings, so the playback window and any self-hosted browser session read the same language. Songs' own metadata, lyrics, and analysis are never translated — only the interface around them.
 
-Translations are plain JSON catalogs under `client/src/i18n/translations`; the [translations README](https://github.com/AndrewArmstrong-CNB/sabia/tree/master/client/src/i18n/translations#readme) explains how to add a language. The **Contribute a translation** link on that setting opens it.
+Translations are plain JSON catalogs under `client/src/i18n/translations`; the [translations README](https://github.com/AndrewArmstrong-CNB/sabia/tree/main/client/src/i18n/translations#readme) explains how to add a language. The **Contribute a translation** link on that setting opens it.
