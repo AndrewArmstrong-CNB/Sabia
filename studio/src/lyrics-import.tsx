@@ -1,0 +1,238 @@
+import { useEffect, useState } from 'react';
+import { z } from 'zod';
+
+import { call, loadSong } from './api';
+import type { Song } from './types';
+
+const candidateSchema = z.object({
+  track_name: z.string(),
+  artist_name: z.string(),
+  album_name: z.string(),
+  duration_secs: z.number(),
+  synced_lyrics: z.string().nullable(),
+  has_word_sync: z.boolean().default(false),
+  enhanced_lyrics: z.string().nullable().default(null),
+});
+
+type Candidate = z.infer<typeof candidateSchema>;
+type Tab = 'online' | 'file' | 'text';
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'online', label: 'Online (LRCLIB)' },
+  { id: 'file', label: 'Arquivo .lrc' },
+  { id: 'text', label: 'Colar texto' },
+];
+
+function OnlineTab({ fileHash, onPick }: { fileHash: string; onPick: (lrc: string) => void }) {
+  const [found, setFound] = useState<Candidate[] | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let live = true;
+    const search = async () => {
+      try {
+        const result = await call('search_lrclib_lyrics', z.array(candidateSchema), { fileHash });
+        if (live) {
+          setFound(result);
+        }
+      } catch (failure) {
+        if (live) {
+          setError(`Não foi possível buscar: ${String(failure)}`);
+        }
+      }
+    };
+    void search();
+    return () => {
+      live = false;
+    };
+  }, [fileHash]);
+
+  if (error !== '') {
+    return <p className="error">{error}</p>;
+  }
+  if (found === null) {
+    return <p className="muted">Buscando…</p>;
+  }
+  if (found.length === 0) {
+    return <p className="muted">Nenhuma letra encontrada para esta música.</p>;
+  }
+  return (
+    <ul className="candidates">
+      {found.map((candidate) => (
+        <li
+          key={`${candidate.track_name}|${candidate.artist_name}|${candidate.album_name}|${candidate.duration_secs}|${candidate.synced_lyrics?.length ?? 0}`}
+        >
+          <button
+            type="button"
+            disabled={(candidate.enhanced_lyrics ?? candidate.synced_lyrics) === null}
+            onClick={() => {
+              // The word-by-word version, when the catalogue has one, is the better start.
+              const text = candidate.enhanced_lyrics ?? candidate.synced_lyrics;
+              if (text !== null) {
+                onPick(text);
+              }
+            }}
+          >
+            <strong>{candidate.track_name}</strong>
+            <span className="muted">
+              {candidate.artist_name} · {candidate.album_name} ·{' '}
+              {Math.round(candidate.duration_secs)}s
+            </span>
+            {candidate.enhanced_lyrics === null ? null : (
+              <em className="word-sync">palavra a palavra</em>
+            )}
+            {candidate.enhanced_lyrics === null && candidate.synced_lyrics === null ? (
+              <em>sem tempos</em>
+            ) : null}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function FileTab({ onLoaded }: { onLoaded: (lrc: string) => void }) {
+  return (
+    <label className="file-drop">
+      Escolher arquivo .lrc
+      <input
+        type="file"
+        accept=".lrc,.txt,text/plain"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file !== undefined) {
+            void file.text().then(onLoaded);
+          }
+        }}
+      />
+    </label>
+  );
+}
+
+type Mode = 'apply' | 'align';
+
+async function importLyrics(song: Song, lrcText: string, mode: Mode, separateStems: boolean) {
+  const args = { fileHash: song.file_hash, lrcText };
+  if (!song.is_analyzed) {
+    await call('provide_lrc', z.null(), { ...args, separateStems });
+  } else if (mode === 'align') {
+    await call('align_lrc_lyrics', z.null(), args);
+  } else {
+    await call('apply_timed_lyrics', z.null(), args);
+  }
+}
+
+export function LyricsImport({
+  song,
+  onClose,
+  onImported,
+}: {
+  song: Song;
+  onClose: () => void;
+  onImported: (song: Song) => void;
+}) {
+  const [tab, setTab] = useState<Tab>('online');
+  const [text, setText] = useState('');
+  const [mode, setMode] = useState<Mode>('apply');
+  const [separateStems, setSeparateStems] = useState(true);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const review = (lrc: string) => {
+    setText(lrc);
+    setTab('text');
+  };
+
+  const apply = async () => {
+    if (song.is_analyzed && !window.confirm('A letra atual será substituída. Continuar?')) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await importLyrics(song, text, mode, separateStems);
+      const updated = await loadSong(song.file_hash);
+      if (updated !== undefined) {
+        onImported(updated);
+      }
+      onClose();
+    } catch (failure) {
+      setError(String(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="modal">
+      <dialog open className="sheet" aria-label="Importar letra">
+        <header>
+          <h3>Importar letra</h3>
+          <button type="button" className="ghost" onClick={onClose}>
+            Fechar
+          </button>
+        </header>
+
+        <nav className="tabs">
+          {TABS.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={tab === id}
+              className={tab === id ? 'active' : ''}
+              onClick={() => setTab(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="body">
+          {tab === 'online' ? <OnlineTab fileHash={song.file_hash} onPick={review} /> : null}
+          {tab === 'file' ? <FileTab onLoaded={review} /> : null}
+          {tab === 'text' ? (
+            <textarea
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              placeholder={
+                '[00:12.34] Primeira linha\n[00:15.80] <00:15.80> Palavra <00:16.20> a <00:16.50> palavra'
+              }
+              spellCheck={false}
+            />
+          ) : null}
+        </div>
+
+        <footer className="options">
+          {song.is_analyzed ? (
+            <label className="inline">
+              <input
+                type="checkbox"
+                checked={mode === 'align'}
+                onChange={(event) => setMode(event.target.checked ? 'align' : 'apply')}
+              />
+              Refinar palavra a palavra com IA
+            </label>
+          ) : (
+            <label className="inline">
+              <input
+                type="checkbox"
+                checked={separateStems}
+                onChange={(event) => setSeparateStems(event.target.checked)}
+              />
+              Separar a voz com IA
+            </label>
+          )}
+          {error === '' ? null : <span className="error">{error}</span>}
+          <button
+            type="button"
+            className="primary"
+            disabled={busy || text.trim() === ''}
+            onClick={() => void apply()}
+          >
+            {busy ? 'Importando…' : 'Importar'}
+          </button>
+        </footer>
+      </dialog>
+    </div>
+  );
+}

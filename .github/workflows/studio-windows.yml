@@ -1,0 +1,49 @@
+name: Studio (Windows)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Build Sabiá Studio for Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.2.2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: studio/pnpm-lock.yaml
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.94.1
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: studio/src-tauri
+
+      - name: Install dependencies
+        run: pnpm --dir studio install --frozen-lockfile
+
+      - name: Static checks
+        run: pnpm --dir studio quality
+
+      # The AI components (PyTorch with CUDA, onnxruntime-gpu) are installed by the
+      # app on first use when an NVIDIA GPU is present, so the installer carries none.
+      - name: Build the installer
+        run: pnpm --dir studio tauri build --bundles nsis
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sabia-studio-windows
+          path: studio/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error

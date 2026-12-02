@@ -1,0 +1,298 @@
+import type { Segment, Transcript } from './types';
+
+export const MIN_WORD = 0.05;
+
+export type Selection = { segment: number; word: number };
+
+/** A line's text from its words; a word ending in a hyphen is a syllable that joins the next one. */
+export function lineText(words: Segment['words'], separator: string): string {
+  return words.reduce((text, word, index) => {
+    const glue = (words[index - 1]?.word ?? '').endsWith('-') ? '' : separator;
+    return index === 0 ? word.word : `${text}${glue}${word.word}`;
+  }, '');
+}
+
+export const refit = (segment: Segment): Segment => {
+  if (segment.words.length === 0) {
+    return segment;
+  }
+  return {
+    ...segment,
+    start: Math.min(...segment.words.map((word) => word.start)),
+    end: Math.max(...segment.words.map((word) => word.end)),
+  };
+};
+
+/** Replaces one word's fields; the line's own span follows its words. */
+export function editWord(
+  transcript: Transcript,
+  at: Selection,
+  change: { word?: string; start?: number; end?: number },
+): Transcript {
+  const segments = transcript.segments.map((segment, index) => {
+    if (index !== at.segment) {
+      return segment;
+    }
+    const words = segment.words.map((word, position) => {
+      if (position !== at.word) {
+        return word;
+      }
+      const start = Math.max(0, change.start ?? word.start);
+      const end = Math.max(start + MIN_WORD, change.end ?? word.end);
+      return { ...word, word: change.word ?? word.word, start, end };
+    });
+    const separator = segment.text.includes(' ') ? ' ' : '';
+    const text = change.word === undefined ? segment.text : lineText(words, separator);
+    return refit({ ...segment, text, words });
+  });
+  return { ...transcript, segments };
+}
+
+export function removeWord(transcript: Transcript, at: Selection): Transcript {
+  const segments = transcript.segments.flatMap((segment, index) => {
+    if (index !== at.segment) {
+      return [segment];
+    }
+    const words = segment.words.filter((_, position) => position !== at.word);
+    if (words.length === 0) {
+      return [];
+    }
+    const separator = segment.text.includes(' ') ? ' ' : '';
+    return [refit({ ...segment, text: lineText(words, separator), words })];
+  });
+  return { ...transcript, segments };
+}
+
+/** Index of the line being sung at `seconds`, or the last one that already started. */
+export function lineAt(segments: Segment[], seconds: number): number {
+  let current = -1;
+  for (let index = 0; index < segments.length; index += 1) {
+    if ((segments[index]?.start ?? Infinity) <= seconds) {
+      current = index;
+    }
+  }
+  return current;
+}
+
+const NEW_WORD_SECONDS = 0.4;
+const NEW_LINE_SECONDS = 3;
+const PASTED_WORD_SECONDS = 0.5;
+
+const wordsOf = (text: string): string[] => text.split(/\s+/).filter((word) => word !== '');
+
+export const nextId = (transcript: Transcript): number =>
+  Math.max(0, ...transcript.segments.flatMap((segment) => segment.words.map((word) => word.id))) +
+  1;
+
+/** A line whose words share `[start, end]` equally; `firstId` numbers them. */
+function spreadLine(text: string, start: number, end: number, firstId: number): Segment {
+  const words = wordsOf(text);
+  const step = (end - start) / Math.max(words.length, 1);
+  return {
+    text: words.join(' '),
+    start,
+    end,
+    words: words.map((word, index) => ({
+      id: firstId + index,
+      word,
+      start: start + index * step,
+      end: start + (index + 1) * step,
+    })),
+  };
+}
+
+const byStart = (a: Segment, b: Segment): number => a.start - b.start;
+
+/** Puts a new line at `start`, spread over the given length, keeping lines in time order. */
+export function addLine(
+  transcript: Transcript,
+  text: string,
+  start: number,
+  seconds = NEW_LINE_SECONDS,
+): Transcript {
+  const line = spreadLine(
+    text,
+    Math.max(0, start),
+    Math.max(0, start) + seconds,
+    nextId(transcript),
+  );
+  return { ...transcript, segments: [...transcript.segments, line].toSorted(byStart) };
+}
+
+export function removeLine(transcript: Transcript, index: number): Transcript {
+  return { ...transcript, segments: transcript.segments.filter((_, at) => at !== index) };
+}
+
+/** Rewrites a line's words. Same word count keeps every time; otherwise the line's span is re-spread. */
+export function setLineText(transcript: Transcript, index: number, text: string): Transcript {
+  const segments = transcript.segments.map((segment, at) => {
+    if (at !== index) {
+      return segment;
+    }
+    const words = wordsOf(text);
+    if (words.length === segment.words.length) {
+      return {
+        ...segment,
+        text: words.join(' '),
+        words: segment.words.map((word, position) => ({
+          ...word,
+          word: words[position] ?? word.word,
+        })),
+      };
+    }
+    return spreadLine(text, segment.start, segment.end, nextId(transcript));
+  });
+  return { ...transcript, segments };
+}
+
+/** A new word right after the selected one, for a short moment. */
+export function addWordAfter(transcript: Transcript, at: Selection, text: string): Transcript {
+  const id = nextId(transcript);
+  const segments = transcript.segments.map((segment, index) => {
+    const anchor = segment.words[at.word];
+    if (index !== at.segment || anchor === undefined) {
+      return segment;
+    }
+    const added = { id, word: text, start: anchor.end, end: anchor.end + NEW_WORD_SECONDS };
+    const words = [
+      ...segment.words.slice(0, at.word + 1),
+      added,
+      ...segment.words.slice(at.word + 1),
+    ];
+    const separator = segment.text.includes(' ') ? ' ' : '';
+    return refit({ ...segment, text: lineText(words, separator), words });
+  });
+  return { ...transcript, segments };
+}
+
+/** Lyrics typed or pasted without times: every word gets a placeholder time, to be set by tapping or dragging. */
+export function fromPlainText(text: string): Transcript {
+  const segments: Segment[] = [];
+  let clock = 0;
+  let id = 1;
+  for (const line of text.split('\n')) {
+    const count = wordsOf(line).length;
+    if (count > 0) {
+      segments.push(spreadLine(line, clock, clock + count * PASTED_WORD_SECONDS, id));
+      clock += count * PASTED_WORD_SECONDS;
+      id += count;
+    }
+  }
+  return { segments };
+}
+
+/** The word after `at`, crossing into the next line when this one ends. */
+export function nextWord(transcript: Transcript, at: Selection): Selection | null {
+  const segment = transcript.segments[at.segment];
+  if (segment !== undefined && at.word + 1 < segment.words.length) {
+    return { segment: at.segment, word: at.word + 1 };
+  }
+  const next = transcript.segments[at.segment + 1];
+  return next === undefined ? null : { segment: at.segment + 1, word: 0 };
+}
+
+/** Marks the start of a word at `now` and closes the word before it. */
+export function tapWord(transcript: Transcript, at: Selection, now: number): Transcript {
+  const marked = editWord(transcript, at, { start: now, end: now + NEW_WORD_SECONDS });
+  const previous =
+    at.word > 0
+      ? { segment: at.segment, word: at.word - 1 }
+      : {
+          segment: at.segment - 1,
+          word: (transcript.segments[at.segment - 1]?.words.length ?? 1) - 1,
+        };
+  const before = marked.segments[previous.segment]?.words[previous.word];
+  if (before === undefined || before.end <= now) {
+    return marked;
+  }
+  return editWord(marked, previous, { end: now });
+}
+
+export type Lane = 'lead' | 'duet' | 'backing';
+
+const bracketed = (text: string): boolean => /^\s*[([].*[)\]]\s*$/.test(text);
+
+/** The singer's lane for a line; text written in brackets is backing vocals even when it was never labelled. */
+export function laneOf(segment: Segment): Lane {
+  if (segment.voice === 'backing' || bracketed(segment.text)) {
+    return 'backing';
+  }
+  return segment.voice === 'duet' ? 'duet' : 'lead';
+}
+
+const wrapWords = (words: Segment['words'], wrap: boolean): Segment['words'] =>
+  words.map((word, index) => {
+    let text = word.word;
+    const last = index === words.length - 1;
+    if (wrap) {
+      text = index === 0 && !text.startsWith('(') ? `(${text}` : text;
+      text = last && !text.endsWith(')') ? `${text})` : text;
+    } else {
+      text = index === 0 && text.startsWith('(') ? text.slice(1) : text;
+      text = last && text.endsWith(')') ? text.slice(0, -1) : text;
+    }
+    return { ...word, word: text };
+  });
+
+/** Puts a line in a lane. Backing lines are written between parentheses, which is how they are told apart elsewhere. */
+export function setLane(transcript: Transcript, index: number, lane: Lane): Transcript {
+  const segments = transcript.segments.map((segment, at) => {
+    if (at !== index) {
+      return segment;
+    }
+    const wasBacking = laneOf(segment) === 'backing';
+    const words =
+      wasBacking === (lane === 'backing')
+        ? segment.words
+        : wrapWords(segment.words, lane === 'backing');
+    const separator = segment.text.includes(' ') ? ' ' : '';
+    const voice = lane === 'lead' ? undefined : lane;
+    return { ...segment, voice, words, text: lineText(words, separator) };
+  });
+  return { ...transcript, segments };
+}
+
+const stamp = (seconds: number): string => {
+  const total = Math.max(0, Math.round(seconds * 1000));
+  const minutes = Math.floor(total / 60000);
+  const rest = total % 60000;
+  return `${String(minutes).padStart(2, '0')}:${String(Math.floor(rest / 1000)).padStart(2, '0')}.${String(rest % 1000).padStart(3, '0')}`;
+};
+
+const GAP_BEFORE_END_MARK = 0.05;
+
+/** Enhanced LRC: a time for each line and for each word, with a closing mark where a line ends before the next begins. */
+export function toEnhancedLrc(transcript: Transcript): string {
+  const lines: string[] = [];
+  // With a second singer the lines say who sings them (`v1:` / `v2:`), as duet LRC files do.
+  const duet = transcript.segments.some((segment) => segment.voice === 'duet');
+  transcript.segments.forEach((segment, index) => {
+    const words = segment.words.map((word) => `<${stamp(word.start)}> ${word.word}`).join(' ');
+    const singer = duet ? `${segment.voice === 'duet' ? 'v2' : 'v1'}: ` : '';
+    lines.push(`[${stamp(segment.start)}] ${singer}${words}`);
+    const following = transcript.segments[index + 1];
+    if (following === undefined || following.start - segment.end > GAP_BEFORE_END_MARK) {
+      lines.push(`[${stamp(segment.end)}]`);
+    }
+  });
+  return `${lines.join('\n')}\n`;
+}
+
+/** Moves every line and word by `seconds`, never before the start of the song. */
+export function shiftAll(transcript: Transcript, seconds: number): Transcript {
+  const first = transcript.segments[0]?.start ?? 0;
+  const delta = Math.max(seconds, -first);
+  return {
+    ...transcript,
+    segments: transcript.segments.map((segment) => ({
+      ...segment,
+      start: segment.start + delta,
+      end: segment.end + delta,
+      words: segment.words.map((word) => ({
+        ...word,
+        start: word.start + delta,
+        end: word.end + delta,
+      })),
+    })),
+  };
+}
