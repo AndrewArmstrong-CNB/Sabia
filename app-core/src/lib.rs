@@ -28,9 +28,8 @@ mod vendor;
 mod vendor_scripts;
 
 pub use analyzer::{
-    AnalysisQueue, ProcessOutcome, cancel_analysis, delete_cache, enqueue, process_with_lyrics,
-    realign, reanalyze_force_transcribe, reanalyze_full, reanalyze_transcript, refresh_metadata,
-    separate_stems, shutdown_server,
+    AnalysisQueue, cancel_analysis, delete_cache, enqueue, realign, reanalyze_force_transcribe,
+    reanalyze_full, reanalyze_transcript, refresh_metadata, separate_stems, shutdown_server,
 };
 pub use backgrounds::{
     BackgroundSelection, CustomBackground, CustomBackgroundKind, CustomBackgroundSource,

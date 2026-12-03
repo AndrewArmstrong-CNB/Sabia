@@ -265,17 +265,6 @@ function AiSettings({ config, onChange }: { config: Config; onChange: (patch: Co
         options={ALIGNERS}
         onChange={(value) => onChange({ align_backend: value })}
       />
-      <label
-        className="inline"
-        title="Cada linha começa exatamente no tempo do LRC; as demais palavras seguem o alinhamento da IA."
-      >
-        <input
-          type="checkbox"
-          checked={config.lock_line_starts === true}
-          onChange={(event) => onChange({ lock_line_starts: event.target.checked })}
-        />
-        Travar o início das linhas no tempo do LRC
-      </label>
       <button type="button" onClick={() => void reinstall()}>
         Reinstalar componentes de IA…
       </button>

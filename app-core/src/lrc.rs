@@ -31,10 +31,6 @@ pub struct LrcSegment {
     /// singer, written `v2:` in LRC) or `backing`. Absent for the lead voice.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice: Option<String>,
-    /// The LRC states where the line ends (a trailing timestamp or an empty
-    /// timestamp line) instead of leaving it to the next line's start.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub end_locked: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -278,13 +274,11 @@ pub(crate) fn parse_lrc(text: &str) -> Result<ParsedLrc, String> {
         let seg_start = entry.start;
         let next_boundary = boundaries.iter().copied().find(|&b| b > seg_start + 1e-6);
         // A stated end wins when it falls inside the line's own space; so does an empty-timestamp marker.
-        let stated_end = entry
+        let seg_end = entry
             .end
-            .filter(|&end| end > seg_start + 1e-6 && next_boundary.is_none_or(|next| end <= next));
-        let seg_end = stated_end
+            .filter(|&end| end > seg_start + 1e-6 && next_boundary.is_none_or(|next| end <= next))
             .or(next_boundary)
             .unwrap_or(seg_start + LAST_SEGMENT_SECS);
-        let end_locked = stated_end.is_some() || breaks.iter().any(|b| (b - seg_end).abs() < 1e-6);
 
         let words = match &entry.word_tokens {
             Some(tokens) => {
@@ -316,7 +310,6 @@ pub(crate) fn parse_lrc(text: &str) -> Result<ParsedLrc, String> {
             end: seg_end,
             words,
             voice: entry.voice.clone(),
-            end_locked,
         });
     }
 

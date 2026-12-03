@@ -79,7 +79,9 @@ async function produce(
   const song = await waitForSong(copied, request.id);
   await describe(song, request);
   say('Separando a voz, buscando e alinhando a letra');
-  await call('process_song', z.unknown(), { fileHash: song.file_hash });
+  await call(song.is_analyzed ? 'reanalyze_full' : 'enqueue', z.unknown(), {
+    target: { kind: 'hashes', hashes: [song.file_hash] },
+  });
   say('Enviando ao servidor');
   await sendSong(song.file_hash, request.id, `${request.artist} ${request.title}`);
 }

@@ -157,37 +157,10 @@ type Action = {
   primary?: boolean;
 };
 
-const outcomeSchema = z.object({
-  lrcFound: z.boolean(),
-  source: z.string(),
-  title: z.string().nullable(),
-  album: z.string().nullable(),
-  durationDiffSecs: z.number().nullable(),
-});
-
-const SOURCES: Record<string, string> = {
-  'lyricsfile-words': 'Lyricsfile com tempo por palavra',
-  'lyricsfile-lines': 'Lyricsfile com tempo por linha',
-  lrc: 'LRC com tempo por linha',
-  plain: 'Letra sem tempos',
-};
-
-const describe = (outcome: z.infer<typeof outcomeSchema>): string => {
-  if (!outcome.lrcFound) {
-    return 'Nada no LRCLIB para esta música: a IA vai trabalhar só com o áudio.';
-  }
-  const kind = SOURCES[outcome.source] ?? 'Letra';
-  const gap =
-    outcome.durationDiffSecs === null
-      ? ''
-      : `, diferença de ${outcome.durationDiffSecs.toFixed(1)} s`;
-  return `LRCLIB: ${kind} — ${outcome.title ?? ''} (${outcome.album ?? ''}${gap}). Separando o áudio e alinhando com IA…`;
-};
-
 const processAction = (song: Song): Action => ({
-  command: 'process_song',
+  command: song.is_analyzed ? 'reanalyze_full' : 'enqueue',
   label: 'Processar',
-  hint: 'Separa o áudio, busca a letra no LRCLIB (Lyricsfile primeiro, depois LRC e texto) com duração compatível e usa a IA para alinhar cada palavra e verificar tudo.',
+  hint: 'Separa o áudio, busca a letra no LRCLIB e usa a IA para transcrever, alinhar cada palavra e verificar tudo.',
   replacesLyrics: song.is_analyzed,
   primary: true,
 });
@@ -246,7 +219,6 @@ export function AiPanel({
   onChanged: (song: Song) => void;
 }) {
   const [message, setMessage] = useState('');
-  const [info, setInfo] = useState('');
   const { ready, check } = useReady();
   const [installing, setInstalling] = useState(false);
 
@@ -268,13 +240,8 @@ export function AiPanel({
       return;
     }
     setMessage('');
-    setInfo('');
     try {
-      if (action.command === 'process_song') {
-        setInfo(describe(await call('process_song', outcomeSchema, { fileHash: song.file_hash })));
-      } else {
-        await call(action.command, z.number(), target(song.file_hash));
-      }
+      await call(action.command, z.number(), target(song.file_hash));
     } catch (failure) {
       setMessage(String(failure));
     }
@@ -324,7 +291,6 @@ export function AiPanel({
         </span>
       ) : null}
       {job.kind === 'failed' ? <span className="error">Falhou: {job.message}</span> : null}
-      {info === '' ? null : <span className="muted">{info}</span>}
       {message === '' ? null : <span className="error">{message}</span>}
     </div>
   );

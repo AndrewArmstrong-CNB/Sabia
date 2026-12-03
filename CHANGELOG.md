@@ -13,6 +13,12 @@ below.
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-03
+
+### Changes
+
+- Studio processes songs the way Nightingale does: separate the voice, take the lyrics from LRCLIB or transcribe, and align the words with the AI. The extra steps added in 0.1.x (locking line starts and ends to the LRC, a second pass for backing vocals and realigning inside the kept line times) are gone.
+
 ## [0.1.5] - 2026-12-02
 
 ### Fixes

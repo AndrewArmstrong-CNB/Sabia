@@ -35,7 +35,7 @@ The gear at the top of the song list opens **Configurações**:
 
 - **Sobre** — the program version and the folder where it keeps its data.
 - **Atualizações** — checks the project's GitHub releases for a newer Studio. It looks for published (not draft, not pre-release) releases tagged `studio-vMAJOR.MINOR.PATCH`, so the server's own `v*` releases are ignored, and it only opens the release page; nothing is installed automatically.
-- **IA** — the transcription model, the effort (the beam search width: Rápido, Equilibrado or Máximo), the batch size, the voice separator, the transcription engine, the aligner, the option to lock line starts to the LRC, and reinstalling the AI components. They are stored in the engine's configuration and apply to the next processing.
+- **IA** — the transcription model, the effort (the beam search width: Rápido, Equilibrado or Máximo), the batch size, the voice separator, the transcription engine, the aligner, and reinstalling the AI components. They are stored in the engine's configuration and apply to the next processing.
 
 ## Server node
 

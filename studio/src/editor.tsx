@@ -211,11 +211,9 @@ export function Editor({
   const shiftLyrics = async (seconds: number, realign: boolean) => {
     const moved = actions.shiftAll(seconds);
     if (realign && (await save(moved))) {
-      // The saved lines are the anchors the AI aligns each line's words inside.
       try {
         await call('realign', z.number(), {
           target: { kind: 'hashes', hashes: [song.file_hash] },
-          keepLineTimes: true,
         });
         setStatus('Letra deslocada e salva; a IA está realinhando as palavras.');
       } catch (failure) {

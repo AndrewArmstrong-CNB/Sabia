@@ -793,15 +793,6 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
                 .map_err(ApiError::bad_request)?;
             Ok(Value::from(cover))
         }
-        "process_song" => {
-            let args: FileHashArgs = deserialize(payload)?;
-            let outcome =
-                tokio::task::spawn_blocking(move || app_core::process_with_lyrics(&args.file_hash))
-                    .await
-                    .map_err(blocking_task_err)?
-                    .map_err(ApiError::bad_request)?;
-            Ok(serde_json::to_value(outcome).map_err(serde_err)?)
-        }
         "separate_stems" => {
             let args: SongTargetArgs = deserialize(payload)?;
             Ok(Value::from(
@@ -817,8 +808,7 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
         "realign" => {
             let args: RealignArgs = deserialize(payload)?;
             Ok(Value::from(
-                app_core::realign(args.target, args.language, args.keep_line_times)
-                    .map_err(ApiError::internal)?,
+                app_core::realign(args.target, args.language).map_err(ApiError::internal)?,
             ))
         }
         "reanalyze_force_transcribe" => {
@@ -1025,8 +1015,6 @@ struct RealignArgs {
     target: SongTarget,
     #[serde(default)]
     language: Option<String>,
-    #[serde(default)]
-    keep_line_times: bool,
 }
 
 #[derive(Deserialize)]

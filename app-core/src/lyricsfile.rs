@@ -138,7 +138,6 @@ pub(crate) fn parse_lyricsfile(yaml: &str) -> Result<ParsedLyricsfile, String> {
             end,
             words,
             voice: None,
-            end_locked: false,
         });
     }
 

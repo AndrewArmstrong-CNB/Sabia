@@ -74,10 +74,6 @@ pub struct LyricsFile {
 pub struct LineWindow {
     pub start: f64,
     pub end: f64,
-    /// The LRC states where the line ends, so its last word stops there.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    #[ts(skip)]
-    pub end_locked: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -380,7 +376,6 @@ pub(crate) fn align_lrc_lyrics_in(
                 LineWindow {
                     start: segment.start,
                     end: segment.end,
-                    end_locked: segment.end_locked,
                 },
             )
         })
@@ -631,23 +626,10 @@ fn lines_and_windows(segments: &[lrc::LrcSegment]) -> (Vec<String>, Vec<LineWind
                 LineWindow {
                     start: segment.start,
                     end: segment.end,
-                    end_locked: segment.end_locked,
                 },
             )
         })
         .unzip()
-}
-
-/// Keeps the kept lyric lines and language but forgets their line times, so a
-/// realignment times the words from the audio alone instead of inside them.
-pub(crate) fn clear_line_windows(file_hash: &str) -> std::io::Result<()> {
-    let Some(mut lyrics) = load_lyrics_file(file_hash) else {
-        return Ok(());
-    };
-    if lyrics.windows.take().is_none() {
-        return Ok(());
-    }
-    write_lyrics_json(&CacheDir::new(), file_hash, &lyrics).map(drop)
 }
 
 fn write_lyrics_json(

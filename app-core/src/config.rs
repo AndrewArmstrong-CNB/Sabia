@@ -252,9 +252,6 @@ pub struct AppConfig {
     pub separator: Option<String>,
     pub asr_engine: Option<String>,
     pub align_backend: Option<String>,
-    /// When `true`, the first word of each line starts exactly at the time the
-    /// LRC gives the line, instead of where the aligner found the voice.
-    pub lock_line_starts: Option<bool>,
     pub vocal_detection_threshold_pct: Option<f64>,
     pub auto_analyze: Option<bool>,
     /// When `true`, the results screen starts the next queued song by itself
@@ -334,7 +331,6 @@ impl Default for AppConfig {
             separator: None,
             asr_engine: None,
             align_backend: None,
-            lock_line_starts: None,
             vocal_detection_threshold_pct: None,
             auto_analyze: None,
             auto_continue_queue: None,
@@ -505,10 +501,6 @@ impl AppConfig {
             .as_deref()
             .filter(|backend| matches!(*backend, "qwen" | "whisperx" | "ctc"))
             .unwrap_or("qwen")
-    }
-
-    pub fn lock_line_starts(&self) -> bool {
-        self.lock_line_starts.unwrap_or(false)
     }
 
     pub fn vocal_detection_threshold_pct(&self) -> f64 {

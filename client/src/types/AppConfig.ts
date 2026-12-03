@@ -27,7 +27,7 @@ mic_monitoring: boolean | null, mic_monitor_gain: number | null, mic_latency_com
  * When `true`, the first word of each line starts exactly at the time the
  * LRC gives the line, instead of where the aligner found the voice.
  */
-lock_line_starts: boolean | null, vocal_detection_threshold_pct: number | null, auto_analyze: boolean | null, 
+vocal_detection_threshold_pct: number | null, auto_analyze: boolean | null, 
 /**
  * When `true`, the results screen starts the next queued song by itself
  * after a short countdown.
