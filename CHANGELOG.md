@@ -13,6 +13,9 @@ below.
 
 ## [Unreleased]
 
+### Features
+
+- Server: administrators get a select mode in the song list (checkbox on every song in the table and card views, select all, clear) with a bulk delete.
 ## [0.1.10] - 2026-12-07
 
 ### Changes

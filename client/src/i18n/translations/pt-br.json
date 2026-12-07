@@ -909,5 +909,16 @@
   "settings.audioOutputHint": "Onde o som toca neste computador, como uma TV por HDMI.",
   "settings.audioOutputUnsupported": "A escolha da saída de som não está disponível neste navegador.",
   "settings.audioOutputDefault": "Padrão do sistema",
-  "settings.audioOutputShow": "Mostrar os dispositivos de som"
+  "settings.audioOutputShow": "Mostrar os dispositivos de som",
+  "library.selection.toggle": "Selecionar músicas",
+  "library.selection.count": "{{count}} selecionadas",
+  "library.selection.selectAll": "Selecionar todas ({{count}})",
+  "library.selection.clear": "Limpar",
+  "library.selection.delete": "Excluir",
+  "library.selection.done": "Concluir",
+  "library.selection.pick": "Selecionar {{title}}",
+  "library.selection.deleteTitle": "Excluir {{count}} músicas?",
+  "library.selection.deleteDescription": "Os arquivos e os dados processados das músicas serão apagados para sempre. Não dá para desfazer.",
+  "library.selection.deleted": "{{count}} músicas excluídas.",
+  "library.selection.deleteFailed": "Não foi possível excluir {{count}} músicas."
 }

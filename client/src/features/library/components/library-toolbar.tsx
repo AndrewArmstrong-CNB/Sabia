@@ -1,8 +1,10 @@
-import { Grid2X2Icon, ListIcon, ListMusicIcon } from 'lucide-react';
+import { CheckSquareIcon, Grid2X2Icon, ListIcon, ListMusicIcon } from 'lucide-react';
 import { useRef } from 'react';
 
+import { useSongSelection } from '@/features/library/selection/use-song-selection';
 import { useSearch } from '@/features/menu/hooks/use-search';
 import { useMenuFocus } from '@/features/menu/providers/menu-focus-context';
+import { useSongFlags } from '@/features/song-flags/use-song-flags';
 import { t, tp } from '@/i18n';
 import { Button } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
@@ -32,6 +34,8 @@ export const LibraryToolbar = ({
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const { search, setSearch } = useSearch();
   const { focus } = useMenuFocus();
+  const { selecting, start, stop } = useSongSelection();
+  const { data: flags } = useSongFlags();
   const isActionFocused = (index: number) =>
     focus.active &&
     focus.panel === 'songList' &&
@@ -72,6 +76,18 @@ export const LibraryToolbar = ({
             </span>
           ) : null}
         </Button>
+        {flags?.admin === true ? (
+          <Button
+            variant={selecting ? 'secondary' : 'outline'}
+            size="icon"
+            onClick={selecting ? stop : start}
+            aria-pressed={selecting}
+            aria-label={t('library.selection.toggle')}
+            title={t('library.selection.toggle')}
+          >
+            <CheckSquareIcon />
+          </Button>
+        ) : null}
         <BulkActionsMenu />
         <fieldset
           className="flex shrink-0 rounded-md border bg-input/20 p-0.5"

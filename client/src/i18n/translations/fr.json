@@ -909,5 +909,16 @@
   "settings.audioOutputHint": "Où le son est lu sur cet ordinateur, par exemple une TV en HDMI.",
   "settings.audioOutputUnsupported": "Le choix de la sortie audio n'est pas disponible dans ce navigateur.",
   "settings.audioOutputDefault": "Par défaut du système",
-  "settings.audioOutputShow": "Afficher les périphériques audio"
+  "settings.audioOutputShow": "Afficher les périphériques audio",
+  "library.selection.toggle": "Sélectionner des morceaux",
+  "library.selection.count": "{{count}} sélectionnés",
+  "library.selection.selectAll": "Tout sélectionner ({{count}})",
+  "library.selection.clear": "Effacer",
+  "library.selection.delete": "Supprimer",
+  "library.selection.done": "Terminé",
+  "library.selection.pick": "Sélectionner {{title}}",
+  "library.selection.deleteTitle": "Supprimer {{count}} morceaux ?",
+  "library.selection.deleteDescription": "Les fichiers et les données traitées des morceaux seront supprimés définitivement. Action irréversible.",
+  "library.selection.deleted": "{{count}} morceaux supprimés.",
+  "library.selection.deleteFailed": "{{count}} morceaux n'ont pas pu être supprimés."
 }

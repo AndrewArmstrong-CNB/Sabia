@@ -909,5 +909,16 @@
   "settings.audioOutputHint": "Wo der Ton auf diesem Computer abgespielt wird, z. B. an einem Fernseher über HDMI.",
   "settings.audioOutputUnsupported": "Die Auswahl der Audioausgabe ist in diesem Browser nicht verfügbar.",
   "settings.audioOutputDefault": "Systemstandard",
-  "settings.audioOutputShow": "Audiogeräte anzeigen"
+  "settings.audioOutputShow": "Audiogeräte anzeigen",
+  "library.selection.toggle": "Songs auswählen",
+  "library.selection.count": "{{count}} ausgewählt",
+  "library.selection.selectAll": "Alle auswählen ({{count}})",
+  "library.selection.clear": "Leeren",
+  "library.selection.delete": "Löschen",
+  "library.selection.done": "Fertig",
+  "library.selection.pick": "{{title}} auswählen",
+  "library.selection.deleteTitle": "{{count}} Songs löschen?",
+  "library.selection.deleteDescription": "Die Dateien und verarbeiteten Daten der Songs werden dauerhaft gelöscht. Das kann nicht rückgängig gemacht werden.",
+  "library.selection.deleted": "{{count}} Songs gelöscht.",
+  "library.selection.deleteFailed": "{{count}} Songs konnten nicht gelöscht werden."
 }

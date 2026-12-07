@@ -909,5 +909,16 @@
   "settings.audioOutputHint": "Where the sound plays on this computer, such as a TV over HDMI.",
   "settings.audioOutputUnsupported": "Sound output selection is not available in this browser.",
   "settings.audioOutputDefault": "System default",
-  "settings.audioOutputShow": "Show sound devices"
+  "settings.audioOutputShow": "Show sound devices",
+  "library.selection.toggle": "Select songs",
+  "library.selection.count": "{{count}} selected",
+  "library.selection.selectAll": "Select all ({{count}})",
+  "library.selection.clear": "Clear",
+  "library.selection.delete": "Delete",
+  "library.selection.done": "Done",
+  "library.selection.pick": "Select {{title}}",
+  "library.selection.deleteTitle": "Delete {{count}} songs?",
+  "library.selection.deleteDescription": "The songs' files and processed data will be deleted permanently. This cannot be undone.",
+  "library.selection.deleted": "{{count}} songs deleted.",
+  "library.selection.deleteFailed": "{{count}} songs could not be deleted."
 }

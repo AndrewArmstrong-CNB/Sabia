@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { PlaybackQueueEntry } from '@/bridge/playback-queue';
 import { useSongs } from '@/features/library/queries/use-songs';
+import { useSongSelection } from '@/features/library/selection/use-song-selection';
 import { useLibraryFilter } from '@/features/menu/hooks/use-library-filter';
 import { useSearch } from '@/features/menu/hooks/use-search';
 import { useMenuFocus } from '@/features/menu/providers/menu-focus-context';
@@ -20,6 +21,7 @@ import type { SongSortColumn } from '@/types/SongSortColumn';
 
 import { LibraryProgress } from './library-progress';
 import { LibraryToolbar, type SongListView } from './library-toolbar';
+import { SelectionBar } from './selection-bar';
 import { SongDetailsSidebar } from './song-details/song-details-sidebar';
 import { SongList } from './song-list/song-list';
 import type { SongItemProps } from './song-list/types';
@@ -80,6 +82,7 @@ export const Library = () => {
   const { artist, album, playlist, folder, query } = useLibraryFilter();
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } = useSongs();
   const [queueOpen, setQueueOpen] = useState(false);
+  const { selecting, picked, toggle } = useSongSelection();
   const view: SongListView = config?.song_list_view === 'grid' ? 'grid' : 'table';
   const sort = songListSort(config);
   const songs = useMemo(() => data?.pages.flatMap((page) => page.processed) ?? [], [data]);
@@ -162,7 +165,8 @@ export const Library = () => {
     index,
     isSelected: selectedKey === songKey(song),
     isFocused: isSongListActive && !focus.actionsFocused && focus.songIndex === index,
-    onSelect: selectSong,
+    onSelect: selecting ? toggle : selectSong,
+    picking: selecting ? { checked: picked.has(song.file_hash) } : undefined,
   });
 
   return (
@@ -182,6 +186,7 @@ export const Library = () => {
         />
         <Separator />
         <LibraryProgress />
+        {selecting ? <SelectionBar songs={songs} /> : null}
         <SongList
           songs={songs}
           view={view}

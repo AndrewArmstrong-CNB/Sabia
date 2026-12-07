@@ -1,7 +1,9 @@
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from 'lucide-react';
 
+import { useSongSelection } from '@/features/library/selection/use-song-selection';
 import { useBestScoresBySongForActiveProfile } from '@/features/profiles/hooks/use-best-scores-by-song';
 import { t } from '@/i18n';
+import { Checkbox } from '@/shared/components/ui/checkbox';
 import { cn } from '@/shared/utils/cn';
 import type { Song } from '@/types/Song';
 import type { SongSort } from '@/types/SongSort';
@@ -92,11 +94,22 @@ export const SongTable = ({
   actions,
 }: SongTableProps) => {
   const bestScores = useBestScoresBySongForActiveProfile();
+  const { selecting, picked, pickAll, clear } = useSongSelection();
+  const allPicked = songs.length > 0 && songs.every((song) => picked.has(song.file_hash));
 
   return (
     <table className="w-full border-separate border-spacing-0 text-xs">
       <thead className="song-table-header">
         <tr className="text-left text-muted-foreground">
+          {selecting ? (
+            <th className="w-8 py-2 pl-2">
+              <Checkbox
+                checked={allPicked}
+                aria-label={t('library.selection.selectAll', { count: songs.length })}
+                onCheckedChange={() => (allPicked ? clear() : pickAll(songs))}
+              />
+            </th>
+          ) : null}
           {SONG_COLUMNS.map((column) => (
             <SongTableHeader
               key={column.id}

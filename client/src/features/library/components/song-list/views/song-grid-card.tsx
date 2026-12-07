@@ -2,6 +2,7 @@ import { memo } from 'react';
 
 import { t, useTranslation } from '@/i18n';
 import { Stars } from '@/shared/components/shared/stars';
+import { Checkbox } from '@/shared/components/ui/checkbox';
 import { cn } from '@/shared/utils/cn';
 import { formatSeconds } from '@/shared/utils/format-duration';
 
@@ -16,16 +17,34 @@ type SongGridCardProps = {
 } & SongItemProps;
 
 export const SongGridCard = memo(
-  ({ song, index, isFocused, isSelected, onSelect, bestScore, actions }: SongGridCardProps) => {
+  ({
+    song,
+    index,
+    isFocused,
+    isSelected,
+    onSelect,
+    picking,
+    bestScore,
+    actions,
+  }: SongGridCardProps) => {
     useTranslation();
 
     return (
       <article
         className={cn(
           'group relative flex h-full min-h-32 w-full min-w-0 items-start gap-3 rounded-lg border bg-card p-3 text-left transition-colors hover:border-ring hover:bg-muted/40',
-          (isFocused || isSelected) && 'border-ring bg-muted ring-2 ring-ring/30',
+          (isFocused || isSelected || picking?.checked === true) &&
+            'border-ring bg-muted ring-2 ring-ring/30',
         )}
       >
+        {picking === undefined ? null : (
+          <Checkbox
+            checked={picking.checked}
+            tabIndex={-1}
+            className="pointer-events-none absolute top-2 left-2 z-10 bg-background"
+            aria-label={t('library.selection.pick', { title: song.title })}
+          />
+        )}
         <button
           type="button"
           data-song-index={index}

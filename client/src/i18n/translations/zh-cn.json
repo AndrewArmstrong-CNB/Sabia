@@ -909,5 +909,16 @@
   "settings.audioOutputHint": "此电脑播放声音的位置，例如通过 HDMI 连接的电视。",
   "settings.audioOutputUnsupported": "此浏览器不支持选择声音输出。",
   "settings.audioOutputDefault": "系统默认",
-  "settings.audioOutputShow": "显示声音设备"
+  "settings.audioOutputShow": "显示声音设备",
+  "library.selection.toggle": "选择歌曲",
+  "library.selection.count": "已选 {{count}} 首",
+  "library.selection.selectAll": "全选（{{count}}）",
+  "library.selection.clear": "清除",
+  "library.selection.delete": "删除",
+  "library.selection.done": "完成",
+  "library.selection.pick": "选择 {{title}}",
+  "library.selection.deleteTitle": "删除 {{count}} 首歌曲？",
+  "library.selection.deleteDescription": "这些歌曲的文件和处理数据将被永久删除，无法撤销。",
+  "library.selection.deleted": "已删除 {{count}} 首歌曲。",
+  "library.selection.deleteFailed": "{{count}} 首歌曲无法删除。"
 }

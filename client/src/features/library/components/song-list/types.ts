@@ -6,6 +6,8 @@ export type SongItemProps = {
   isFocused: boolean;
   isSelected: boolean;
   onSelect: (song: Song) => void;
+  /** Present while songs are being picked for a bulk action. */
+  picking?: { checked: boolean };
 };
 
 export type SongListActions = {
