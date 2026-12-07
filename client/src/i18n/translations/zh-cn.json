@@ -908,5 +908,6 @@
   "settings.audioOutput": "声音输出",
   "settings.audioOutputHint": "此电脑播放声音的位置，例如通过 HDMI 连接的电视。",
   "settings.audioOutputUnsupported": "此浏览器不支持选择声音输出。",
-  "settings.audioOutputDefault": "系统默认"
+  "settings.audioOutputDefault": "系统默认",
+  "settings.audioOutputShow": "显示声音设备"
 }

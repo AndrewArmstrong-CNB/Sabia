@@ -1026,9 +1026,11 @@ footer {
 
 .request {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px 12px;
+  min-width: 0;
   padding: 8px 10px;
   border: 1px solid var(--line, #3a3a44);
   border-radius: 6px;
@@ -1036,9 +1038,30 @@ footer {
 
 .request .info {
   display: flex;
+  flex: 1 1 100%;
   flex-direction: column;
   min-width: 0;
   gap: 2px;
+  padding: 0;
+  border: 0;
+  overflow-wrap: anywhere;
+}
+
+.request .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.request .actions button {
+  white-space: normal;
+}
+
+.outputs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .connect {

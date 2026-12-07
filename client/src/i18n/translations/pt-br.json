@@ -908,5 +908,6 @@
   "settings.audioOutput": "Saída de som",
   "settings.audioOutputHint": "Onde o som toca neste computador, como uma TV por HDMI.",
   "settings.audioOutputUnsupported": "A escolha da saída de som não está disponível neste navegador.",
-  "settings.audioOutputDefault": "Padrão do sistema"
+  "settings.audioOutputDefault": "Padrão do sistema",
+  "settings.audioOutputShow": "Mostrar os dispositivos de som"
 }

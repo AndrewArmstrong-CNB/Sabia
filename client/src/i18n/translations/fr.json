@@ -908,5 +908,6 @@
   "settings.audioOutput": "Sortie audio",
   "settings.audioOutputHint": "Où le son est lu sur cet ordinateur, par exemple une TV en HDMI.",
   "settings.audioOutputUnsupported": "Le choix de la sortie audio n'est pas disponible dans ce navigateur.",
-  "settings.audioOutputDefault": "Par défaut du système"
+  "settings.audioOutputDefault": "Par défaut du système",
+  "settings.audioOutputShow": "Afficher les périphériques audio"
 }

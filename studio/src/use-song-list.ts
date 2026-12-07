@@ -6,6 +6,8 @@ import type { Song } from './types';
 
 const PAGE = 100;
 const POLL_MS = 3000;
+/** The library answers a count only by listing, so a status is counted up to this many songs. */
+const COUNT_LIMIT = 10000;
 
 const queueSchema = z.object({
   entries: z.record(
@@ -98,7 +100,7 @@ export function useStatusCounts(statuses: { id: string; status: string | null }[
     const entries = await Promise.all(
       statuses.map(async ({ id, status }) => {
         try {
-          return [id, (await loadSongs('', 0, 1, status)).count] as const;
+          return [id, (await loadSongs('', 0, COUNT_LIMIT, status)).processed.length] as const;
         } catch {
           return [id, 0] as const;
         }

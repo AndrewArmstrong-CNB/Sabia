@@ -54,11 +54,29 @@ export const listOutputs = async (): Promise<AudioOutput[]> => {
   const devices = await available.enumerateDevices();
 
   return devices
-    .filter((device) => device.kind === 'audiooutput' && device.deviceId !== 'default')
+    .filter(
+      (device) =>
+        device.kind === 'audiooutput' && device.deviceId !== 'default' && device.deviceId !== '',
+    )
     .map((device, index) => ({
       id: device.deviceId,
       label: device.label === '' ? `Saída ${index + 1}` : device.label,
     }));
+};
+
+/**
+ * Browsers only list sound outputs once the page was allowed to use a device; asking for the
+ * microphone for a moment is the way to get that permission. The stream is dropped at once.
+ */
+export const allowListingOutputs = async (): Promise<void> => {
+  const available = mediaDevices();
+  if (available === undefined) {
+    return;
+  }
+  const stream = await available.getUserMedia({ audio: true });
+  for (const track of stream.getTracks()) {
+    track.stop();
+  }
 };
 
 const route = async (context: SinkContext): Promise<void> => {

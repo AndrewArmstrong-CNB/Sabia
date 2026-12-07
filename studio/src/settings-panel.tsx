@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { Accelerator } from './ai-panel';
 import {
@@ -12,6 +12,7 @@ import {
 } from './api';
 import {
   getSavedOutput,
+  allowListingOutputs,
   listOutputs,
   outputSelectionSupported,
   saveOutput,
@@ -111,28 +112,34 @@ function Choices({
 function AudioOutputSetting() {
   const [outputs, setOutputs] = useState<AudioOutput[]>([]);
   const [selected, setSelected] = useState(getSavedOutput);
+  const [error, setError] = useState('');
   const supported = outputSelectionSupported();
+
+  const load = useCallback(async () => {
+    setOutputs(await listOutputs());
+  }, []);
 
   useEffect(() => {
     if (!supported) {
       return undefined;
     }
-    let live = true;
-    const load = () => {
-      void listOutputs().then((found) => {
-        if (live) {
-          setOutputs(found);
-        }
-        return found;
-      });
-    };
-    load();
-    const stop = watchDevices(load);
+    const timer = setTimeout(() => void load(), 0);
+    const stop = watchDevices(() => void load());
     return () => {
-      live = false;
+      clearTimeout(timer);
       stop();
     };
-  }, [supported]);
+  }, [supported, load]);
+
+  const allow = async () => {
+    setError('');
+    try {
+      await allowListingOutputs();
+      await load();
+    } catch {
+      setError('O Studio não recebeu permissão para listar os dispositivos de som.');
+    }
+  };
 
   return (
     <section aria-label="Saída de som">
@@ -161,6 +168,12 @@ function AudioOutputSetting() {
           ))}
         </select>
       </Field>
+      {supported && outputs.length === 0 ? (
+        <button type="button" onClick={() => void allow()}>
+          Mostrar os dispositivos de som
+        </button>
+      ) : null}
+      {error === '' ? null : <p className="error">{error}</p>}
     </section>
   );
 }

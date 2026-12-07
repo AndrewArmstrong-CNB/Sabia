@@ -908,5 +908,6 @@
   "settings.audioOutput": "Sound output",
   "settings.audioOutputHint": "Where the sound plays on this computer, such as a TV over HDMI.",
   "settings.audioOutputUnsupported": "Sound output selection is not available in this browser.",
-  "settings.audioOutputDefault": "System default"
+  "settings.audioOutputDefault": "System default",
+  "settings.audioOutputShow": "Show sound devices"
 }

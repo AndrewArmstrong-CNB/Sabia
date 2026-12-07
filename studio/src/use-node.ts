@@ -12,7 +12,7 @@ import {
   stepRequest,
   type SongRequest,
 } from './server';
-import { downloadWithSpotdl } from './spotdl';
+import { downloadWithSpotdl, spotdlInstalled } from './spotdl';
 import { songSchema, type Song } from './types';
 
 const POLL_MS = 15_000;
@@ -113,6 +113,8 @@ export function useNode(): Node {
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
+  /** What went wrong making a request; kept apart so the next refresh does not wipe it. */
+  const [failure, setFailure] = useState('');
   const busyRef = useRef<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -127,8 +129,8 @@ export function useNode(): Node {
       await heartbeat(await appVersion(), ready, busyRef.current);
       setRequests(await loadRequests());
       setError('');
-    } catch (failure) {
-      setError(String(failure));
+    } catch (cause) {
+      setError(String(cause));
     }
   }, []);
 
@@ -152,13 +154,26 @@ export function useNode(): Node {
         setNote(message);
         void stepRequest(request.id, 'progress', message).catch(() => undefined);
       };
+      setFailure('');
       try {
+        if (download && !(await spotdlInstalled())) {
+          setFailure('Instale o SpotDL na aba Buscar antes de baixar um pedido.');
+          return;
+        }
         if (request.status === 'approved') {
           await stepRequest(request.id, 'claim');
         }
         if (download) {
           say('Baixando com o SpotDL');
-          const file = await downloadWithSpotdl(`${request.artist} - ${request.title}`, request.id);
+          let file: string;
+          try {
+            file = await downloadWithSpotdl(`${request.artist} - ${request.title}`, request.id);
+          } catch (problem) {
+            // A download that did not work is not the request's fault: it goes back to the queue.
+            await stepRequest(request.id, 'release').catch(() => undefined);
+            setFailure(`Não foi possível baixar: ${String(problem)}`);
+            return;
+          }
           await produce(request, file, say, true);
           return;
         }
@@ -168,9 +183,9 @@ export function useNode(): Node {
           return;
         }
         await produce(request, source, say);
-      } catch (failure) {
-        setError(String(failure));
-        await stepRequest(request.id, 'fail', String(failure)).catch(() => undefined);
+      } catch (problem) {
+        setFailure(String(problem));
+        await stepRequest(request.id, 'fail', String(problem)).catch(() => undefined);
       } finally {
         busyRef.current = null;
         setBusy(null);
@@ -184,5 +199,14 @@ export function useNode(): Node {
   const fulfil = useCallback((request: SongRequest) => make(request, false), [make]);
   const fulfilDownloading = useCallback((request: SongRequest) => make(request, true), [make]);
 
-  return { link, requests, busy, note, error, refresh, fulfil, fulfilDownloading };
+  return {
+    link,
+    requests,
+    busy,
+    note,
+    error: failure === '' ? error : failure,
+    refresh,
+    fulfil,
+    fulfilDownloading,
+  };
 }

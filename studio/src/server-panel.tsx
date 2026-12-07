@@ -135,7 +135,7 @@ function RequestActions({
   mine: boolean;
 }) {
   return (
-    <>
+    <div className="actions">
       <button
         type="button"
         className="primary"
@@ -154,7 +154,7 @@ function RequestActions({
           Baixar e processar
         </button>
       )}
-    </>
+    </div>
   );
 }
 

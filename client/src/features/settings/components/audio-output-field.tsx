@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 
 import { t } from '@/i18n';
 import { Hint } from '@/features/settings/components/settings-controls';
+import { Button } from '@/shared/components/ui/button';
 import { Field } from '@/shared/components/ui/field';
 import { Label } from '@/shared/components/ui/label';
 import {
+  allowListingOutputs,
   getSavedOutput,
   listOutputs,
   outputSelectionSupported,
@@ -61,6 +63,24 @@ export const AudioOutputField = () => {
           </option>
         ))}
       </select>
+      {supported && outputs.length === 0 ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            void allowListingOutputs()
+              .then(() => listOutputs())
+              .then((found) => {
+                setOutputs(found);
+                return found;
+              })
+              .catch(() => undefined);
+          }}
+        >
+          {t('settings.audioOutputShow')}
+        </Button>
+      ) : null}
     </Field>
   );
 };

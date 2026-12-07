@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { call } from './api';
 import { applyDetails } from './auto-lookup';
 import { downloadWithSpotdl, installSpotdl, spotdlInstalled, waitForFile } from './spotdl';
+import type { Song } from './types';
 
 const resultSchema = z.object({
   title: z.string(),
@@ -25,7 +26,7 @@ const minutes = (seconds: number | null): string =>
     : `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
 
 /** Looks songs up in the catalogue and downloads the one picked with SpotDL, filling in its details. */
-export function FindPanel({ onDownloaded }: { onDownloaded: () => void }) {
+export function FindPanel({ onDownloaded }: { onDownloaded: (song: Song) => void }) {
   const [term, setTerm] = useState('');
   const [results, setResults] = useState<Result[] | null>(null);
   const [installed, setInstalled] = useState<boolean | null>(null);
@@ -84,9 +85,9 @@ export function FindPanel({ onDownloaded }: { onDownloaded: () => void }) {
       const path = await downloadWithSpotdl(`${result.artist} - ${result.title}`);
       setNote('Adicionando à biblioteca…');
       const song = await waitForFile(path);
-      await applyDetails(song, result);
+      const saved = await applyDetails(song, result);
       setNote(`“${result.title}” foi baixada e está na lista, sem processar.`);
-      onDownloaded();
+      onDownloaded(saved);
     } catch (failure) {
       setNote('');
       setError(String(failure));

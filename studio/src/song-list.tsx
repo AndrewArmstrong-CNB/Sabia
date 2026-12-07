@@ -102,7 +102,16 @@ export function SongList({
         </button>
       </div>
       <Tabs tab={tab} onTab={setTab} requests={node.requests.length} />
-      {tab === 'find' ? <FindPanel onDownloaded={refreshAll} /> : null}
+      {tab === 'find' ? (
+        <FindPanel
+          onDownloaded={(song) => {
+            refreshAll();
+            setFilter('all');
+            setTab('songs');
+            onSelect(song);
+          }}
+        />
+      ) : null}
       {tab === 'queue' ? <QueueList /> : null}
       {tab === 'requests' ? <RequestsTab node={node} /> : null}
       {tab === 'songs' ? (
@@ -205,15 +214,19 @@ function RequestsTab({ node }: { node: Node }) {
   if (node.link === null) {
     return <p className="muted">Conecte a um servidor em Configurações → Servidor.</p>;
   }
-  if (node.requests.length === 0) {
-    return <p className="muted">Nenhum pedido aguardando.</p>;
-  }
   return (
-    <ul className="requests">
-      {node.requests.map((request) => (
-        <RequestItem key={request.id} request={request} node={node} />
-      ))}
-    </ul>
+    <>
+      {node.error === '' ? null : <p className="error">{node.error}</p>}
+      {node.requests.length === 0 ? (
+        <p className="muted">Nenhum pedido aguardando.</p>
+      ) : (
+        <ul className="requests">
+          {node.requests.map((request) => (
+            <RequestItem key={request.id} request={request} node={node} />
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 

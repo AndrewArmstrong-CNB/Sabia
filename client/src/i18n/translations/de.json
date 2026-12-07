@@ -908,5 +908,6 @@
   "settings.audioOutput": "Audioausgabe",
   "settings.audioOutputHint": "Wo der Ton auf diesem Computer abgespielt wird, z. B. an einem Fernseher über HDMI.",
   "settings.audioOutputUnsupported": "Die Auswahl der Audioausgabe ist in diesem Browser nicht verfügbar.",
-  "settings.audioOutputDefault": "Systemstandard"
+  "settings.audioOutputDefault": "Systemstandard",
+  "settings.audioOutputShow": "Audiogeräte anzeigen"
 }
