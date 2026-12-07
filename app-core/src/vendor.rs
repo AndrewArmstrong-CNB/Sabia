@@ -722,7 +722,10 @@ fn query_cuda_index(nvidia_smi: &str) -> &'static str {
 
 /// Runs a command, handing each line it prints to `on_line` as it appears so a
 /// long install never looks frozen. On failure the last lines are the error.
-pub(crate) fn run_logged(mut command: Command, on_line: &mut dyn FnMut(&str)) -> Result<(), String> {
+pub(crate) fn run_logged(
+    mut command: Command,
+    on_line: &mut dyn FnMut(&str),
+) -> Result<(), String> {
     use std::collections::VecDeque;
     use std::io::{BufRead, BufReader};
     use std::process::Stdio;

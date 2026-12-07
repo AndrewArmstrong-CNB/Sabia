@@ -13,6 +13,12 @@ below.
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-12-07
+
+### Changes
+
+- Sabiá Studio: downloading a song that SpotDL already fetched before reuses the file instead of failing with "did not generate any file"; real errors now show the end of SpotDL's output.
+
 ## [0.1.9] - 2026-12-07
 
 ### Changes

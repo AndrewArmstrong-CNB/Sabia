@@ -23,8 +23,8 @@ mod song;
 mod song_edit;
 mod song_export;
 mod source;
-mod usdx;
 mod spotdl;
+mod usdx;
 mod vendor;
 mod vendor_scripts;
 

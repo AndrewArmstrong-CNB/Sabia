@@ -9,7 +9,11 @@ use std::time::SystemTime;
 use crate::vendor::{self, ffmpeg_path, python_path, run_logged, silent_command, uv_path};
 
 fn spotdl_script() -> PathBuf {
-    let name = if cfg!(windows) { "spotdl.exe" } else { "spotdl" };
+    let name = if cfg!(windows) {
+        "spotdl.exe"
+    } else {
+        "spotdl"
+    };
     python_path()
         .parent()
         .map_or_else(|| PathBuf::from(name), |dir| dir.join(name))
@@ -22,7 +26,9 @@ pub fn spotdl_installed() -> bool {
 /// Adds SpotDL to the AI components' environment, which must already be installed.
 pub fn install_spotdl() -> Result<(), String> {
     if !vendor::is_ready() {
-        return Err("Instale os componentes de IA em Configurações antes de instalar o SpotDL".into());
+        return Err(
+            "Instale os componentes de IA em Configurações antes de instalar o SpotDL".into(),
+        );
     }
     let mut install = silent_command(uv_path());
     install
@@ -74,7 +80,29 @@ pub fn download_track(query: &str, dir: &Path) -> Result<PathBuf, String> {
         .args(["--format", "mp3", "--threads", "1", "--ffmpeg"])
         .arg(ffmpeg_path())
         .current_dir(dir);
-    run_logged(command, &mut |_| {}).map_err(|error| format!("O SpotDL falhou: {error}"))?;
+    let mut log = String::new();
+    run_logged(command, &mut |line| {
+        log.push_str(line);
+        log.push('\n');
+    })
+    .map_err(|error| format!("O SpotDL falhou: {error}"))?;
 
-    newest_audio(dir, started).ok_or_else(|| "O SpotDL não gerou nenhum arquivo".to_string())
+    // A song downloaded before is skipped, not fetched again: its file is then older than this run.
+    let skipped =
+        log.to_lowercase().contains("skipping") || log.to_lowercase().contains("already exists");
+    newest_audio(
+        dir,
+        if skipped {
+            SystemTime::UNIX_EPOCH
+        } else {
+            started
+        },
+    )
+    .ok_or_else(|| {
+        let tail: Vec<&str> = log.lines().rev().take(4).collect();
+        format!(
+            "O SpotDL não gerou nenhum arquivo ({})",
+            tail.into_iter().rev().collect::<Vec<_>>().join(" | ")
+        )
+    })
 }
