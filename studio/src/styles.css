@@ -1322,3 +1322,9 @@ footer {
   border: 1px solid var(--line);
   border-radius: 8px;
 }
+
+.lyrics .line.backing {
+  font-size: 0.8em;
+  font-style: italic;
+  opacity: 0.8;
+}

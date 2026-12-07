@@ -12,8 +12,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { PlaybackAdapter } from '@/bridge/playback';
 import { playbackAdapter } from '@/bridge/playback';
-import { followOutput } from '@/shared/audio-output';
 import { t } from '@/i18n';
+import { followOutput } from '@/shared/audio-output';
 
 export type TimeSubscriber = (time: number) => void;
 

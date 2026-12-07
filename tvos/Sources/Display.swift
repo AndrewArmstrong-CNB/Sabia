@@ -392,15 +392,25 @@ struct LyricsStage: View {
         return max(0, segments.count - 1)
     }
 
+    /// Backing vocals sing over the lead, so they get a line of their own instead of a place in the sequence.
+    private func isBacking(_ segment: Segment) -> Bool {
+        if segment.voice == "backing" { return true }
+        let text = segment.text.trimmingCharacters(in: .whitespaces)
+        guard let first = text.first, let last = text.last else { return false }
+        return "([".contains(first) && ")]".contains(last)
+    }
+
     var body: some View {
-        let segments = transcript?.segments ?? []
+        let everything = transcript?.segments ?? []
+        let segments = everything.filter { !isBacking($0) }
+        let backing = everything.filter { isBacking($0) }
         let vertical = config.lyrics_vertical_position ?? "bottom"
         VStack(spacing: 0) {
             if vertical != "top" { Spacer(minLength: 0) }
             if segments.isEmpty {
                 Text("Sem letra sincronizada para esta música").font(.system(size: 36)).foregroundStyle(.white.opacity(0.7))
             } else {
-                rolling(segments)
+                rolling(segments, backing: backing)
             }
             if vertical == "center" { Spacer(minLength: 0) }
         }
@@ -414,7 +424,7 @@ struct LyricsStage: View {
         return min(64 * scale, max(38 * min(scale, 1), 1120 / (CGFloat(characters) * 0.56)))
     }
 
-    private func rolling(_ segments: [Segment]) -> some View {
+    private func rolling(_ segments: [Segment], backing: [Segment]) -> some View {
         let style = LyricsStyleResolved(config.lyrics_style)
         let alignment: HorizontalAlignment = config.lyrics_horizontal_position == "left" ? .leading : config.lyrics_horizontal_position == "right" ? .trailing : .center
         let index = currentIndex(segments)
@@ -450,6 +460,16 @@ struct LyricsStage: View {
                     .offset(x: 12, y: -110)
                     .transition(.scale.combined(with: .opacity))
                     .id(Int(until.rounded(.up)))
+            }
+        }
+        .overlay(alignment: .top) {
+            if let line = backing.first(where: { position >= $0.start - lead && position <= $0.end + linger }) {
+                LyricLine(segment: line, position: position, sing: true, size: 34 * min(scale, 1.2), style: style, alignment: alignment)
+                    .italic()
+                    .opacity(0.9)
+                    .padding(.horizontal, 24)
+                    .offset(y: -56 * scale)
+                    .transition(.opacity)
             }
         }
         .animation(style.transition == "none" ? nil : .easeInOut(duration: 0.45), value: index)

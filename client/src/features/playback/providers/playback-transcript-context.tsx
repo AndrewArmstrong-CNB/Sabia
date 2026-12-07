@@ -23,8 +23,8 @@ import { toast } from 'sonner';
 import { usePlaybackTranscript } from '@/features/playback/hooks/use-playback-transcript';
 import { usePlaybackTransportActions } from '@/features/playback/providers/playback-transport-context';
 import { INTRO_SKIP_LEAD_SEC } from '@/features/playback/utils/transcript-segments';
-import type { Segment } from '@/types/Transcript';
 import { homePath } from '@/features/screen/screen-mode';
+import type { Segment } from '@/types/Transcript';
 
 export type PlaybackTranscriptState = {
   segments: Segment[];

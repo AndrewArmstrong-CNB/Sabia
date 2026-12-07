@@ -17,8 +17,6 @@ import { LyricsDisplay } from '@/features/playback/components/lyrics-display';
 import { PauseOverlay } from '@/features/playback/components/pause-overlay';
 import { PitchGraph } from '@/features/playback/components/pitch-graph';
 import { PlaybackHud } from '@/features/playback/components/playback-hud';
-import { ScreenHud } from '@/features/screen/screen-hud';
-import { isScreenMode } from '@/features/screen/screen-mode';
 import { StartOverlays } from '@/features/playback/components/start-overlays';
 import {
   isPitchGuideTheme,
@@ -49,6 +47,8 @@ import {
 } from '@/features/playback/providers';
 import { usePlaybackStartupState } from '@/features/playback/providers/playback-startup-context';
 import { findCurrentSegment } from '@/features/playback/utils/lyrics-gap';
+import { ScreenHud } from '@/features/screen/screen-hud';
+import { isScreenMode } from '@/features/screen/screen-mode';
 import { t } from '@/i18n';
 import type { AppConfig } from '@/types/AppConfig';
 import type { Song } from '@/types/Song';

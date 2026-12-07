@@ -49,7 +49,8 @@ struct RawEntry {
     end: Option<f64>,
 }
 
-/// A leading `v1:` or `v2:` names the singer of a line in duets; `v2` is the second voice.
+/// A leading `v1:` or `v2:` names the singer of a line in duets (`v2` is the second voice), and
+/// `bg:` marks backing vocals.
 fn split_voice(content: &str) -> (Option<String>, String) {
     let trimmed = content.trim_start();
     let Some(head) = trimmed.get(..3) else {
@@ -58,6 +59,7 @@ fn split_voice(content: &str) -> (Option<String>, String) {
     let voice = match head.to_ascii_lowercase().as_str() {
         "v1:" => Some(None),
         "v2:" => Some(Some("duet".to_string())),
+        "bg:" => Some(Some("backing".to_string())),
         _ => None,
     };
     match voice {
@@ -241,6 +243,13 @@ pub(crate) fn parse_lrc(text: &str) -> Result<ParsedLrc, String> {
             None => content.trim().to_string(),
         };
 
+        // A line written entirely between parentheses is backing vocals, as lyric files usually do.
+        let voice = voice.or_else(|| {
+            let text = display_text.trim();
+            (text.starts_with('(') && text.ends_with(')') && text.len() > 2)
+                .then(|| "backing".to_string())
+        });
+
         for ts in timestamps {
             entries.push(RawEntry {
                 start: (ts + offset_secs).max(0.0),
@@ -314,4 +323,40 @@ pub(crate) fn parse_lrc(text: &str) -> Result<ParsedLrc, String> {
     }
 
     Ok(ParsedLrc { segments })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_lrc;
+
+    fn voices(text: &str) -> Vec<Option<String>> {
+        parse_lrc(text)
+            .expect("parses")
+            .segments
+            .into_iter()
+            .map(|segment| segment.voice)
+            .collect()
+    }
+
+    #[test]
+    fn marks_second_singer_and_backing_lines() {
+        let lrc = "[00:01.00]v1: Lead line\n[00:05.00]v2: Second singer\n[00:09.00]bg: oh yeah\n[00:12.00](ooh)\n[00:15.00]Plain\n";
+        assert_eq!(
+            voices(lrc),
+            vec![
+                None,
+                Some("duet".to_string()),
+                Some("backing".to_string()),
+                Some("backing".to_string()),
+                None
+            ]
+        );
+    }
+
+    #[test]
+    fn voice_survives_json() {
+        let parsed = parse_lrc("[00:01.00]v2: Hi\n[00:03.00]\n").expect("parses");
+        let json = serde_json::to_string(&parsed.segments).expect("serializes");
+        assert!(json.contains("\"voice\":\"duet\""));
+    }
 }

@@ -28,8 +28,8 @@ import {
   type TimeSubscriber,
   useAudioPlayer,
 } from '@/features/playback/hooks/use-audio-player';
-import { t } from '@/i18n';
 import { homePath } from '@/features/screen/screen-mode';
+import { t } from '@/i18n';
 
 export type PlaybackTransportState = {
   isReady: boolean;
