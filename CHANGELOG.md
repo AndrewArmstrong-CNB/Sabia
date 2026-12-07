@@ -13,6 +13,11 @@ below.
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-07
+
+### Changes
+
+- Sabiá Studio: the request buttons stay inside the list, a request that cannot be downloaded goes back to the queue instead of failing (and says why, asking to install SpotDL first), the filters of the song list count their own songs, the sound output list can ask for permission to show the devices, and a song downloaded from the Search tab is selected when it arrives.
 ## [0.1.7] - 2026-12-04
 
 ### Changes
