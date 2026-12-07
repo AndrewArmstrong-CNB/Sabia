@@ -11,7 +11,7 @@
 #
 # A server that runs in Docker from a clone of the repository (/opt/sabia, or the
 # folder in SABIA_DOCKER_DIR) is updated differently: the clone moves to the newest
-# release, the image is rebuilt and the container recreated, and both go back to
+# server tag, the image is rebuilt and the container recreated, and both go back to
 # the previous version if the new container does not answer.
 
 set -euo pipefail
@@ -22,14 +22,6 @@ SERVICE="sabia"
 
 say() { printf '==> %s\n' "$*"; }
 die() { printf 'erro: %s\n' "$*" >&2; exit 1; }
-
-latest_release() {
-  local page
-  page="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest")"     || die "não foi possível consultar as versões publicadas"
-  page="${page##*/}"
-  [[ "$page" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "ainda não há versão publicada"
-  printf '%s' "$page"
-}
 
 docker_checkout() {
   local candidate
@@ -47,9 +39,11 @@ update_docker() {
   for tool in git docker curl; do
     command -v "$tool" >/dev/null 2>&1 || die "falta o programa $tool"
   done
-  latest="$(latest_release)"
   cd "$repo"
   git fetch --quiet --tags origin || die "não foi possível baixar as versões do GitHub"
+  # The newest server tag (v1.2.3); Studio's tags (studio-v1.2.3) are not for the server.
+  latest="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)"
+  [[ -n "$latest" ]] || die "ainda não há versão publicada"
   git rev-parse -q --verify "refs/tags/${latest}^{commit}" >/dev/null     || die "a versão ${latest} não está no repositório"
   old_head="$(git rev-parse HEAD)"
   if [[ "$old_head" == "$(git rev-parse "${latest}^{commit}")" ]]     && [[ "$(docker inspect -f '{{.State.Running}}' sabia 2>/dev/null || true)" == "true" ]]; then
