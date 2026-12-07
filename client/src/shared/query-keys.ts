@@ -22,3 +22,4 @@ export const MIC_DEVICES = ['mic-devices'];
 export const REMOTE_MICROPHONES = ['remote-microphones'];
 export const REMOTE_LANGUAGE = ['remote-language'];
 export const SONG_FLAGS = ['song-flags'];
+export const PLAYLISTS = ['playlists'];

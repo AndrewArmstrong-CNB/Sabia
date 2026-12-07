@@ -4,13 +4,18 @@ import { loadSongs } from '@/bridge/songs';
 import { SONGS } from '@/shared/query-keys';
 import type { LibraryMenuFilters } from '@/types/LibraryMenuFilters';
 
-export type RemoteSongFilter = { search?: string; artist?: string; genre?: string };
+export type RemoteSongFilter = {
+  search?: string;
+  artist?: string;
+  genre?: string;
+  playlist?: string;
+};
 
 const buildFilters = (filter: RemoteSongFilter): LibraryMenuFilters => ({
   artist: filter.artist ?? null,
   album: null,
   genre: filter.genre ?? null,
-  playlist: null,
+  playlist: filter.playlist ?? null,
   query: null,
   // Only analyzed songs can be queued, so don't offer the rest.
   status: 'analyzed',

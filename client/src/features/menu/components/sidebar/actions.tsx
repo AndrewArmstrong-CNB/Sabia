@@ -3,6 +3,7 @@ import {
   CogIcon,
   FlagIcon,
   InfoIcon,
+  ListMusicIcon,
   MicVocalIcon,
   MonitorPlayIcon,
   TrophyIcon,
@@ -14,9 +15,9 @@ import { useNavigate } from 'react-router';
 import { useDialog } from '@/features/menu/hooks/use-dialog';
 import { useNavInput } from '@/features/menu/hooks/use-nav-input';
 import { useMenuFocus } from '@/features/menu/providers/menu-focus-context';
+import { useCurrentProfile } from '@/features/profiles/hooks/use-current-profile';
 import { openScreenWindow } from '@/features/screen/screen-mode';
 import { useSongFlags } from '@/features/song-flags/use-song-flags';
-import { useCurrentProfile } from '@/features/profiles/hooks/use-current-profile';
 import { t } from '@/i18n';
 import { Avatar, AvatarFallback } from '@/shared/components/ui/avatar';
 import {
@@ -191,6 +192,12 @@ export const Actions = ({ registerCallback, focusedSidebarIndex }: ActionsProps)
                 <MicVocalIcon />
                 {t('requests.title')}
               </DropdownMenuItem>
+              {flagData?.admin === true && (
+                <DropdownMenuItem onClick={() => setMode('playlists')}>
+                  <ListMusicIcon />
+                  {t('playlists.title')}
+                </DropdownMenuItem>
+              )}
               {flagData?.admin === true && (
                 <DropdownMenuItem onClick={() => setMode('flagged-songs')}>
                   <FlagIcon />

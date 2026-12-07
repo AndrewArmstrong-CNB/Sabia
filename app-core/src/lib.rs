@@ -44,7 +44,10 @@ pub use cache::{
     set_default_data_path,
 };
 pub use config::{AppConfig, LibrarySource};
-pub use library_db::{init_library, library_db_path};
+pub use library_db::{
+    ManagedPlaylist, delete_managed_playlist, init_library, library_db_path,
+    list_managed_playlists, save_managed_playlist,
+};
 pub use library_menu::{LibraryMenuItem, LibraryMenuItems, load_library_menu_items};
 pub use library_model::{
     LibraryMenuFilters, LoadSongsParams, SongSort, SongSortColumn, SongTarget, SongsMeta,

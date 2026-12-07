@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
 
-import { watchScreenWindow } from '@/features/screen/screen-mode';
-import { FlaggedSongsDialog } from '@/features/song-flags/flagged-songs-dialog';
-import { DeleteSongDialog, FlagSongDialog } from '@/features/song-flags/song-flag-dialogs';
 import { EditMetadataDialog } from '@/features/library/components/edit-metadata-dialog';
 import { ViewLyricsDialog } from '@/features/lyrics/components/view-lyrics';
 import { ClearCacheDialog } from '@/features/menu/components/clear-cache';
@@ -12,9 +9,13 @@ import { Sidebar } from '@/features/menu/components/sidebar/sidebar';
 import { useDialog, type DialogMode } from '@/features/menu/hooks/use-dialog';
 import { useMenuNav } from '@/features/menu/hooks/use-menu-nav';
 import { QueuePlaybackListener } from '@/features/playback-queue/components/queue-playback-listener';
+import { PlaylistsDialog } from '@/features/playlists/playlists-dialog';
 import { CreateProfileDialog } from '@/features/profiles/components/create';
 import { LeaderboardsDialog } from '@/features/profiles/components/leaderboards';
 import { SelectProfileDialog } from '@/features/profiles/components/select';
+import { watchScreenWindow } from '@/features/screen/screen-mode';
+import { FlaggedSongsDialog } from '@/features/song-flags/flagged-songs-dialog';
+import { DeleteSongDialog, FlagSongDialog } from '@/features/song-flags/song-flag-dialogs';
 import { SongRequestsDialog } from '@/features/song-requests/song-requests-dialog';
 import { JellyfinConnectDialog } from '@/features/sources/components/jellyfin-connect';
 import { NavidromeConnectDialog } from '@/features/sources/components/navidrome-connect';
@@ -58,6 +59,7 @@ export const MenuLayout = () => {
       <ViewLyricsDialog />
       <FlagSongDialog />
       <FlaggedSongsDialog />
+      <PlaylistsDialog />
       <DeleteSongDialog />
       <ClearCacheDialog />
       <SourceDialogs mode={mode} />

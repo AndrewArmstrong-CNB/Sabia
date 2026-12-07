@@ -6,6 +6,7 @@ mod events;
 mod flags;
 mod jukebox;
 mod media;
+mod playlists;
 mod remote;
 mod requests;
 mod state;
@@ -50,6 +51,14 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/api/songs/:hash",
             axum::routing::delete(flags::delete_song),
+        )
+        .route(
+            "/api/playlists",
+            get(playlists::list).post(playlists::create),
+        )
+        .route(
+            "/api/playlists/:id",
+            axum::routing::put(playlists::update).delete(playlists::remove),
         )
         .route("/api/tv", get(tv::handle_list))
         .route("/api/tv/heartbeat", post(tv::handle_heartbeat))

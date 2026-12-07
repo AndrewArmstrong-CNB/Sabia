@@ -16,6 +16,7 @@ below.
 ### Features
 
 - Server: administrators get a select mode in the song list (checkbox on every song in the table and card views, select all, clear) with a bulk delete.
+- Server: administrators make playlists for everyone (sidebar menu > Playlists, or "Add to playlist" in select mode); they show up in the library, the remote's Discover and the tvOS home, and survive rescans.
 ## [0.1.10] - 2026-12-07
 
 ### Changes

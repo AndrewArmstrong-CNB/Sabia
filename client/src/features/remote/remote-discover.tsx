@@ -58,7 +58,7 @@ function Shelf({
 }: {
   title: string;
   items: LibraryMenuItem[];
-  kind: 'artist' | 'genre';
+  kind: 'artist' | 'genre' | 'playlist';
   onOpen: (group: Group) => void;
 }) {
   const shown = items.filter((item) => Number(item.analysedCount) > 0);
@@ -123,6 +123,12 @@ export function RemoteDiscover() {
 
   return (
     <div className="flex flex-col gap-7">
+      <Shelf
+        title={t('remote.discover.playlists')}
+        items={menu?.playlists ?? []}
+        kind="playlist"
+        onOpen={setGroup}
+      />
       <Shelf
         title={t('remote.discover.artists')}
         items={menu?.artists ?? []}

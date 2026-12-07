@@ -11,6 +11,7 @@ export type DialogMode =
   | 'about'
   | 'song-requests'
   | 'flagged-songs'
+  | 'playlists'
   | 'clear-playback-queue'
   | 'folder-source-confirm'
   | 'jellyfin-connect'

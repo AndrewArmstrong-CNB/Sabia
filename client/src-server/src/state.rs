@@ -10,8 +10,8 @@ use uuid::Uuid;
 
 use crate::auth::{Auth, AuthConfig};
 use crate::events::EventBus;
-use crate::jukebox::JukeboxStore;
 use crate::flags::FlagStore;
+use crate::jukebox::JukeboxStore;
 use crate::requests::RequestHub;
 use crate::tv::TvRegistry;
 

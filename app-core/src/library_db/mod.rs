@@ -37,6 +37,9 @@ pub(crate) use analysis_queue::{
     analysis_queue_save_rows, analysis_queue_upsert_row,
 };
 pub(crate) use migrations::rewrite_legacy_jellyfin_paths;
+pub use playlists::{
+    ManagedPlaylist, delete_managed_playlist, list_managed_playlists, save_managed_playlist,
+};
 pub(crate) use playlists::{PlaylistDefinition, PlaylistSongKeyKind, replace_all_playlists};
 pub(crate) use queries::{
     iter_file_hashes_filtered_analysis_busy, iter_file_hashes_filtered_full_reanalyzable,

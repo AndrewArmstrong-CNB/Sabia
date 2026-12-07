@@ -155,6 +155,7 @@ private struct MenuItem: Codable, Hashable {
 private struct MenuItems: Codable {
     let artists: [MenuItem]
     let genres: [MenuItem]
+    let playlists: [MenuItem]?
 }
 
 private struct Group: Hashable {
@@ -222,6 +223,7 @@ struct HomeScreen: View {
     private var shelves: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 40) {
+                shelf("Playlists", menu?.playlists, key: "playlist")
                 shelf("Artistas", menu?.artists, key: "artist")
                 shelf("Gêneros", menu?.genres, key: "genre")
                 VStack(alignment: .leading, spacing: 16) {

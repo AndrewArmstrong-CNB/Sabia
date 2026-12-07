@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 
 import { deleteSong } from '@/bridge/song-flags';
 import { useSongSelection } from '@/features/library/selection/use-song-selection';
+import { PlaylistActions } from '@/features/playlists/playlist-actions';
 import { t } from '@/i18n';
 import {
   AlertDialog,
@@ -70,7 +71,8 @@ export const SelectionBar = ({ songs }: { songs: readonly Song[] }) => {
       <Button variant="ghost" size="sm" disabled={picked.size === 0} onClick={clear}>
         {t('library.selection.clear')}
       </Button>
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex flex-wrap items-center gap-2">
+        <PlaylistActions picked={picked} onDone={clear} />
         <Button
           variant="destructive"
           size="sm"
