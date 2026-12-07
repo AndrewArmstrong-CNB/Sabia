@@ -78,7 +78,7 @@ pub(crate) fn analyzer_dir() -> PathBuf {
     vendor_dir().join("analyzer")
 }
 
-fn uv_path() -> PathBuf {
+pub(crate) fn uv_path() -> PathBuf {
     let name = if cfg!(windows) { "uv.exe" } else { "uv" };
     vendor_dir().join(name)
 }
@@ -722,7 +722,7 @@ fn query_cuda_index(nvidia_smi: &str) -> &'static str {
 
 /// Runs a command, handing each line it prints to `on_line` as it appears so a
 /// long install never looks frozen. On failure the last lines are the error.
-fn run_logged(mut command: Command, on_line: &mut dyn FnMut(&str)) -> Result<(), String> {
+pub(crate) fn run_logged(mut command: Command, on_line: &mut dyn FnMut(&str)) -> Result<(), String> {
     use std::collections::VecDeque;
     use std::io::{BufRead, BufReader};
     use std::process::Stdio;

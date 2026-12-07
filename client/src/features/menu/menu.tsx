@@ -1,5 +1,9 @@
+import { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
 
+import { watchScreenWindow } from '@/features/screen/screen-mode';
+import { FlaggedSongsDialog } from '@/features/song-flags/flagged-songs-dialog';
+import { DeleteSongDialog, FlagSongDialog } from '@/features/song-flags/song-flag-dialogs';
 import { EditMetadataDialog } from '@/features/library/components/edit-metadata-dialog';
 import { ViewLyricsDialog } from '@/features/lyrics/components/view-lyrics';
 import { ClearCacheDialog } from '@/features/menu/components/clear-cache';
@@ -35,6 +39,8 @@ export const MenuLayout = () => {
   const { mode } = useDialog();
   const location = useLocation();
   const activeTv = useActiveTv();
+  const [screenOpen, setScreenOpen] = useState(false);
+  useEffect(() => watchScreenWindow(setScreenOpen), []);
 
   const isContentPage = location.pathname !== '/';
   const overlayOpen = isContentPage || mode !== null;
@@ -50,10 +56,13 @@ export const MenuLayout = () => {
       <LeaderboardsDialog />
       <EditMetadataDialog />
       <ViewLyricsDialog />
+      <FlagSongDialog />
+      <FlaggedSongsDialog />
+      <DeleteSongDialog />
       <ClearCacheDialog />
       <SourceDialogs mode={mode} />
       {/* While a TV is selected this browser only controls it, so it must not also start the queue. */}
-      {activeTv === null && <QueuePlaybackListener />}
+      {activeTv === null && !screenOpen && <QueuePlaybackListener />}
       <SidebarInset>
         <Outlet />
       </SidebarInset>

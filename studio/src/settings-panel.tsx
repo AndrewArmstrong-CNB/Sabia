@@ -10,6 +10,14 @@ import {
   openReleasePage,
   saveConfigPatch,
 } from './api';
+import {
+  getSavedOutput,
+  listOutputs,
+  outputSelectionSupported,
+  saveOutput,
+  watchDevices,
+  type AudioOutput,
+} from './audio-output';
 import { ServerPanel } from './server-panel';
 import { SetupLog } from './setup-log';
 import { isNewer, type Update } from './update';
@@ -97,6 +105,63 @@ function Choices({
         ))}
       </select>
     </Field>
+  );
+}
+
+function AudioOutputSetting() {
+  const [outputs, setOutputs] = useState<AudioOutput[]>([]);
+  const [selected, setSelected] = useState(getSavedOutput);
+  const supported = outputSelectionSupported();
+
+  useEffect(() => {
+    if (!supported) {
+      return undefined;
+    }
+    let live = true;
+    const load = () => {
+      void listOutputs().then((found) => {
+        if (live) {
+          setOutputs(found);
+        }
+        return found;
+      });
+    };
+    load();
+    const stop = watchDevices(load);
+    return () => {
+      live = false;
+      stop();
+    };
+  }, [supported]);
+
+  return (
+    <section aria-label="Saída de som">
+      <h4>Som</h4>
+      <Field
+        label="Saída de som"
+        hint={
+          supported
+            ? 'Onde o áudio toca neste computador, como uma TV ou uma mesa de som.'
+            : 'Este sistema não permite escolher a saída de som.'
+        }
+      >
+        <select
+          disabled={!supported}
+          value={selected}
+          onChange={(event) => {
+            setSelected(event.target.value);
+            saveOutput(event.target.value);
+          }}
+        >
+          <option value="">Padrão do sistema</option>
+          {outputs.map((output) => (
+            <option key={output.id} value={output.id}>
+              {output.label}
+            </option>
+          ))}
+        </select>
+      </Field>
+    </section>
   );
 }
 
@@ -339,6 +404,7 @@ export function SettingsPanel({ node, onClose }: { node: Node; onClose: () => vo
         </header>
         <div className="body">
           <About />
+          <AudioOutputSetting />
           <Updates />
           {config === null ? (
             <p className="muted">{error === '' ? 'Carregando…' : error}</p>

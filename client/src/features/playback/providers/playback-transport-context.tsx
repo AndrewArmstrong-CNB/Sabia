@@ -29,6 +29,7 @@ import {
   useAudioPlayer,
 } from '@/features/playback/hooks/use-audio-player';
 import { t } from '@/i18n';
+import { homePath } from '@/features/screen/screen-mode';
 
 export type PlaybackTransportState = {
   isReady: boolean;
@@ -103,7 +104,7 @@ export function PlaybackTransportProvider({
         toast.error(
           t('playback.playbackTransportContext.stemConversionFailed', { value1: event.error }),
         );
-        void navigate('/', { replace: true });
+        void navigate(homePath(), { replace: true });
       } else {
         setStemsReady(true);
       }
@@ -132,7 +133,7 @@ export function PlaybackTransportProvider({
   useEffect(() => {
     if (typeof audio.error === 'string' && audio.error !== '') {
       toast.error(audio.error);
-      void navigate('/', { replace: true });
+      void navigate(homePath(), { replace: true });
     }
   }, [audio.error, navigate]);
 
@@ -157,7 +158,7 @@ export function PlaybackTransportProvider({
       window.close();
       return;
     }
-    void navigate('/', { replace: true });
+    void navigate(homePath(), { replace: true });
   }, [audio, navigate]);
 
   const stateValue = useMemo<PlaybackTransportState>(

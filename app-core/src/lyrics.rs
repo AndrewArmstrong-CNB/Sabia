@@ -113,6 +113,49 @@ pub struct SidecarLrc {
 
 const SIDECAR_LRC_MAX_BYTES: u64 = 1024 * 1024;
 
+const LRCLIB_API: &str = "https://lrclib.net/api";
+const USER_AGENT: &str = "Sabia/1.0";
+/// How many search results get their lyrics fetched, closest to the song first.
+const MAX_FETCHED_RESULTS: usize = 8;
+
+/// One result of LRCLIB's v2 search: what it has, not the lyrics themselves.
+#[derive(Debug, Deserialize)]
+struct SearchHit {
+    id: u64,
+    #[serde(default, rename = "albumName")]
+    album_name: String,
+    #[serde(default, rename = "duration")]
+    duration_secs: f64,
+    #[serde(default, rename = "hasWordSync")]
+    has_word_sync: bool,
+    #[serde(default, rename = "hasPlainLyrics")]
+    has_plain_lyrics: bool,
+    #[serde(default, rename = "hasSyncedLyrics")]
+    has_synced_lyrics: bool,
+    #[serde(default, rename = "hasLyricsfile")]
+    has_lyricsfile: bool,
+}
+
+impl SearchHit {
+    fn has_lyrics(&self) -> bool {
+        self.has_plain_lyrics || self.has_synced_lyrics || self.has_lyricsfile
+    }
+}
+
+/// The lyrics of one LRCLIB entry (`/get/{id}` is where v2 results are read).
+fn fetch_lrclib_entry(agent: &ureq::Agent, id: u64) -> Option<LrclibCandidate> {
+    let resp = agent
+        .get(&format!("{LRCLIB_API}/get/{id}"))
+        .header("User-Agent", USER_AGENT)
+        .call()
+        .map_err(|e| warn!("[lrclib] Fetching entry {id} failed: {e}"))
+        .ok()?;
+    resp.into_body()
+        .read_json()
+        .map_err(|e| warn!("[lrclib] Failed to parse entry {id}: {e}"))
+        .ok()
+}
+
 pub(crate) fn lrclib_candidates(song: &Song) -> Vec<LrclibCandidate> {
     // File names often read "Artist - Title", so a song with no artist in its tags is still searched.
     let (artist, title) = crate::metadata_lookup::identity(song);
@@ -130,18 +173,18 @@ pub(crate) fn lrclib_candidates(song: &Song) -> Vec<LrclibCandidate> {
     );
 
     let url = format!(
-        "https://lrclib.net/api/search?track_name={}&artist_name={}",
+        "{LRCLIB_API}/v2/search?track_name={}&artist_name={}",
         urlencoding::encode(title),
         urlencoding::encode(artist),
     );
-    let resp = match agent.get(&url).header("User-Agent", "Sabia/1.0").call() {
+    let resp = match agent.get(&url).header("User-Agent", USER_AGENT).call() {
         Ok(r) => r,
         Err(e) => {
             warn!("[lrclib] Search request failed: {e}");
             return Vec::new();
         }
     };
-    let results: Vec<LrclibCandidate> = match resp.into_body().read_json() {
+    let mut hits: Vec<SearchHit> = match resp.into_body().read_json() {
         Ok(r) => r,
         Err(e) => {
             warn!("[lrclib] Failed to parse search results: {e}");
@@ -149,31 +192,48 @@ pub(crate) fn lrclib_candidates(song: &Song) -> Vec<LrclibCandidate> {
         }
     };
 
-    let mut with_lyrics: Vec<_> = results
-        .into_iter()
-        .filter(|r| {
-            !r.plain_lyrics.is_empty()
-                || r.synced_lyrics
-                    .as_deref()
-                    .is_some_and(|s| !s.trim().is_empty())
-        })
-        .collect();
+    // The v2 search only describes each result; the lyrics themselves are fetched
+    // below, for the results closest to the song.
+    hits.retain(SearchHit::has_lyrics);
+    let album_lower = song.album.to_lowercase();
+    hits.sort_by_key(|h| {
+        // Word-timed results always come first, so they are never cut by the limit.
+        let word_sync_penalty: i64 = if h.has_word_sync { 0 } else { 1_000_000 };
+        let album_bonus: i64 = if h.album_name.to_lowercase() == album_lower {
+            0
+        } else {
+            5_000
+        };
+        let duration_penalty = ((h.duration_secs - song.duration_secs).abs() * 10.0) as i64;
+        word_sync_penalty + album_bonus + duration_penalty
+    });
+    hits.truncate(MAX_FETCHED_RESULTS);
+
+    let with_lyrics: Vec<LrclibCandidate> = std::thread::scope(|scope| {
+        let fetches: Vec<_> = hits
+            .iter()
+            .map(|hit| {
+                let agent = &agent;
+                scope.spawn(move || fetch_lrclib_entry(agent, hit.id))
+            })
+            .collect();
+        fetches
+            .into_iter()
+            .filter_map(|f| f.join().ok().flatten())
+            .filter(|r| {
+                !r.plain_lyrics.is_empty()
+                    || r.synced_lyrics
+                        .as_deref()
+                        .is_some_and(|s| !s.trim().is_empty())
+                    || r.lyricsfile.is_some()
+            })
+            .collect()
+    });
 
     info!(
         "[lrclib] Search returned {} results with lyrics",
         with_lyrics.len()
     );
-
-    let album_lower = song.album.to_lowercase();
-    with_lyrics.sort_by_key(|r| {
-        let album_bonus: i64 = if r.album_name.to_lowercase() == album_lower {
-            0
-        } else {
-            5_000
-        };
-        let duration_penalty = ((r.duration_secs - song.duration_secs).abs() * 10.0) as i64;
-        album_bonus + duration_penalty
-    });
 
     with_lyrics
         .into_iter()

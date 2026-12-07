@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { exportSongNge } from '@/bridge/playback';
 import { useRefreshMetadata } from '@/features/library/hooks/use-refresh-metadata';
 import { useDialog } from '@/features/menu/hooks/use-dialog';
+import { useSongFlags } from '@/features/song-flags/use-song-flags';
 import { useProfiles } from '@/features/profiles/queries/use-profiles';
 import { t } from '@/i18n';
 import { Separator } from '@/shared/components/ui/separator';
@@ -34,6 +35,8 @@ export const ActionsSection = ({ song }: ActionsSectionProps) => {
   const { setMode } = useDialog();
   const { refreshMetadata } = useRefreshMetadata();
   const { data: profiles } = useProfiles();
+  const { data: flags } = useSongFlags();
+  const isAdmin = flags?.admin === true;
   const hasScores = profiles?.scores.some((score) => score.song_hash === song.file_hash) ?? false;
 
   const onExport = async (): Promise<void> => {
@@ -57,6 +60,8 @@ export const ActionsSection = ({ song }: ActionsSectionProps) => {
       void onExport();
     },
     onViewLyrics: () => setMode({ mode: 'view-lyrics', song }),
+    onFlag: () => setMode({ mode: 'flag-song', song }),
+    ...(isAdmin ? { onDelete: () => setMode({ mode: 'delete-song', song }) } : {}),
     run,
   });
 

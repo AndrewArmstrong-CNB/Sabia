@@ -1,0 +1,80 @@
+//! SpotDL, which Studio uses to fetch songs nobody has the audio of yet.
+//!
+//! It is a Python tool, so it lives in the same environment as the other AI components and shares
+//! their ffmpeg. The caller says what to look for ("artist - title") and where the file should land.
+
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
+
+use crate::vendor::{self, ffmpeg_path, python_path, run_logged, silent_command, uv_path};
+
+fn spotdl_script() -> PathBuf {
+    let name = if cfg!(windows) { "spotdl.exe" } else { "spotdl" };
+    python_path()
+        .parent()
+        .map_or_else(|| PathBuf::from(name), |dir| dir.join(name))
+}
+
+pub fn spotdl_installed() -> bool {
+    spotdl_script().is_file()
+}
+
+/// Adds SpotDL to the AI components' environment, which must already be installed.
+pub fn install_spotdl() -> Result<(), String> {
+    if !vendor::is_ready() {
+        return Err("Instale os componentes de IA em Configurações antes de instalar o SpotDL".into());
+    }
+    let mut install = silent_command(uv_path());
+    install
+        .args(["pip", "install", "--upgrade", "spotdl", "--python"])
+        .arg(python_path());
+    run_logged(install, &mut |_| {}).map_err(|error| format!("Falha ao instalar o SpotDL: {error}"))
+}
+
+fn newest_audio(dir: &Path, since: SystemTime) -> Option<PathBuf> {
+    std::fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .filter(|entry| {
+            let path = entry.path();
+            let audio = path.extension().is_some_and(|extension| {
+                matches!(
+                    extension.to_string_lossy().to_ascii_lowercase().as_str(),
+                    "mp3" | "m4a" | "flac" | "ogg" | "opus" | "wav"
+                )
+            });
+            audio
+                && entry
+                    .metadata()
+                    .and_then(|meta| meta.modified())
+                    .is_ok_and(|modified| modified >= since)
+        })
+        .max_by_key(|entry| entry.metadata().and_then(|meta| meta.modified()).ok())
+        .map(|entry| entry.path())
+}
+
+/// Downloads the best match for `query` (a song name and artist) into `dir` as an MP3 and returns the file.
+pub fn download_track(query: &str, dir: &Path) -> Result<PathBuf, String> {
+    let query = query.trim();
+    if query.is_empty() || query.starts_with('-') {
+        return Err("Busca inválida".into());
+    }
+    if !spotdl_installed() {
+        return Err("O SpotDL não está instalado".into());
+    }
+    std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
+
+    let started = SystemTime::now();
+    let mut command = silent_command(spotdl_script());
+    command
+        .arg("download")
+        .arg(query)
+        .arg("--output")
+        .arg(dir.join("{artists} - {title}.{output-ext}"))
+        .args(["--format", "mp3", "--threads", "1", "--ffmpeg"])
+        .arg(ffmpeg_path())
+        .current_dir(dir);
+    run_logged(command, &mut |_| {}).map_err(|error| format!("O SpotDL falhou: {error}"))?;
+
+    newest_audio(dir, started).ok_or_else(|| "O SpotDL não gerou nenhum arquivo".to_string())
+}

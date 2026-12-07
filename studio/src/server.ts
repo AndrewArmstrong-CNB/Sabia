@@ -75,7 +75,7 @@ export async function stepRequest(id: string, step: RequestStep, message?: strin
   await nodeCall('POST', `/api/node/requests/${id}/${step}`, { message: message ?? null });
 }
 
-/** The audio the operator picks for a request: their own file, never fetched from a streaming service. */
+/** The audio the operator picks for a request: their own file, or one the operator chose to download with SpotDL. */
 export async function pickAudio(title: string): Promise<string | null> {
   requireApp();
   return await open({

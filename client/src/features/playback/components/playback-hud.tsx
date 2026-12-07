@@ -507,7 +507,7 @@ function PlayerScore({
   );
 }
 
-function MultiplayerScores({ players }: { players: PlaybackPlayerMicState[] }) {
+export function MultiplayerScores({ players }: { players: PlaybackPlayerMicState[] }) {
   return (
     <div
       className="grid justify-items-end gap-1"

@@ -125,6 +125,39 @@ function ConnectForm({ onConnected }: { onConnected: () => void }) {
   );
 }
 
+function RequestActions({
+  request,
+  node,
+  mine,
+}: {
+  request: SongRequest;
+  node: Node;
+  mine: boolean;
+}) {
+  return (
+    <>
+      <button
+        type="button"
+        className="primary"
+        disabled={node.busy !== null}
+        onClick={() => void node.fulfil(request)}
+      >
+        {mine ? 'Processando…' : 'Escolher áudio e processar'}
+      </button>
+      {mine ? null : (
+        <button
+          type="button"
+          disabled={node.busy !== null}
+          title="Baixa o áudio com o SpotDL e processa a música"
+          onClick={() => void node.fulfilDownloading(request)}
+        >
+          Baixar e processar
+        </button>
+      )}
+    </>
+  );
+}
+
 export function RequestItem({ request, node }: { request: SongRequest; node: Node }) {
   const mine = node.busy === request.id;
   const canMake =
@@ -149,16 +182,7 @@ export function RequestItem({ request, node }: { request: SongRequest; node: Nod
           <span className="muted hint">Referência: {request.referenceUrl}</span>
         )}
       </div>
-      {canMake ? (
-        <button
-          type="button"
-          className="primary"
-          disabled={node.busy !== null}
-          onClick={() => void node.fulfil(request)}
-        >
-          {mine ? 'Processando…' : 'Escolher áudio e processar'}
-        </button>
-      ) : null}
+      {canMake ? <RequestActions request={request} node={node} mine={mine} /> : null}
     </li>
   );
 }

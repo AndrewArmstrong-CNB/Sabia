@@ -187,6 +187,13 @@ pub(crate) fn delete_songs_not_in_paths(paths: &[String]) -> Result<(), SabiaErr
     })
 }
 
+pub(crate) fn delete_song_by_hash(file_hash: &str) -> Result<(), SabiaError> {
+    with_conn_mut(|conn| {
+        diesel::delete(songs::table.filter(songs::file_hash.eq(file_hash))).execute(conn)?;
+        Ok(())
+    })
+}
+
 pub(crate) fn load_song_by_hash(file_hash: &str) -> Result<Option<Song>, SabiaError> {
     with_conn(|conn| {
         let payload = songs::table

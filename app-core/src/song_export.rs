@@ -79,6 +79,14 @@ fn nge_entries(song: &Song, cache: &CacheDir) -> Result<Vec<(String, PathBuf)>, 
     Ok(entries)
 }
 
+/// Whether the song was analysed with its voice separated. Without that, singing is
+/// scored against the full mix, which is much less accurate.
+pub fn song_has_separated_voice(file_hash: &str) -> Result<bool, SabiaError> {
+    let song = library_db::load_song_by_hash(file_hash)?
+        .ok_or_else(|| SabiaError::Other("song not found".into()))?;
+    Ok(!song.no_stems)
+}
+
 /// Where the self-hosted adapter writes `.nge` exports before handing them out.
 pub fn exports_dir() -> PathBuf {
     AppConfig::load().effective_data_path().join("exports")
@@ -136,4 +144,41 @@ fn slug_name(title: &str, artist: &str) -> String {
     }
     parts.push(suffix);
     parts.join("_")
+}
+
+/// Removes a song from a folder library for good: its file, everything derived from
+/// it in the cache, and its record. Only files inside the library folder are touched,
+/// and bundles that spread over several files (USDX) are left alone.
+pub fn delete_song(file_hash: &str) -> Result<(), SabiaError> {
+    let song = library_db::load_song_by_hash(file_hash)?
+        .ok_or_else(|| SabiaError::Other("song not found".into()))?;
+    let Some(crate::config::LibrarySource::Folder { path: library }) =
+        AppConfig::load().library_source
+    else {
+        return Err(SabiaError::Other(
+            "songs can only be deleted from a folder library".into(),
+        ));
+    };
+    if song.usdx.is_some() {
+        return Err(SabiaError::Other(
+            "USDX songs cannot be deleted from here".into(),
+        ));
+    }
+
+    let library = std::fs::canonicalize(library)?;
+    let file = std::fs::canonicalize(&song.path)?;
+    if !file.starts_with(&library) || !file.is_file() {
+        return Err(SabiaError::Other(
+            "the song file is outside the library".into(),
+        ));
+    }
+
+    std::fs::remove_file(&file)?;
+    CacheDir::new().delete_song_cache(file_hash);
+    library_db::delete_song_by_hash(file_hash)
+}
+
+/// The library's record of a song, if it has one.
+pub fn find_song(file_hash: &str) -> Result<Option<Song>, SabiaError> {
+    library_db::load_song_by_hash(file_hash)
 }

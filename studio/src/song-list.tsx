@@ -1,17 +1,39 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { z } from 'zod';
 
-import { call, loadSongs, pickFolder } from './api';
+import { call, pickFolder } from './api';
+import { useAutoLookup } from './auto-lookup';
+import { FindPanel } from './find-panel';
 import { QueueList } from './queue-list';
 import { RequestItem } from './server-panel';
 import type { Song } from './types';
 import type { Node } from './use-node';
+import { useAnalysisQueue, useSongPage, useStatusCounts, type QueueEntries } from './use-song-list';
 
-const PAGE = 100;
+type Tab = 'songs' | 'find' | 'queue' | 'requests';
 
-type Tab = 'songs' | 'queue' | 'requests';
+type Filter = 'all' | 'todo' | 'queued' | 'failed' | 'ready';
 
-const statusOf = (song: Song): { label: string; tone: string } => {
+/** What each filter asks the library for. */
+const FILTERS: { id: Filter; label: string; status: string | null }[] = [
+  { id: 'all', label: 'Todas', status: null },
+  { id: 'todo', label: 'Sem processar', status: 'not_analyzed' },
+  { id: 'queued', label: 'Na fila', status: 'queued' },
+  { id: 'failed', label: 'Falharam', status: 'failed' },
+  { id: 'ready', label: 'Prontas', status: 'analyzed' },
+];
+
+const statusOf = (song: Song, queue: QueueEntries): { label: string; tone: string } => {
+  const entry = queue[song.file_hash];
+  if (entry === 'Queued') {
+    return { label: 'na fila', tone: 'info' };
+  }
+  if (entry !== undefined && 'Analyzing' in entry) {
+    return { label: `processando ${Math.round(entry.Analyzing)}%`, tone: 'info' };
+  }
+  if (entry !== undefined && 'Failed' in entry) {
+    return { label: 'falhou', tone: 'bad' };
+  }
   if (!song.is_analyzed) {
     return { label: 'sem processar', tone: 'warn' };
   }
@@ -44,37 +66,19 @@ export function SongList({
   node: Node;
 }) {
   const [search, setSearch] = useState('');
-  const [songs, setSongs] = useState<Song[]>([]);
-  const [more, setMore] = useState(false);
-  const [error, setError] = useState('');
   const [tab, setTab] = useState<Tab>('songs');
-
-  useEffect(() => {
-    let current = true;
-    const run = async () => {
-      try {
-        const page = await loadSongs(search.trim(), 0, PAGE);
-        if (current) {
-          setSongs(page.processed);
-          setMore(page.processed.length >= PAGE);
-          setError('');
-        }
-      } catch (failure) {
-        setError(String(failure));
-      }
-    };
-    const timer = setTimeout(() => void run(), 250);
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [search]);
-
-  const loadMore = async () => {
-    const page = await loadSongs(search.trim(), songs.length, PAGE);
-    setSongs((existing) => [...existing, ...page.processed]);
-    setMore(page.processed.length >= PAGE);
+  const [filter, setFilter] = useState<Filter>('all');
+  const status = FILTERS.find((candidate) => candidate.id === filter)?.status ?? null;
+  const page = useSongPage(search, status);
+  const { counts, refresh: refreshCounts } = useStatusCounts(FILTERS);
+  const refreshAll = () => {
+    page.refresh();
+    refreshCounts();
   };
+  const queue = useAnalysisQueue(refreshAll);
+
+  // Every song of the list gets its names, album, genre and cover from the music catalogue.
+  useAutoLookup(page.songs, refreshAll);
 
   return (
     <aside className="songs">
@@ -98,26 +102,102 @@ export function SongList({
         </button>
       </div>
       <Tabs tab={tab} onTab={setTab} requests={node.requests.length} />
+      {tab === 'find' ? <FindPanel onDownloaded={refreshAll} /> : null}
       {tab === 'queue' ? <QueueList /> : null}
       {tab === 'requests' ? <RequestsTab node={node} /> : null}
       {tab === 'songs' ? (
-        <>
-          <input
-            type="search"
-            placeholder="Buscar músicas"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-          {error === '' ? null : <p className="error">{error}</p>}
-          <SongRows songs={songs} selected={selected} onSelect={onSelect} />
-          {more ? (
-            <button type="button" className="ghost" onClick={() => void loadMore()}>
-              Carregar mais
-            </button>
-          ) : null}
-        </>
+        <SongsTab
+          search={search}
+          onSearch={setSearch}
+          filter={filter}
+          onFilter={setFilter}
+          counts={counts}
+          page={page}
+          queue={queue}
+          selected={selected}
+          onSelect={onSelect}
+        />
       ) : null}
     </aside>
+  );
+}
+
+type SongPage = ReturnType<typeof useSongPage>;
+
+function FilterChips({
+  filter,
+  onFilter,
+  counts,
+}: {
+  filter: Filter;
+  onFilter: (filter: Filter) => void;
+  counts: Partial<Record<string, number>>;
+}) {
+  return (
+    <nav className="chips" aria-label="Filtrar por situação">
+      {FILTERS.map(({ id, label }) => {
+        const count = counts[id];
+        // A filter with nothing in it stays out of the way, except the one in use.
+        if (id !== 'all' && id !== filter && (count === undefined || count === 0)) {
+          return null;
+        }
+        return (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={filter === id}
+            className={filter === id ? 'chip active' : 'chip'}
+            onClick={() => onFilter(id)}
+          >
+            {count === undefined ? label : `${label} ${count}`}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+function SongsTab({
+  search,
+  onSearch,
+  filter,
+  onFilter,
+  counts,
+  page,
+  queue,
+  selected,
+  onSelect,
+}: {
+  search: string;
+  onSearch: (search: string) => void;
+  filter: Filter;
+  onFilter: (filter: Filter) => void;
+  counts: Partial<Record<string, number>>;
+  page: SongPage;
+  queue: QueueEntries;
+  selected: string | null;
+  onSelect: (song: Song) => void;
+}) {
+  return (
+    <>
+      <input
+        type="search"
+        placeholder="Buscar músicas"
+        value={search}
+        onChange={(event) => onSearch(event.target.value)}
+      />
+      <FilterChips filter={filter} onFilter={onFilter} counts={counts} />
+      {page.error === '' ? null : <p className="error">{page.error}</p>}
+      {page.songs.length === 0 && page.error === '' ? (
+        <p className="muted">Nenhuma música aqui.</p>
+      ) : null}
+      <SongRows songs={page.songs} queue={queue} selected={selected} onSelect={onSelect} />
+      {page.more ? (
+        <button type="button" className="ghost" onClick={page.loadMore}>
+          Carregar mais
+        </button>
+      ) : null}
+    </>
   );
 }
 
@@ -139,6 +219,7 @@ function RequestsTab({ node }: { node: Node }) {
 
 const TAB_LABELS: { id: Tab; label: string }[] = [
   { id: 'songs', label: 'Músicas' },
+  { id: 'find', label: 'Buscar' },
   { id: 'queue', label: 'Fila' },
   { id: 'requests', label: 'Pedidos' },
 ];
@@ -163,17 +244,19 @@ function Tabs({ tab, onTab, requests }: { tab: Tab; onTab: (tab: Tab) => void; r
 
 function SongRows({
   songs,
+  queue,
   selected,
   onSelect,
 }: {
   songs: Song[];
+  queue: QueueEntries;
   selected: string | null;
   onSelect: (song: Song) => void;
 }) {
   return (
     <ul>
       {songs.map((song) => {
-        const status = statusOf(song);
+        const status = statusOf(song, queue);
         return (
           <li key={song.file_hash}>
             <button
@@ -182,7 +265,9 @@ function SongRows({
               onClick={() => onSelect(song)}
             >
               <span className="title">{song.title}</span>
-              <span className="artist">{song.artist}</span>
+              <span className="artist">
+                {[song.artist, song.album].filter((part) => part !== '').join(' · ')}
+              </span>
               <span className={`badge ${status.tone}`}>{status.label}</span>
             </button>
           </li>

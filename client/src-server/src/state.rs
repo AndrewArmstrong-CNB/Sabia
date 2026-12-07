@@ -11,6 +11,7 @@ use uuid::Uuid;
 use crate::auth::{Auth, AuthConfig};
 use crate::events::EventBus;
 use crate::jukebox::JukeboxStore;
+use crate::flags::FlagStore;
 use crate::requests::RequestHub;
 use crate::tv::TvRegistry;
 
@@ -48,6 +49,7 @@ pub struct AppState {
     pub(crate) jukebox: Arc<JukeboxStore>,
     pub(crate) tvs: Arc<TvRegistry>,
     pub(crate) requests: Arc<RequestHub>,
+    pub(crate) flags: Arc<FlagStore>,
     address: RemoteAddress,
     auth: Option<Arc<Auth>>,
     pub data_path_pinned: bool,
@@ -71,6 +73,11 @@ impl AppState {
                 app_core::AppConfig::load()
                     .effective_data_path()
                     .join("requests.json"),
+            )),
+            flags: Arc::new(FlagStore::load(
+                app_core::AppConfig::load()
+                    .effective_data_path()
+                    .join("song-flags.json"),
             )),
             address,
             auth: None,

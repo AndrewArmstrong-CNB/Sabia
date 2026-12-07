@@ -24,6 +24,7 @@ import { usePlaybackTranscript } from '@/features/playback/hooks/use-playback-tr
 import { usePlaybackTransportActions } from '@/features/playback/providers/playback-transport-context';
 import { INTRO_SKIP_LEAD_SEC } from '@/features/playback/utils/transcript-segments';
 import type { Segment } from '@/types/Transcript';
+import { homePath } from '@/features/screen/screen-mode';
 
 export type PlaybackTranscriptState = {
   segments: Segment[];
@@ -61,7 +62,7 @@ export function PlaybackTranscriptProvider({
   useEffect(() => {
     if (error !== null) {
       toast.error(error);
-      void navigate('/', { replace: true });
+      void navigate(homePath(), { replace: true });
     }
   }, [error, navigate]);
 

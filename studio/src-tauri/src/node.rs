@@ -84,7 +84,7 @@ fn unreachable_server(_: ureq::Error) -> String {
     "Não foi possível falar com o servidor".to_string()
 }
 
-async fn blocking<T: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(work)
@@ -281,6 +281,12 @@ fn upload(
     request_id: Option<&str>,
     name: &str,
 ) -> Result<(), String> {
+    // Without a separated voice the server has nothing to score singing against but the full mix.
+    if !app_core::song_has_separated_voice(file_hash).map_err(|error| error.to_string())? {
+        return Err(
+            "Esta música não tem a voz separada, então não teria pontuação no servidor. Use \"Separar áudio\" antes de enviar".into(),
+        );
+    }
     let bundle = app_core::export_song_nge(file_hash, temp).map_err(|error| error.to_string())?;
     let mut file = File::open(bundle).map_err(|error| error.to_string())?;
     let url = match request_id {

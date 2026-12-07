@@ -17,6 +17,8 @@ import { LyricsDisplay } from '@/features/playback/components/lyrics-display';
 import { PauseOverlay } from '@/features/playback/components/pause-overlay';
 import { PitchGraph } from '@/features/playback/components/pitch-graph';
 import { PlaybackHud } from '@/features/playback/components/playback-hud';
+import { ScreenHud } from '@/features/screen/screen-hud';
+import { isScreenMode } from '@/features/screen/screen-mode';
 import { StartOverlays } from '@/features/playback/components/start-overlays';
 import {
   isPitchGuideTheme,
@@ -115,6 +117,7 @@ function PlaybackLayout({
     pitchGraphScale,
     lyricsRomanizationMode,
   } = displaySettings(config);
+  const screen = isScreenMode();
   const hudPosition = lyricsVerticalPosition === 'top' ? 'bottom' : 'top';
 
   const result = usePlaybackResult(song, queuePlayback, players ?? []);
@@ -253,7 +256,16 @@ function PlaybackLayout({
   return (
     <div className="fixed inset-0 overflow-hidden bg-black" style={{ contain: 'strict' }}>
       <Background />
-      <PlaybackHud title={song.title} artist={song.artist} config={config} position={hudPosition} />
+      {screen ? (
+        <ScreenHud title={song.title} artist={song.artist} />
+      ) : (
+        <PlaybackHud
+          title={song.title}
+          artist={song.artist}
+          config={config}
+          position={hudPosition}
+        />
+      )}
       {!isPitchGuideTheme(theme) && (
         <PitchGraph series={mic.series} position={hudPosition} scale={pitchGraphScale} />
       )}

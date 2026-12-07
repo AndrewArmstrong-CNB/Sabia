@@ -13,6 +13,24 @@ below.
 
 ## [Unreleased]
 
+### Changes
+
+- Anyone signed in can report a problem with a song (wrong lyrics, lyrics out of time, bad audio, wrong title, artist or cover) from its details; administrators see every report on the song, can mark it resolved or dismiss it, and can delete a song for good, which removes its file, its processed data and its library entry. Reports are kept in `song-flags.json` in the data folder. Administrators also get a "Flagged songs" list in the profile menu, with the number of open reports, where every report can be resolved or dismissed and its song deleted.
+- A separate screen for the TV: "Open screen" in the profile menu opens a window to drag onto the TV or projector. It shows a QR code to join and what plays next, starts the queue by itself when someone picks songs from a phone, and plays each song with only the lyrics, the pitch graph, the title and the stars, going back to the waiting screen when the song ends. Press F for full screen.
+- You can choose which sound output plays the music, in Settings of the web app and in Sabiá Studio (a TV over HDMI, a mixer, ...). The choice is kept per browser and follows devices being plugged in or out.
+- Sabiá Studio's song list is organised: filters for all, unprocessed, queued, failed and ready songs with their counts, live progress on each row, and every song listed is looked up once in the music catalogue (iTunes) to fill in its names, album, genre and cover when the match is certain.
+- Sabiá Studio can fetch new songs with SpotDL: a Search tab looks songs up and downloads the one you pick into your music folder, with its details already filled in, and each server request has a "Download and process" button. SpotDL is installed from the same place as the AI components.
+- The playback volumes are now the instrumental and the guide, instead of an overall volume plus the guide: the guide volume no longer depends on the instrumental one.
+- Sabiá Studio no longer sends a song whose voice was not separated to the server, since it would have no singing score there; it asks you to use "Separar áudio" first.
+- The server now checks a song sent from Studio completely before accepting it, and shows it in the library right away instead of at the next scan.
+
+## [0.1.7] - 2026-12-04
+
+### Changes
+
+- The LRCLIB search uses its v2 API and always puts the results with word timing first. A v2 search only describes the results, so the lyrics of the closest ones (up to 8) are then fetched one by one.
+
+
 ## [0.1.6] - 2026-12-03
 
 ### Changes

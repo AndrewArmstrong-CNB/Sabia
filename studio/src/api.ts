@@ -71,7 +71,12 @@ export async function exportSong(fileHash: string, folder: string): Promise<stri
   return await invoke<string>('export_song', { fileHash, folder });
 }
 
-export async function loadSongs(search: string, skip: number, take: number) {
+export async function loadSongs(
+  search: string,
+  skip: number,
+  take: number,
+  status: string | null = null,
+) {
   const params = {
     search: search === '' ? null : search,
     filters: {
@@ -80,7 +85,7 @@ export async function loadSongs(search: string, skip: number, take: number) {
       genre: null,
       playlist: null,
       query: null,
-      status: null,
+      status,
       transcript_source: null,
       search: null,
       folder: null,

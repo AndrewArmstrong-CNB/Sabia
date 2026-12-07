@@ -1,8 +1,10 @@
 import {
   ChevronsUpDownIcon,
   CogIcon,
+  FlagIcon,
   InfoIcon,
   MicVocalIcon,
+  MonitorPlayIcon,
   TrophyIcon,
   UserIcon,
 } from 'lucide-react';
@@ -12,6 +14,8 @@ import { useNavigate } from 'react-router';
 import { useDialog } from '@/features/menu/hooks/use-dialog';
 import { useNavInput } from '@/features/menu/hooks/use-nav-input';
 import { useMenuFocus } from '@/features/menu/providers/menu-focus-context';
+import { openScreenWindow } from '@/features/screen/screen-mode';
+import { useSongFlags } from '@/features/song-flags/use-song-flags';
 import { useCurrentProfile } from '@/features/profiles/hooks/use-current-profile';
 import { t } from '@/i18n';
 import { Avatar, AvatarFallback } from '@/shared/components/ui/avatar';
@@ -52,6 +56,8 @@ export const Actions = ({ registerCallback, focusedSidebarIndex }: ActionsProps)
   const navigate = useNavigate();
   const profile = useCurrentProfile();
   const { focus, actionsRef } = useMenuFocus();
+  const { data: flagData } = useSongFlags();
+  const openFlags = flagData?.flags.filter((flag) => flag.status === 'open').length ?? 0;
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const isMobile = useIsMobile();
@@ -177,10 +183,23 @@ export const Actions = ({ registerCallback, focusedSidebarIndex }: ActionsProps)
                 <CogIcon />
                 {t('common.settings')}
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={openScreenWindow}>
+                <MonitorPlayIcon />
+                {t('screen.open')}
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setMode('song-requests')}>
                 <MicVocalIcon />
                 {t('requests.title')}
               </DropdownMenuItem>
+              {flagData?.admin === true && (
+                <DropdownMenuItem onClick={() => setMode('flagged-songs')}>
+                  <FlagIcon />
+                  {t('songFlags.flaggedTitle')}
+                  {openFlags > 0 && (
+                    <span className="ml-auto text-xs text-muted-foreground">{openFlags}</span>
+                  )}
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onClick={() => setMode('about')}>
                 <InfoIcon />
                 {t('menu.sidebar.actions.about')}

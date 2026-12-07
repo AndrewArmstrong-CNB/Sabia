@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod node;
+mod spotdl;
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
@@ -137,7 +138,10 @@ fn main() {
             node::server_disconnect,
             node::node_call,
             node::import_request_audio,
-            node::send_song
+            node::send_song,
+            spotdl::spotdl_status,
+            spotdl::spotdl_install,
+            spotdl::spotdl_download
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Sabiá Studio");

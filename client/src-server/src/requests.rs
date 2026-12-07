@@ -217,7 +217,7 @@ impl RequestHub {
     }
 }
 
-fn is_admin(state: &AppState, session: Option<&SessionUser>) -> bool {
+pub(crate) fn is_admin(state: &AppState, session: Option<&SessionUser>) -> bool {
     match (state.auth(), session) {
         (None, _) => true,
         (Some(auth), Some(session)) => session.phone.is_none() && auth.is_admin(session.user),
@@ -225,7 +225,7 @@ fn is_admin(state: &AppState, session: Option<&SessionUser>) -> bool {
     }
 }
 
-fn requester(state: &AppState, session: Option<&SessionUser>) -> String {
+pub(crate) fn requester(state: &AppState, session: Option<&SessionUser>) -> String {
     state
         .auth()
         .zip(session)
@@ -632,9 +632,15 @@ async fn receive_bundle(body: Body, hint: &str) -> Result<String, Fail> {
     let valid = match stored {
         Ok(()) => {
             let check = temp.clone();
-            tokio::task::spawn_blocking(move || app_core::nge_format::NgeFile::open(&check).is_ok())
-                .await
-                .unwrap_or(false)
+            // The whole bundle is checked (entries, hashes, stored without compression), so a
+            // broken upload is refused now instead of failing when the library indexes it.
+            tokio::task::spawn_blocking(move || {
+                app_core::nge_format::NgeFile::open(&check)
+                    .and_then(|bundle| bundle.validate())
+                    .is_ok()
+            })
+            .await
+            .unwrap_or(false)
         }
         Err(response) => {
             let _ = tokio::fs::remove_file(&temp).await;
@@ -657,6 +663,8 @@ async fn receive_bundle(body: Body, hint: &str) -> Result<String, Fail> {
     tokio::fs::rename(&temp, &target)
         .await
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "cannot store the song"))?;
+    // So the song shows up in the library right away instead of at the next scan.
+    app_core::start_scan();
     Ok(target
         .strip_prefix(&folder)
         .unwrap_or(&target)

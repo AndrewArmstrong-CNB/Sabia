@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route } from 'react-router';
 
 import { loadInterfaceLanguage } from '@/bridge/remote-control';
 import { LibraryPage } from '@/features/library/library-page';
+import { ScreenBeacon } from '@/features/screen/screen-beacon';
 import { MenuLayout } from '@/features/menu/menu';
 import { MenuFocusProvider } from '@/features/menu/providers/menu-focus-context';
 import { RemoteQueuePage } from '@/features/remote/remote-queue';
@@ -21,6 +22,9 @@ import { ThemeProvider } from './providers/theme-context';
 const Playback = lazy(() =>
   import('@/features/playback/playback').then((module) => ({ default: module.Playback })),
 );
+const ScreenPage = lazy(() =>
+  import('@/features/screen/screen-page').then((module) => ({ default: module.ScreenPage })),
+);
 const SettingsPage = lazy(() =>
   import('@/features/settings/settings').then((module) => ({ default: module.SettingsPage })),
 );
@@ -35,6 +39,7 @@ const isRemoteQueue = (): boolean => window.location.pathname.replace(/\/+$/, ''
 const InnerWrapper = () => (
   <>
     <MenuFocusProvider>
+      <ScreenBeacon />
       <BrowserRouter>
         <Suspense fallback={null}>
           <Routes>
@@ -43,6 +48,7 @@ const InnerWrapper = () => (
               <Route path="settings" element={<SettingsPage />} />
             </Route>
             <Route path="/playback" element={<Playback />} />
+            <Route path="/screen" element={<ScreenPage />} />
           </Routes>
         </Suspense>
       </BrowserRouter>

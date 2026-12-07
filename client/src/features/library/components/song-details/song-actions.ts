@@ -1,4 +1,4 @@
-import { ImageIcon, PackageIcon, ScrollTextIcon } from 'lucide-react';
+import { FlagIcon, ImageIcon, PackageIcon, ScrollTextIcon, Trash2Icon } from 'lucide-react';
 
 import { t } from '@/i18n';
 import type { Song } from '@/types/Song';
@@ -10,6 +10,9 @@ type BuildActionGroupsParams = {
   onEditMetadata: () => void;
   onExport: () => void;
   onViewLyrics: () => void;
+  onFlag: () => void;
+  /** Only given to administrators. */
+  onDelete?: () => void;
   refreshMetadata: (fileHash: string) => Promise<boolean | undefined>;
   run: (
     message: string,
@@ -23,6 +26,8 @@ export function buildActionGroups({
   onEditMetadata,
   onExport,
   onViewLyrics,
+  onFlag,
+  onDelete,
   refreshMetadata,
   run,
 }: BuildActionGroupsParams): ActionItemProps[][] {
@@ -71,6 +76,27 @@ export function buildActionGroups({
         title: 'library.songDetails.songActions.exportNge',
         description: 'library.songDetails.songActions.createASingleFileBundleDescription',
         onClick: onExport,
+      },
+    ]);
+  }
+
+  groups.push([
+    {
+      icon: FlagIcon,
+      title: 'songFlags.action.report',
+      description: 'songFlags.action.reportDescription',
+      onClick: onFlag,
+    },
+  ]);
+
+  if (onDelete !== undefined) {
+    groups.push([
+      {
+        icon: Trash2Icon,
+        title: 'songFlags.action.delete',
+        description: 'songFlags.action.deleteDescription',
+        onClick: onDelete,
+        destructive: true,
       },
     ]);
   }

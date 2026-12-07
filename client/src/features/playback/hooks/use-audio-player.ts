@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { PlaybackAdapter } from '@/bridge/playback';
 import { playbackAdapter } from '@/bridge/playback';
+import { followOutput } from '@/shared/audio-output';
 import { t } from '@/i18n';
 
 export type TimeSubscriber = (time: number) => void;
@@ -204,6 +205,7 @@ export function useAudioPlayer(
 
     const ctx = new AudioContext();
     ctxRef.current = ctx;
+    const stopFollowingOutput = followOutput(ctx);
 
     const masterGainNode = ctx.createGain();
     masterGainNode.gain.value = Math.max(0, Math.min(1, initialMasterVolume));
@@ -212,7 +214,8 @@ export function useAudioPlayer(
 
     const gainNode = ctx.createGain();
     gainNode.gain.value = Math.max(0, Math.min(1, initialGuideVolume));
-    gainNode.connect(masterGainNode);
+    // The guide has its own volume and is not scaled by the instrumental one.
+    gainNode.connect(ctx.destination);
     vocalsGainRef.current = gainNode;
 
     const isCancelled = () => cancelled || cancelledRef.current;
@@ -316,6 +319,7 @@ export function useAudioPlayer(
       vocalsBufRef.current = null;
       vocalsGainRef.current = null;
       masterGainRef.current = null;
+      stopFollowingOutput();
       void ctx.close();
       ctxRef.current = null;
     };

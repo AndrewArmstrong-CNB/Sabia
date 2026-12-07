@@ -10,6 +10,7 @@ export type DialogMode =
   | 'leaderboards'
   | 'about'
   | 'song-requests'
+  | 'flagged-songs'
   | 'clear-playback-queue'
   | 'folder-source-confirm'
   | 'jellyfin-connect'
@@ -17,6 +18,8 @@ export type DialogMode =
   | 'plex-connect'
   | { mode: 'edit-metadata'; song: Song }
   | { mode: 'view-lyrics'; song: Song }
+  | { mode: 'flag-song'; song: Song }
+  | { mode: 'delete-song'; song: Song }
   | { mode: 'song-leaderboard'; song: Song }
   | { mode: 'clear-cache'; target: ClearCacheTarget }
   | null;

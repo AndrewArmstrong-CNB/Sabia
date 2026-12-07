@@ -35,6 +35,7 @@ import { useSettingsNavigation } from '@/features/settings/hooks/use-settings-na
 import { LANGUAGE_OPTIONS, t, useTranslation } from '@/i18n';
 import { Button } from '@/shared/components/ui/button';
 import { ButtonGroup } from '@/shared/components/ui/button-group';
+import { AudioOutputField } from '@/features/settings/components/audio-output-field';
 import { Field, FieldGroup } from '@/shared/components/ui/field';
 import { Label } from '@/shared/components/ui/label';
 import { Slider } from '@/shared/components/ui/slider';
@@ -381,6 +382,8 @@ export const SettingsPage = () => {
                     className={getFocusClassName(NAV.playback.masterVolume)}
                   />
                 </Field>
+
+                <AudioOutputField />
 
                 <QueueCountdownField
                   value={queueCountdown}

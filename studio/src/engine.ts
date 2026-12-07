@@ -1,3 +1,5 @@
+import { followOutput } from './audio-output';
+
 export type Track = {
   name: string;
   buffer: AudioBuffer;
@@ -8,6 +10,8 @@ export type Track = {
 /** Plays decoded stems on one shared clock so lyrics and timeline follow the audio, never the other way round. */
 export class Engine {
   readonly context = new AudioContext();
+  /** Keeps the sound on the output chosen in the settings. */
+  readonly stopFollowingOutput = followOutput(this.context);
   readonly tracks: Track[] = [];
   private offset = 0;
   private startedAt = 0;
@@ -78,6 +82,7 @@ export class Engine {
 
   dispose(): void {
     this.stopSources();
+    this.stopFollowingOutput();
     void this.context.close();
   }
 

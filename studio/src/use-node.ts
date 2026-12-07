@@ -12,6 +12,7 @@ import {
   stepRequest,
   type SongRequest,
 } from './server';
+import { downloadWithSpotdl } from './spotdl';
 import { songSchema, type Song } from './types';
 
 const POLL_MS = 15_000;
@@ -72,9 +73,14 @@ async function produce(
   request: SongRequest,
   source: string,
   say: (message: string) => void,
+  /** The audio is already in the request's folder (it was downloaded there). */
+  placed = false,
 ): Promise<void> {
-  say('Copiando o áudio');
-  const copied = await importRequestAudio(request.id, source);
+  let copied = source;
+  if (!placed) {
+    say('Copiando o áudio');
+    copied = await importRequestAudio(request.id, source);
+  }
   say('Adicionando à biblioteca');
   const song = await waitForSong(copied, request.id);
   await describe(song, request);
@@ -96,6 +102,8 @@ export type Node = {
   error: string;
   refresh: () => Promise<void>;
   fulfil: (request: SongRequest) => Promise<void>;
+  /** Downloads the audio with SpotDL instead of asking for a file, then makes the song. */
+  fulfilDownloading: (request: SongRequest) => Promise<void>;
 };
 
 /** This Studio as a node: while it is open it tells the server so, lists the requests and makes the ones the operator takes. */
@@ -133,8 +141,8 @@ export function useNode(): Node {
     };
   }, [refresh]);
 
-  const fulfil = useCallback(
-    async (request: SongRequest) => {
+  const make = useCallback(
+    async (request: SongRequest, download: boolean) => {
       if (busyRef.current !== null) {
         return;
       }
@@ -147,6 +155,12 @@ export function useNode(): Node {
       try {
         if (request.status === 'approved') {
           await stepRequest(request.id, 'claim');
+        }
+        if (download) {
+          say('Baixando com o SpotDL');
+          const file = await downloadWithSpotdl(`${request.artist} - ${request.title}`, request.id);
+          await produce(request, file, say, true);
+          return;
         }
         const source = await pickAudio(`Áudio de ${request.artist} — ${request.title}`);
         if (source === null) {
@@ -167,5 +181,8 @@ export function useNode(): Node {
     [refresh],
   );
 
-  return { link, requests, busy, note, error, refresh, fulfil };
+  const fulfil = useCallback((request: SongRequest) => make(request, false), [make]);
+  const fulfilDownloading = useCallback((request: SongRequest) => make(request, true), [make]);
+
+  return { link, requests, busy, note, error, refresh, fulfil, fulfilDownloading };
 }

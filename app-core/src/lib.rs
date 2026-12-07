@@ -24,6 +24,7 @@ mod song_edit;
 mod song_export;
 mod source;
 mod usdx;
+mod spotdl;
 mod vendor;
 mod vendor_scripts;
 
@@ -73,7 +74,9 @@ pub use remote_control::{RemoteInfo, lan_ip};
 pub use scanner::{CacheReconcileSummary, reconcile_cache, start_scan};
 pub use song::{Song, SongOrigin};
 pub use song_edit::{CoverEdit, SongMetadataEdit, update_song_metadata};
-pub use song_export::{export_song_nge, exports_dir};
+pub use song_export::{
+    delete_song, export_song_nge, exports_dir, find_song, song_has_separated_voice,
+};
 pub use source::{
     JellyfinAuth, JellyfinSource, MediaSource, NavidromeAuth, NavidromeSource, PlexAuth,
     PlexSource, SourceKind, active_source,
@@ -91,6 +94,7 @@ pub use source::{
         ping_current as plex_ping_current, poll_pin as plex_poll_pin,
     },
 };
+pub use spotdl::{download_track, install_spotdl, spotdl_installed};
 pub use vendor::{
     SetupFolders, SetupProgress, SetupStep, accelerator, clear_vendor_dir, is_ready, mark_ready,
     refresh_analyzer_scripts_if_ready, resolve_data_path_input, run_vendor_setup, step_create_venv,

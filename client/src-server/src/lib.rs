@@ -3,6 +3,7 @@ mod backgrounds;
 mod bootstrap;
 mod commands;
 mod events;
+mod flags;
 mod jukebox;
 mod media;
 mod remote;
@@ -44,6 +45,12 @@ pub fn router(state: AppState) -> Router {
             get(requests::nodes).post(requests::mint_token),
         )
         .route("/api/nodes/:id", axum::routing::delete(requests::revoke))
+        .route("/api/song-flags", get(flags::list).post(flags::create))
+        .route("/api/song-flags/:id/:action", post(flags::close))
+        .route(
+            "/api/songs/:hash",
+            axum::routing::delete(flags::delete_song),
+        )
         .route("/api/tv", get(tv::handle_list))
         .route("/api/tv/heartbeat", post(tv::handle_heartbeat))
         .route("/ws", any(ws::handle_upgrade));
