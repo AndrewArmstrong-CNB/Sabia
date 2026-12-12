@@ -226,6 +226,9 @@ pub struct AppConfig {
     pub playback_mode: Option<String>,
     pub dark_mode: Option<bool>,
     pub mic_active: Option<bool>,
+    /// The microphone is switched off for good: nothing listens, whatever the player asks.
+    #[serde(default)]
+    pub mic_disabled: Option<bool>,
     /// `serde(alias = "mic_mirroring")` keeps configs written by builds that
     /// called this feature "mic mirroring" loading without a manual migration;
     /// the next `save` rewrites them under the new name.
@@ -311,6 +314,7 @@ impl Default for AppConfig {
             playback_mode: None,
             dark_mode: None,
             mic_active: None,
+            mic_disabled: None,
             mic_monitoring: None,
             mic_monitor_gain: None,
             mic_latency_compensation_sec: None,

@@ -19,6 +19,7 @@ const DEFAULT_MIC_ID = '__default__';
 
 type MicrophoneSettingsProps = {
   savedMicId: string | null;
+  micDisabled: boolean;
   combineMultiChannel: boolean;
   monitorGain: number;
   latencySec: number;
@@ -84,8 +85,16 @@ const useLegacyMicrophoneMigration = (
   }, [devices, mutate, preferred]);
 };
 
+/** Whether the microphone is switched off, following the saved setting until it is toggled here. */
+const useMicSwitch = (saved: boolean): [boolean, (off: boolean) => void] => {
+  const [chosen, setChosen] = useState<boolean | undefined>(undefined);
+
+  return [chosen ?? saved, setChosen];
+};
+
 export function MicrophoneSettings({
   savedMicId,
+  micDisabled,
   combineMultiChannel,
   monitorGain,
   latencySec,
@@ -109,7 +118,8 @@ export function MicrophoneSettings({
     [micDevices, preferredMic],
   );
   const monitorGainPct = Math.round(monitorGain * 100);
-  const controlsDisabled = micTestBusy || latencyMeasuring;
+  const [disabled, setMicOff] = useMicSwitch(micDisabled);
+  const controlsDisabled = micTestBusy || latencyMeasuring || disabled;
 
   useLegacyMicrophoneMigration(preferredMic, micDevices, mutate);
   useEffect(() => {
@@ -119,12 +129,29 @@ export function MicrophoneSettings({
   return (
     <>
       <Field>
+        <Label className="gap-2 font-normal">
+          <Checkbox
+            checked={!disabled}
+            className={getFocusClassName(NAV.general.microphone, 2)}
+            onCheckedChange={(checked) => {
+              const off = checked !== true;
+              setMicOff(off);
+              mutate({ mic_disabled: off });
+            }}
+          />
+          {t('settings.microphoneSettings.enabled')}
+        </Label>
+        <Hint>{t('settings.microphoneSettings.enabledDescription')}</Hint>
+      </Field>
+
+      <Field>
         <Label>{t('settings.microphoneSettings.microphone')}</Label>
         {hasMultiChannelInput ? (
           <Label className="gap-1.5 text-xs/relaxed font-normal text-muted-foreground">
             <Checkbox
               checked={combineMultiChannel}
               className={getFocusClassName(NAV.general.microphone, 0)}
+              disabled={disabled}
               onCheckedChange={(checked) => mutate({ combine_multi_channel: checked === true })}
             />
             {t('settings.microphoneSettings.combineMultiChannel')}
@@ -161,13 +188,14 @@ export function MicrophoneSettings({
           value={[monitorGainPct]}
           onValueChange={([pct]) => onMonitorGainChange(pct / 100)}
           className={getFocusClassName(NAV.general.micMonitorGain)}
+          disabled={disabled}
         />
       </Field>
 
       <MicLatencyField
         selectedMicId={preferredMic}
         latencySec={latencySec}
-        disabled={micTestBusy}
+        disabled={micTestBusy || disabled}
         sliderClassName={getFocusClassName(NAV.general.micLatency, 0)}
         buttonClassName={getFocusClassName(NAV.general.micLatency, 1)}
         onMeasuringChange={setLatencyMeasuring}
@@ -176,7 +204,7 @@ export function MicrophoneSettings({
 
       <MicTestField
         selectedMicId={preferredMic}
-        disabled={latencyMeasuring}
+        disabled={latencyMeasuring || disabled}
         startButtonClassName={getFocusClassName(NAV.general.micTest, 0)}
         playButtonClassName={getFocusClassName(NAV.general.micTest, 1)}
         onBusyChange={setMicTestBusy}

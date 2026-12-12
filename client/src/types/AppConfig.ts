@@ -16,7 +16,7 @@ last_folder: string | null, library_source: LibrarySource | null, last_theme: nu
 /**
  * Seconds of countdown before a queued song starts; `None` uses the default.
  */
-queue_countdown_sec: number | null, fullscreen: boolean | null, playback_mode: string | null, dark_mode: boolean | null, mic_active: boolean | null, 
+queue_countdown_sec: number | null, fullscreen: boolean | null, playback_mode: string | null, dark_mode: boolean | null, mic_active: boolean | null, mic_disabled: boolean | null, 
 /**
  * `serde(alias = "mic_mirroring")` keeps configs written by builds that
  * called this feature "mic mirroring" loading without a manual migration;

@@ -150,12 +150,21 @@ function playerAt(players: readonly MicPlayerConfig[], index: number): MicPlayer
   };
 }
 
-function captureSettings(
-  multiplayer: boolean,
-  playbackActive: boolean,
-  micUserEnabled: boolean,
-  micMonitorUserEnabled: boolean,
-): CaptureSettings {
+const MIC_OFF: CaptureSettings = { captureEnabled: false, pitchEnabled: false, emitAudio: false };
+
+type CaptureInput = {
+  micDisabled: boolean;
+  multiplayer: boolean;
+  playbackActive: boolean;
+  micUserEnabled: boolean;
+  micMonitorUserEnabled: boolean;
+};
+
+function captureSettings(input: CaptureInput): CaptureSettings {
+  const { micDisabled, multiplayer, playbackActive, micUserEnabled, micMonitorUserEnabled } = input;
+  if (micDisabled) {
+    return MIC_OFF;
+  }
   if (multiplayer) {
     return {
       captureEnabled: playbackActive || micMonitorUserEnabled,
@@ -170,6 +179,8 @@ function captureSettings(
     emitAudio: playbackActive && micMonitorUserEnabled,
   };
 }
+
+const isMicDisabled = (config: AppConfig | null): boolean => config?.mic_disabled === true;
 
 function usePlayerMic({
   player,
@@ -294,12 +305,14 @@ export function PlaybackMicProvider({ config, players, children }: PlaybackMicPr
   );
   const [selectedMicId, setSelectedMicId] = useState<string | null>(config?.preferred_mic ?? null);
   const micDevices = useMicDevices(undefined, combineMultiChannel(config, multiplayer));
-  const settings = captureSettings(
+  const micDisabled = isMicDisabled(config);
+  const settings = captureSettings({
+    micDisabled,
     multiplayer,
-    isReady && isPlaying && !paused,
+    playbackActive: isReady && isPlaying && !paused,
     micUserEnabled,
     micMonitorUserEnabled,
-  );
+  });
   const source = useMemo<PitchScoringSource>(
     () => ({ isReady, duration, getReferenceBuffer: getScoringBuffer, subscribe }),
     [duration, getScoringBuffer, isReady, subscribe],
@@ -347,7 +360,7 @@ export function PlaybackMicProvider({ config, players, children }: PlaybackMicPr
   }, [multiplayer, namedPlayers]);
 
   const handleToggleMic = useCallback(() => {
-    if (multiplayer) {
+    if (multiplayer || micDisabled) {
       return;
     }
     setMicUserEnabled((previous) => {
@@ -360,7 +373,7 @@ export function PlaybackMicProvider({ config, players, children }: PlaybackMicPr
       }
       return next;
     });
-  }, [micMonitorUserEnabled, multiplayer, persistConfig]);
+  }, [micDisabled, micMonitorUserEnabled, multiplayer, persistConfig]);
 
   const selectMic = useCallback(
     (deviceId: string) => {
@@ -383,6 +396,9 @@ export function PlaybackMicProvider({ config, players, children }: PlaybackMicPr
   }, [micDevices, multiplayer, selectMic, selectedMicId]);
 
   const handleToggleMicMonitor = useCallback(() => {
+    if (micDisabled) {
+      return;
+    }
     setMicMonitorUserEnabled((previous) => {
       const next = !previous;
       persistConfig({ mic_monitoring: next });
@@ -392,7 +408,7 @@ export function PlaybackMicProvider({ config, players, children }: PlaybackMicPr
       }
       return next;
     });
-  }, [micUserEnabled, multiplayer, persistConfig]);
+  }, [micDisabled, micUserEnabled, multiplayer, persistConfig]);
 
   const stateValue = useMemo(
     () =>

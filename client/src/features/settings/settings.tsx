@@ -6,6 +6,7 @@ import { openUrl } from '@/bridge/opener';
 import { AccountSettings } from '@/features/auth/account-settings';
 import { clampPlaybackScale, DEFAULT_PLAYBACK_SCALE } from '@/features/playback/lib/display-scale';
 import { normalizeLyricsStyle } from '@/features/playback/lib/lyrics-style';
+import { AudioOutputField } from '@/features/settings/components/audio-output-field';
 import { BackgroundSettings } from '@/features/settings/components/background-settings';
 import {
   DEFAULTS,
@@ -35,7 +36,6 @@ import { useSettingsNavigation } from '@/features/settings/hooks/use-settings-na
 import { LANGUAGE_OPTIONS, t, useTranslation } from '@/i18n';
 import { Button } from '@/shared/components/ui/button';
 import { ButtonGroup } from '@/shared/components/ui/button-group';
-import { AudioOutputField } from '@/features/settings/components/audio-output-field';
 import { Field, FieldGroup } from '@/shared/components/ui/field';
 import { Label } from '@/shared/components/ui/label';
 import { Slider } from '@/shared/components/ui/slider';
@@ -54,6 +54,7 @@ const generalSettings = (config: AppConfig | undefined) => {
     return {
       fullscreen: undefined,
       preferredMic: null,
+      micDisabled: false,
       combineMultiChannel: true,
       micMonitorGain: DEFAULTS.mic_monitor_gain,
       micLatency: DEFAULTS.mic_latency_compensation_sec,
@@ -63,6 +64,7 @@ const generalSettings = (config: AppConfig | undefined) => {
   return {
     fullscreen: config.fullscreen,
     preferredMic: config.preferred_mic,
+    micDisabled: config.mic_disabled ?? false,
     combineMultiChannel: config.combine_multi_channel ?? true,
     micMonitorGain: config.mic_monitor_gain ?? DEFAULTS.mic_monitor_gain,
     micLatency: config.mic_latency_compensation_sec ?? DEFAULTS.mic_latency_compensation_sec,
@@ -322,6 +324,7 @@ export const SettingsPage = () => {
 
               <MicrophoneSettings
                 savedMicId={general.preferredMic}
+                micDisabled={general.micDisabled}
                 combineMultiChannel={general.combineMultiChannel}
                 monitorGain={micMonitorGain}
                 latencySec={micLatencySec}

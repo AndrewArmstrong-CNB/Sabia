@@ -144,6 +144,7 @@ export const appConfigSchema: z.ZodType<AppConfig> = z.object({
   playback_mode: nullableString,
   dark_mode: nullableBoolean,
   mic_active: nullableBoolean,
+  mic_disabled: nullableBoolean,
   mic_monitoring: nullableBoolean,
   mic_monitor_gain: nullableNumber,
   mic_latency_compensation_sec: nullableNumber,
