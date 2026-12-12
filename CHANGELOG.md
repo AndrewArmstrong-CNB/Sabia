@@ -13,11 +13,25 @@ below.
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-12-12
+
+### Changes
+
+- Sabiá Studio: a Playlist tab reads a Spotify playlist or album with SpotDL, flags the songs the server already has, and downloads the ones picked one after the other, optionally queueing them for processing.
+- Sabiá Studio: requests and songs the server already has are flagged ("Already on the server"), using the server's new song list.
+- Sabiá Studio: the tabs of the song list wrap instead of leaving the sidebar.
+
+## [0.1.8] - 2026-12-12
+
 ### Features
 
 - Server: administrators get a select mode in the song list (checkbox on every song in the table and card views, select all, clear) with a bulk delete.
 - Server: administrators make playlists for everyone (sidebar menu > Playlists, or "Add to playlist" in select mode); they show up in the library, the remote's Discover and the tvOS home, and survive rescans.
 - Lyrics: backing vocal lines (marked as backing in Studio, written in parentheses or tagged `bg:` in LRC) are shown on a line of their own above the lead line in the web player, the TV and Studio's preview, instead of in the sequence of lead lines. `bg:` and parenthesised LRC lines are recognised on import; the second singer of a duet keeps its own colours and travels in the `.nge`.
+- Server: song requests by invite. An administrator creates lists with a name and an invite code (Requests > Invite lists); guests open `/pedir`, type the code, pick or create a profile that is only a name, search the iTunes catalogue and ask for songs. Songs the server already has, or that were already asked for, are flagged before asking. The requests reach Sabiá Studio through the usual queue, straight away or after an administrator approves them.
+- Server: `GET /api/node/songs` lists the songs the server can already play, for Sabiá Studio.
+- Settings: the microphone can be turned off for good; nothing listens to it, in single or multiplayer.
+
 ## [0.1.10] - 2026-12-07
 
 ### Changes
