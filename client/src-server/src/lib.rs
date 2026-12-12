@@ -53,6 +53,15 @@ pub fn router(state: AppState) -> Router {
             axum::routing::delete(flags::delete_song),
         )
         .route(
+            "/api/wish-lists",
+            get(requests::wishes::list_all).post(requests::wishes::create_list),
+        )
+        .route(
+            "/api/wish-lists/:id",
+            axum::routing::put(requests::wishes::edit_list)
+                .delete(requests::wishes::delete_list),
+        )
+        .route(
             "/api/playlists",
             get(playlists::list).post(playlists::create),
         )
@@ -77,14 +86,28 @@ pub fn router(state: AppState) -> Router {
         )
         .route(
             "/api/node/songs",
-            post(requests::node_upload).layer(DefaultBodyLimit::disable()),
+            get(requests::node_songs)
+                .post(requests::node_upload)
+                .layer(DefaultBodyLimit::disable()),
         )
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             requests::require_node,
         ));
 
-    let app = auth_routes(protect(protected, &state), &state).merge(node);
+    // What guests of an invite list use: no account, only the list's code.
+    let wishes = Router::new()
+        .route("/pedir", get(requests::wishes::page))
+        .route("/pedir/", get(requests::wishes::page))
+        .route("/api/wish/join", post(requests::wishes::join))
+        .route("/api/wish/profile", post(requests::wishes::profile))
+        .route("/api/wish/search", post(requests::wishes::search))
+        .route("/api/wish/request", post(requests::wishes::ask))
+        .route("/api/wish/mine", post(requests::wishes::mine));
+
+    let app = auth_routes(protect(protected, &state), &state)
+        .merge(node)
+        .merge(wishes);
 
     app.fallback_service(static_files::service())
         .with_state(state)

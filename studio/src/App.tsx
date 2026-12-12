@@ -33,6 +33,11 @@ export function App() {
           key={`${song.file_hash}-${version}`}
           song={song}
           connected={node.link !== null}
+          onServer={node.onServer({
+            title: song.title,
+            artist: song.artist,
+            fileHash: song.file_hash,
+          })}
           onInfoSaved={(updated) => {
             setSong(updated);
             setLibrary((current) => current + 1);

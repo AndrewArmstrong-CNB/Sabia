@@ -177,6 +177,11 @@ export function RequestItem({ request, node }: { request: SongRequest; node: Nod
             .join(' · ')}
           {` · pedido por ${request.requestedBy} · ${STATUS[request.status]}`}
         </span>
+        {canMake && !mine && node.onServer(request) ? (
+          <span className="muted hint">
+            O servidor já tem esta música. Confira antes de processar de novo.
+          </span>
+        ) : null}
         {mine && node.note !== '' ? <span className="muted">{node.note}…</span> : null}
         {request.referenceUrl === null ? null : (
           <span className="muted hint">Referência: {request.referenceUrl}</span>

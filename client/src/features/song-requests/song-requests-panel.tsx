@@ -1,5 +1,6 @@
 import { CheckIcon, MonitorIcon, SearchIcon, XIcon } from 'lucide-react';
 import { useState } from 'react';
+import { toast } from 'sonner';
 
 import type { CatalogueResult, RequestStatus, SongRequest } from '@/bridge/song-requests';
 import {
@@ -9,6 +10,7 @@ import {
   useNodeTokens,
   useSongRequests,
   useStudioNodes,
+  useWishLists,
 } from '@/features/song-requests/use-song-requests';
 import { t, type TranslationKey } from '@/i18n';
 import { Badge } from '@/shared/components/ui/badge';
@@ -287,6 +289,96 @@ function NodeManager() {
   );
 }
 
+const copyInviteLink = async (invite: string) => {
+  await navigator.clipboard.writeText(`${window.location.origin}/pedir?c=${invite}`);
+  toast.success(t('requests.invites.copied'));
+};
+
+function InviteManager() {
+  const { lists, create, edit, remove } = useWishLists(true);
+  const [name, setName] = useState('');
+  const [code, setCode] = useState('');
+
+  const make = () =>
+    create.mutate(
+      { name: name.trim(), code },
+      {
+        onSuccess: () => {
+          setName('');
+          setCode('');
+        },
+      },
+    );
+
+  return (
+    <section className="flex flex-col gap-2" aria-label={t('requests.invites.title')}>
+      <h3 className="text-xs font-semibold text-muted-foreground uppercase">
+        {t('requests.invites.title')}
+      </h3>
+      <p className="text-xs text-muted-foreground">{t('requests.invites.hint')}</p>
+      {(lists.data ?? []).length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t('requests.invites.none')}</p>
+      ) : null}
+      <ul className="flex flex-col gap-2">
+        {(lists.data ?? []).map((list) => (
+          <li key={list.id} className="flex flex-col gap-1 rounded-md border p-2 text-sm">
+            <div className="flex items-center gap-2">
+              <span className="min-w-0 flex-1 truncate font-medium">{list.name}</span>
+              <code className="rounded bg-muted px-2 py-0.5 tracking-widest select-all">
+                {list.code}
+              </code>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {t('requests.invites.info', { value1: list.profiles, value2: list.requests })}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex flex-1 items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={list.autoApprove}
+                  onChange={(event) =>
+                    edit.mutate({ id: list.id, change: { autoApprove: event.target.checked } })
+                  }
+                />
+                {t('requests.invites.auto')}
+              </label>
+              <Button size="sm" variant="outline" onClick={() => void copyInviteLink(list.code)}>
+                {t('requests.invites.copyLink')}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => remove.mutate(list.id)}>
+                {t('requests.invites.delete')}
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="flex gap-2">
+        <Input
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder={t('requests.invites.namePlaceholder')}
+          aria-label={t('requests.invites.namePlaceholder')}
+          maxLength={40}
+        />
+        <Input
+          value={code}
+          onChange={(event) => setCode(event.target.value)}
+          placeholder={t('requests.invites.codePlaceholder')}
+          aria-label={t('requests.invites.codePlaceholder')}
+          maxLength={32}
+          autoComplete="off"
+          className="uppercase"
+        />
+      </div>
+      <div className="flex justify-end">
+        <Button disabled={name.trim() === '' || create.isLoading} onClick={make}>
+          {t('requests.invites.create')}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 /** Search the catalogue, ask for a song, follow the requests, and (for admins) manage Studio nodes. */
 export function SongRequestsPanel() {
   const { data } = useSongRequests();
@@ -300,6 +392,7 @@ export function SongRequestsPanel() {
         </h3>
         <RequestList />
       </section>
+      {data?.admin === true ? <InviteManager /> : null}
       {data?.admin === true ? <NodeManager /> : null}
     </div>
   );

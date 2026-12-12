@@ -12,7 +12,7 @@ use crate::auth::{Auth, AuthConfig};
 use crate::events::EventBus;
 use crate::flags::FlagStore;
 use crate::jukebox::JukeboxStore;
-use crate::requests::RequestHub;
+use crate::requests::{wishes::WishStore, RequestHub};
 use crate::tv::TvRegistry;
 
 /// Where phones can reach the queue page. Phones resolve plain IP addresses
@@ -49,6 +49,7 @@ pub struct AppState {
     pub(crate) jukebox: Arc<JukeboxStore>,
     pub(crate) tvs: Arc<TvRegistry>,
     pub(crate) requests: Arc<RequestHub>,
+    pub(crate) wishes: Arc<WishStore>,
     pub(crate) flags: Arc<FlagStore>,
     address: RemoteAddress,
     auth: Option<Arc<Auth>>,
@@ -73,6 +74,11 @@ impl AppState {
                 app_core::AppConfig::load()
                     .effective_data_path()
                     .join("requests.json"),
+            )),
+            wishes: Arc::new(WishStore::load(
+                app_core::AppConfig::load()
+                    .effective_data_path()
+                    .join("wish-lists.json"),
             )),
             flags: Arc::new(FlagStore::load(
                 app_core::AppConfig::load()

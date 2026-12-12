@@ -69,6 +69,36 @@ export async function loadRequests(): Promise<SongRequest[]> {
   return z.array(requestSchema).parse(await nodeCall('GET', '/api/node/requests'));
 }
 
+export const serverSongSchema = z.object({
+  fileHash: z.string(),
+  title: z.string(),
+  artist: z.string(),
+  album: z.string(),
+});
+
+export type ServerSong = z.infer<typeof serverSongSchema>;
+
+/** The songs the server can already play. */
+export async function loadServerSongs(): Promise<ServerSong[]> {
+  return z.array(serverSongSchema).parse(await nodeCall('GET', '/api/node/songs'));
+}
+
+const plain = (text: string): string => text.toLowerCase().replaceAll(/[^\p{L}\p{N}]/gu, '');
+
+/** Whether the server already has this song: the same audio, or the same title and artist. */
+export function isOnServer(
+  songs: readonly ServerSong[],
+  song: { title: string; artist: string; fileHash?: string },
+): boolean {
+  const title = plain(song.title);
+  const artist = plain(song.artist);
+  return songs.some(
+    (known) =>
+      (song.fileHash !== undefined && known.fileHash === song.fileHash) ||
+      (title !== '' && plain(known.title) === title && plain(known.artist) === artist),
+  );
+}
+
 export type RequestStep = 'claim' | 'progress' | 'fail' | 'release';
 
 export async function stepRequest(id: string, step: RequestStep, message?: string): Promise<void> {

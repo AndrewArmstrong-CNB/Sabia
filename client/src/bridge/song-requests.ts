@@ -108,3 +108,35 @@ export const createNodeToken = async (name: string): Promise<string> =>
 export const revokeNode = async (id: string): Promise<void> => {
   await send(`/api/nodes/${encodeURIComponent(id)}`, 'DELETE');
 };
+
+const wishListSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  code: z.string(),
+  autoApprove: z.boolean(),
+  profiles: z.number(),
+  requests: z.number(),
+});
+
+export type WishList = z.infer<typeof wishListSchema>;
+
+export const loadWishLists = async (): Promise<WishList[]> =>
+  z.array(wishListSchema).parse(await (await send('/api/wish-lists', 'GET')).json());
+
+export const createWishList = async (list: { name: string; code: string }): Promise<void> => {
+  await send('/api/wish-lists', 'POST', {
+    name: list.name,
+    code: list.code.trim() === '' ? null : list.code,
+  });
+};
+
+export const editWishList = async (
+  id: string,
+  change: { name?: string; code?: string; autoApprove?: boolean },
+): Promise<void> => {
+  await send(`/api/wish-lists/${encodeURIComponent(id)}`, 'PUT', change);
+};
+
+export const deleteWishList = async (id: string): Promise<void> => {
+  await send(`/api/wish-lists/${encodeURIComponent(id)}`, 'DELETE');
+};

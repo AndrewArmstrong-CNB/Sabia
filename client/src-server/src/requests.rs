@@ -30,6 +30,8 @@ use uuid::Uuid;
 
 use crate::{auth::SessionUser, state::AppState};
 
+pub(crate) mod wishes;
+
 const MAX_REQUESTS: usize = 1000;
 const LISTED_REQUESTS: usize = 200;
 const MAX_TEXT: usize = 200;
@@ -106,6 +108,9 @@ pub(crate) struct SongRequest {
     node_name: Option<String>,
     message: Option<String>,
     file: Option<String>,
+    /// The invite list this was asked from, if it came from one.
+    #[serde(default)]
+    list: Option<Uuid>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -258,6 +263,24 @@ pub(crate) struct NewRequest {
     reference_url: Option<String>,
 }
 
+/// Adds a request, making room by dropping the oldest finished one when the list is full.
+fn store_request(state: &AppState, request: &SongRequest) -> bool {
+    state.requests.update(|saved| {
+        if saved.requests.len() >= MAX_REQUESTS {
+            let Some(oldest) = saved
+                .requests
+                .iter()
+                .position(|request| request.status.finished())
+            else {
+                return false;
+            };
+            saved.requests.remove(oldest);
+        }
+        saved.requests.push(request.clone());
+        true
+    })
+}
+
 pub(crate) async fn list(
     State(state): State<AppState>,
     session: Option<Extension<SessionUser>>,
@@ -318,23 +341,10 @@ pub(crate) async fn create(
         node_name: None,
         message: None,
         file: None,
+        list: None,
     };
 
-    let stored = state.requests.update(|saved| {
-        if saved.requests.len() >= MAX_REQUESTS {
-            let Some(oldest) = saved
-                .requests
-                .iter()
-                .position(|request| request.status.finished())
-            else {
-                return false;
-            };
-            saved.requests.remove(oldest);
-        }
-        saved.requests.push(request.clone());
-        true
-    });
-    if stored {
+    if store_request(&state, &request) {
         Json(request).into_response()
     } else {
         refuse(StatusCode::TOO_MANY_REQUESTS, "too many open requests")
@@ -726,6 +736,53 @@ pub(crate) async fn node_complete(
             Json(json!({ "file": file })).into_response()
         }
         Err(fail) => refuse(fail.0, fail.1),
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ServerSong {
+    file_hash: String,
+    title: String,
+    artist: String,
+    album: String,
+}
+
+const SONGS_PAGE: usize = 500;
+
+/// The songs this server can already play (processed ones), so a Studio does not make or send them again.
+/// Every processed song of the library.
+fn library_songs() -> Vec<ServerSong> {
+    let mut songs = Vec::new();
+    loop {
+        let page = app_core::SongsStore::load(&app_core::LoadSongsParams {
+            search: None,
+            filters: app_core::LibraryMenuFilters {
+                status: Some("analyzed".into()),
+                ..Default::default()
+            },
+            sort: None,
+            skip: songs.len(),
+            take: SONGS_PAGE,
+        });
+        let fetched = page.processed.len();
+        songs.extend(page.processed.into_iter().map(|song| ServerSong {
+            file_hash: song.file_hash,
+            title: song.title,
+            artist: song.artist,
+            album: song.album,
+        }));
+        if fetched < SONGS_PAGE {
+            return songs;
+        }
+    }
+}
+
+/// The songs this server can already play (processed ones), so a Studio does not make or send them again.
+pub(crate) async fn node_songs() -> Response {
+    match tokio::task::spawn_blocking(library_songs).await {
+        Ok(songs) => Json(songs).into_response(),
+        Err(_) => refuse(StatusCode::INTERNAL_SERVER_ERROR, "cannot list the library"),
     }
 }
 

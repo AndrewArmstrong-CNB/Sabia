@@ -29,6 +29,7 @@ function EditorBar({
   onExportTtml,
   onImport,
   onSend,
+  onServer,
   sending,
 }: {
   song: Song;
@@ -40,6 +41,8 @@ function EditorBar({
   onImport: () => void;
   /** Present only while a server is connected. */
   onSend: (() => void) | null;
+  /** The server already has this song. */
+  onServer: boolean;
   sending: boolean;
 }) {
   return (
@@ -67,12 +70,14 @@ function EditorBar({
             onClick={onSend}
             disabled={sending || !song.is_analyzed}
             title={
-              song.is_analyzed
-                ? 'Envia a música pronta para a biblioteca do servidor'
-                : 'Processe a música antes de enviar'
+              !song.is_analyzed
+                ? 'Processe a música antes de enviar'
+                : onServer
+                  ? 'O servidor já tem esta música; enviar cria outra cópia'
+                  : 'Envia a música pronta para a biblioteca do servidor'
             }
           >
-            {sending ? 'Enviando…' : 'Enviar ao servidor'}
+            {sending ? 'Enviando…' : onServer ? 'Já no servidor · enviar de novo' : 'Enviar ao servidor'}
           </button>
         )}
         <button type="button" className="primary" onClick={onSave} disabled={!dirty}>
@@ -86,11 +91,14 @@ function EditorBar({
 export function Editor({
   song,
   connected,
+  onServer,
   onSongChanged,
   onInfoSaved,
 }: {
   song: Song;
   connected: boolean;
+  /** The server already has this song. */
+  onServer: boolean;
   onSongChanged: (song: Song) => void;
   onInfoSaved: (song: Song) => void;
 }) {
@@ -253,6 +261,7 @@ export function Editor({
         onExportTtml={() => void exportLyrics('ttml')}
         onImport={() => setImporting(true)}
         onSend={connected ? () => void sendToServer() : null}
+        onServer={onServer}
         sending={sending}
       />
 

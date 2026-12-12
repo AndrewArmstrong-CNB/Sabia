@@ -4,16 +4,20 @@ import { toast } from 'sonner';
 import {
   createNodeToken,
   createRequest,
+  createWishList,
   decideRequest,
+  deleteWishList,
+  editWishList,
   loadNodes,
   loadRequests,
+  loadWishLists,
   revokeNode,
   searchCatalogue,
   type NewSongRequest,
   type RequestAction,
 } from '@/bridge/song-requests';
 import { t } from '@/i18n';
-import { SONG_REQUESTS, STUDIO_NODES } from '@/shared/query-keys';
+import { SONG_REQUESTS, STUDIO_NODES, WISH_LISTS } from '@/shared/query-keys';
 
 const POLL_MS = 8000;
 const MIN_SEARCH_LENGTH = 2;
@@ -88,6 +92,32 @@ export function useNodeTokens() {
     }),
     revoke: useMutation({
       mutationFn: (id: string) => revokeNode(id),
+      onSuccess: refresh,
+      onError: reportFailure,
+    }),
+  };
+}
+
+/** The invite lists an administrator hands out, with what changes them. */
+export function useWishLists(enabled: boolean) {
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: WISH_LISTS });
+
+  return {
+    lists: useQuery({ queryKey: WISH_LISTS, queryFn: loadWishLists, enabled }),
+    create: useMutation({
+      mutationFn: (list: { name: string; code: string }) => createWishList(list),
+      onSuccess: refresh,
+      onError: reportFailure,
+    }),
+    edit: useMutation({
+      mutationFn: ({ id, change }: { id: string; change: { autoApprove: boolean } }) =>
+        editWishList(id, change),
+      onSuccess: refresh,
+      onError: reportFailure,
+    }),
+    remove: useMutation({
+      mutationFn: (id: string) => deleteWishList(id),
       onSuccess: refresh,
       onError: reportFailure,
     }),

@@ -5,6 +5,7 @@ export const PLAYBACK_QUEUE = ['playback-queue'];
 export const TV_SESSIONS = ['tv-sessions'];
 export const SONG_REQUESTS = ['song-requests'];
 export const STUDIO_NODES = ['studio-nodes'];
+export const WISH_LISTS = ['wish-lists'];
 export const PLAYBACK_STATUS = ['playback-status'];
 export const PLAYBACK_PROGRESS = ['playback-progress'];
 export const PLAYBACK_OPTIONS = ['playback-options'];

@@ -5,7 +5,10 @@ import { appVersion, call, loadSongs } from './api';
 import {
   heartbeat,
   importRequestAudio,
+  isOnServer,
   loadRequests,
+  loadServerSongs,
+  type ServerSong,
   pickAudio,
   sendSong,
   serverLink,
@@ -96,6 +99,8 @@ export type Node = {
   /** The connected server, or null. */
   link: string | null;
   requests: SongRequest[];
+  /** Whether the server already has a song with this title and artist (or this audio). */
+  onServer: (song: { title: string; artist: string; fileHash?: string }) => boolean;
   /** The request being made right now. */
   busy: string | null;
   note: string;
@@ -110,6 +115,7 @@ export type Node = {
 export function useNode(): Node {
   const [link, setLink] = useState<string | null>(null);
   const [requests, setRequests] = useState<SongRequest[]>([]);
+  const [serverSongs, setServerSongs] = useState<ServerSong[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
@@ -123,11 +129,14 @@ export function useNode(): Node {
       setLink(current);
       if (current === null) {
         setRequests([]);
+        setServerSongs([]);
         return;
       }
       const ready = await call('is_ready', z.boolean()).catch(() => false);
       await heartbeat(await appVersion(), ready, busyRef.current);
       setRequests(await loadRequests());
+      // A server too old to list its songs just means nothing is flagged as already there.
+      setServerSongs(await loadServerSongs().catch(() => []));
       setError('');
     } catch (cause) {
       setError(String(cause));
@@ -199,9 +208,15 @@ export function useNode(): Node {
   const fulfil = useCallback((request: SongRequest) => make(request, false), [make]);
   const fulfilDownloading = useCallback((request: SongRequest) => make(request, true), [make]);
 
+  const onServer = useCallback(
+    (song: { title: string; artist: string; fileHash?: string }) => isOnServer(serverSongs, song),
+    [serverSongs],
+  );
+
   return {
     link,
     requests,
+    onServer,
     busy,
     note,
     error: failure === '' ? error : failure,
