@@ -13,6 +13,12 @@ below.
 
 ## [Unreleased]
 
+## [0.1.12] - 2026-12-12
+
+### Changes
+
+- Sabiá Studio: the Search tab plays a 30 second preview of each result before downloading it.
+
 ## [0.1.11] - 2026-12-12
 
 ### Changes
@@ -20,6 +26,13 @@ below.
 - Sabiá Studio: a Playlist tab reads a Spotify playlist or album with SpotDL, flags the songs the server already has, and downloads the ones picked one after the other, optionally queueing them for processing.
 - Sabiá Studio: requests and songs the server already has are flagged ("Already on the server"), using the server's new song list.
 - Sabiá Studio: the tabs of the song list wrap instead of leaving the sidebar.
+
+## [0.1.9] - 2026-12-12
+
+### Changes
+
+- Server: the invite page (`/pedir`) and the requests screen of the web app play a 30 second preview of each song found, so people can check it is the right one before asking.
+- Web app: the requests dialog no longer scrolls sideways.
 
 ## [0.1.8] - 2026-12-12
 
