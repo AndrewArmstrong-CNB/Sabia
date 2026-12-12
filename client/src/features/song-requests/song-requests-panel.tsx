@@ -1,8 +1,9 @@
-import { CheckIcon, MonitorIcon, SearchIcon, XIcon } from 'lucide-react';
+import { CheckIcon, MonitorIcon, PauseIcon, PlayIcon, SearchIcon, XIcon } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
 import type { CatalogueResult, RequestStatus, SongRequest } from '@/bridge/song-requests';
+import { usePreview } from '@/features/song-requests/use-preview';
 import {
   useCatalogueSearch,
   useCreateRequest,
@@ -101,10 +102,42 @@ function RequestForm({ song, onDone }: { song: CatalogueResult; onDone: () => vo
   );
 }
 
+function PreviewButton({
+  song,
+  playing,
+  onToggle,
+}: {
+  song: CatalogueResult;
+  playing: string | null;
+  onToggle: (url: string) => void;
+}) {
+  const url = song.previewUrl;
+  if (url === undefined || url === null) {
+    return <span className="size-8 shrink-0" aria-hidden />;
+  }
+  const active = playing === url;
+
+  return (
+    <Button
+      size="icon-sm"
+      variant={active ? 'default' : 'outline'}
+      className="shrink-0 rounded-full"
+      aria-pressed={active}
+      aria-label={t(active ? 'requests.preview.stop' : 'requests.preview.play', {
+        value1: song.title,
+      })}
+      onClick={() => onToggle(url)}
+    >
+      {active ? <PauseIcon /> : <PlayIcon />}
+    </Button>
+  );
+}
+
 function CatalogueSearch() {
   const [term, setTerm] = useState('');
   const [chosen, setChosen] = useState<CatalogueResult | null>(null);
   const { data = [], isFetching } = useCatalogueSearch(term);
+  const preview = usePreview();
   const searching = term.trim().length >= 2;
 
   return (
@@ -116,6 +149,7 @@ function CatalogueSearch() {
           onChange={(event) => {
             setTerm(event.target.value);
             setChosen(null);
+            preview.stop();
           }}
           placeholder={t('requests.search')}
           aria-label={t('requests.search')}
@@ -128,11 +162,18 @@ function CatalogueSearch() {
       {chosen === null && searching ? (
         <ul className="flex flex-col gap-1">
           {data.map((song) => (
-            <li key={`${song.artist}|${song.title}|${song.album}`}>
+            <li
+              key={`${song.artist}|${song.title}|${song.album}`}
+              className="flex items-center gap-1"
+            >
+              <PreviewButton song={song} playing={preview.playing} onToggle={preview.toggle} />
               <button
                 type="button"
-                onClick={() => setChosen(song)}
-                className="flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                onClick={() => {
+                  preview.stop();
+                  setChosen(song);
+                }}
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-1.5 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
               >
                 <Cover url={song.coverUrl} />
                 <span className="min-w-0">
@@ -163,9 +204,9 @@ function RequestRow({ request, admin }: { request: SongRequest; admin: boolean }
   const mayCancel = !['claimed', 'processing'].includes(request.status);
 
   return (
-    <li className="flex items-center gap-3 py-2">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
       <Cover url={request.coverUrl} />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-40">
         <p className="truncate text-sm font-medium">
           {request.title} · {request.artist}
         </p>
@@ -271,6 +312,7 @@ function NodeManager() {
           placeholder={t('requests.nodes.namePlaceholder')}
           aria-label={t('requests.nodes.namePlaceholder')}
           maxLength={60}
+          className="min-w-0"
         />
         <Button disabled={name.trim() === '' || create.isLoading} onClick={mint}>
           {t('requests.nodes.create')}
@@ -324,7 +366,7 @@ function InviteManager() {
           <li key={list.id} className="flex flex-col gap-1 rounded-md border p-2 text-sm">
             <div className="flex items-center gap-2">
               <span className="min-w-0 flex-1 truncate font-medium">{list.name}</span>
-              <code className="rounded bg-muted px-2 py-0.5 tracking-widest select-all">
+              <code className="max-w-1/2 shrink-0 truncate rounded bg-muted px-2 py-0.5 tracking-widest select-all">
                 {list.code}
               </code>
             </div>
@@ -359,6 +401,7 @@ function InviteManager() {
           placeholder={t('requests.invites.namePlaceholder')}
           aria-label={t('requests.invites.namePlaceholder')}
           maxLength={40}
+          className="min-w-0"
         />
         <Input
           value={code}
@@ -367,7 +410,7 @@ function InviteManager() {
           aria-label={t('requests.invites.codePlaceholder')}
           maxLength={32}
           autoComplete="off"
-          className="uppercase"
+          className="min-w-0 uppercase"
         />
       </div>
       <div className="flex justify-end">
@@ -384,7 +427,7 @@ export function SongRequestsPanel() {
   const { data } = useSongRequests();
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex min-w-0 flex-col gap-5">
       <CatalogueSearch />
       <section className="flex flex-col gap-1" aria-label={t('requests.list')}>
         <h3 className="text-xs font-semibold text-muted-foreground uppercase">

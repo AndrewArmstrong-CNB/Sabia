@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { call } from './api';
 import { applyDetails } from './auto-lookup';
+import { usePreview } from './preview';
 import { downloadWithSpotdl, installSpotdl, spotdlInstalled, waitForFile } from './spotdl';
 import type { Song } from './types';
 
@@ -14,11 +15,45 @@ const resultSchema = z.object({
   year: z.number().nullable(),
   durationSecs: z.number().nullable(),
   coverUrl: z.string().nullable(),
+  previewUrl: z.string().nullable().optional(),
 });
 
 type Result = z.infer<typeof resultSchema>;
 
 const keyOf = (result: Result): string => `${result.artist}|${result.title}|${result.album}`;
+
+function PreviewButton({
+  result,
+  playing,
+  onToggle,
+}: {
+  result: Result;
+  playing: string | null;
+  onToggle: (url: string) => void;
+}) {
+  const url = result.previewUrl;
+  if (url === undefined || url === null) {
+    return <span className="play" aria-hidden="true" />;
+  }
+  const active = playing === url;
+
+  return (
+    <button
+      type="button"
+      className={active ? 'play active' : 'play'}
+      aria-pressed={active}
+      aria-label={`${active ? 'Parar' : 'Ouvir'} a prévia de ${result.title}`}
+      title={active ? 'Parar a prévia' : 'Ouvir a prévia'}
+      onClick={() => onToggle(url)}
+    >
+      {active ? '❚❚' : '▶'}
+    </button>
+  );
+}
+
+function PreviewNotice({ failed }: { failed: boolean }) {
+  return failed ? <p className="error">Não foi possível tocar a prévia.</p> : null;
+}
 
 const minutes = (seconds: number | null): string =>
   seconds === null
@@ -35,6 +70,7 @@ export function FindPanel({ onDownloaded }: { onDownloaded: (song: Song) => void
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
+  const preview = usePreview();
 
   useEffect(() => {
     let live = true;
@@ -133,10 +169,12 @@ export function FindPanel({ onDownloaded }: { onDownloaded: (song: Song) => void
       </form>
       {error === '' ? null : <p className="error">{error}</p>}
       {note === '' ? null : <p className="muted">{note}</p>}
+      <PreviewNotice failed={preview.failed} />
       {results?.length === 0 ? <p className="muted">Nada encontrado.</p> : null}
       <ul className="found">
         {results?.map((result) => (
           <li key={keyOf(result)}>
+            <PreviewButton result={result} playing={preview.playing} onToggle={preview.toggle} />
             {result.coverUrl === null ? (
               <span className="art" />
             ) : (

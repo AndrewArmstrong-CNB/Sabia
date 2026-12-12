@@ -14,7 +14,7 @@ export const SongRequestsDialog = () => {
 
   return (
     <Dialog open={mode === 'song-requests'} onOpenChange={close}>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-[85dvh] overflow-x-hidden overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{t('requests.title')}</DialogTitle>
           <DialogDescription>{t('requests.description')}</DialogDescription>

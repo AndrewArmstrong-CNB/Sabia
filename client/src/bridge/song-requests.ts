@@ -10,6 +10,7 @@ const catalogueResultSchema = z.object({
   year: z.number().nullable(),
   durationSecs: z.number().nullable(),
   coverUrl: z.string().nullable(),
+  previewUrl: z.string().nullable().optional(),
 });
 
 const requestStatusSchema = z.enum([

@@ -201,6 +201,20 @@
         color: var(--muted);
         font-size: 0.85rem;
       }
+      .play {
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        border-radius: 50%;
+        flex: none;
+        font-size: 1rem;
+        line-height: 1;
+      }
+      .play[aria-pressed='true'] {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-text);
+      }
       .tag {
         font-size: 0.8rem;
         border-radius: 999px;
@@ -398,7 +412,11 @@
         };
 
         const el = (tag, props = {}, ...children) => {
-          const node = Object.assign(document.createElement(tag), props);
+          const node = document.createElement(tag);
+          for (const [name, value] of Object.entries(props)) {
+            if (name.startsWith('aria-')) node.setAttribute(name, value);
+            else node[name] = value;
+          }
           node.append(...children);
           return node;
         };
@@ -498,6 +516,7 @@
         let poll;
         const tab = (name) => {
           current = name;
+          stopSample();
           $('t-search').setAttribute('aria-selected', String(name === 'search'));
           $('t-mine').setAttribute('aria-selected', String(name === 'mine'));
           $('p-search').hidden = name !== 'search';
@@ -520,7 +539,54 @@
 
         const details = (song) => [song.artist, song.album, song.year].filter(Boolean).join(' · ');
 
+        // ---- prévia de 30 segundos ----
+        const PLAY = '▶';
+        const PAUSE = '❚❚';
+        const sample = new Audio();
+        let playing = null;
+        const stopSample = () => {
+          sample.pause();
+          if (playing) {
+            playing.setAttribute('aria-pressed', 'false');
+            playing.textContent = PLAY;
+          }
+          playing = null;
+        };
+        sample.addEventListener('ended', stopSample);
+        sample.addEventListener('error', () => {
+          if (playing) {
+            stopSample();
+            toast('Não foi possível tocar a prévia.');
+          }
+        });
+
+        const previewButton = (song) => {
+          if (!song.previewUrl) return el('span', { className: 'play', 'aria-hidden': 'true' });
+          const button = el('button', {
+            type: 'button',
+            className: 'play',
+            textContent: PLAY,
+            title: 'Ouvir prévia',
+            'aria-pressed': 'false',
+            'aria-label': `Ouvir prévia de ${song.title}`,
+          });
+          button.addEventListener('click', () => {
+            const same = playing === button;
+            stopSample();
+            if (same) return;
+            playing = button;
+            button.setAttribute('aria-pressed', 'true');
+            button.textContent = PAUSE;
+            sample.src = song.previewUrl;
+            sample.play().catch(() => {
+              if (playing === button) stopSample();
+            });
+          });
+          return button;
+        };
+
         const renderResults = (songs) => {
+          stopSample();
           $('hint').hidden = true;
           if (!songs.length) {
             $('results').replaceChildren(el('li', { className: 'muted' }, 'Nada encontrado.'));
@@ -543,7 +609,7 @@
                 action = el('button', { type: 'button', className: 'primary' }, 'Pedir');
                 action.addEventListener('click', () => ask(song, action));
               }
-              return el('li', {}, cover(song.coverUrl), info, action);
+              return el('li', {}, previewButton(song), cover(song.coverUrl), info, action);
             }),
           );
         };

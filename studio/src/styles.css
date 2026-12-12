@@ -1299,6 +1299,20 @@ footer {
   border-radius: 8px;
 }
 
+.found .play {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.found .play.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .found .art {
   width: 44px;
   height: 44px;

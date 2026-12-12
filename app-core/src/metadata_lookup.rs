@@ -43,6 +43,7 @@ struct ItunesTrack {
     release_date: Option<String>,
     track_time_millis: Option<u64>,
     artwork_url100: Option<String>,
+    preview_url: Option<String>,
 }
 
 /// One possible match for a song.
@@ -237,6 +238,20 @@ pub struct CatalogueResult {
     pub year: Option<u16>,
     pub duration_secs: Option<f64>,
     pub cover_url: Option<String>,
+    /// A 30 second sample of the song, from the catalogue's own audio hosts.
+    pub preview_url: Option<String>,
+}
+
+/// A sample address is only believed when it is https and from the catalogue's audio hosts.
+fn catalogue_preview(url: String) -> Option<String> {
+    let host = url
+        .strip_prefix("https://")?
+        .split(['/', '?', '#'])
+        .next()?;
+    let known = host == "itunes.apple.com"
+        || host.ends_with(".itunes.apple.com")
+        || host.ends_with(COVER_HOST_SUFFIX);
+    (known && !host.contains(['@', ':'])).then_some(url)
 }
 
 /// Songs the catalogue lists for a free-text search.
@@ -277,6 +292,7 @@ pub fn search_catalogue(term: &str) -> Result<Vec<CatalogueResult>, String> {
                     .and_then(|year| year.parse().ok()),
                 duration_secs: track.track_time_millis.map(|millis| millis as f64 / 1000.0),
                 cover_url: track.artwork_url100.as_deref().map(larger_cover),
+                preview_url: track.preview_url.and_then(catalogue_preview),
             })
         })
         .collect())
