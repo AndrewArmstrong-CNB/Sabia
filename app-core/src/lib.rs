@@ -97,7 +97,9 @@ pub use source::{
         ping_current as plex_ping_current, poll_pin as plex_poll_pin,
     },
 };
-pub use spotdl::{download_track, install_spotdl, spotdl_installed};
+pub use spotdl::{
+    PlaylistTrack, download_track, install_spotdl, playlist_tracks, spotdl_installed,
+};
 pub use vendor::{
     SetupFolders, SetupProgress, SetupStep, accelerator, clear_vendor_dir, is_ready, mark_ready,
     refresh_analyzer_scripts_if_ready, resolve_data_path_input, run_vendor_setup, step_create_venv,

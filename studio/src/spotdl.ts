@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { z } from 'zod';
 
 import { loadSongs } from './api';
 import type { Song } from './types';
@@ -25,6 +26,25 @@ export async function installSpotdl(): Promise<void> {
 export async function downloadWithSpotdl(query: string, requestId?: string): Promise<string> {
   needApp();
   return await invoke<string>('spotdl_download', { query, requestId: requestId ?? null });
+}
+
+const trackSchema = z.object({
+  title: z.string(),
+  artist: z.string(),
+  album: z.string(),
+  genre: z.string().nullable(),
+  year: z.number().nullable(),
+  durationSecs: z.number().nullable(),
+  coverUrl: z.string().nullable(),
+  url: z.string().nullable(),
+});
+
+export type PlaylistTrack = z.infer<typeof trackSchema>;
+
+/** The songs of a Spotify playlist or album; nothing is downloaded. */
+export async function loadPlaylist(url: string): Promise<PlaylistTrack[]> {
+  needApp();
+  return z.array(trackSchema).parse(await invoke('spotdl_playlist', { url }));
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));

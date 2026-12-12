@@ -20,6 +20,22 @@ import { useSelection } from './use-selection';
 import { useShortcuts } from './use-shortcuts';
 import { useSongSession } from './use-song-session';
 
+function sendTitle(analyzed: boolean, onServer: boolean): string {
+  if (!analyzed) {
+    return 'Processe a música antes de enviar';
+  }
+  return onServer
+    ? 'O servidor já tem esta música; enviar cria outra cópia'
+    : 'Envia a música pronta para a biblioteca do servidor';
+}
+
+function sendLabel(sending: boolean, onServer: boolean): string {
+  if (sending) {
+    return 'Enviando…';
+  }
+  return onServer ? 'Já no servidor · enviar de novo' : 'Enviar ao servidor';
+}
+
 function EditorBar({
   song,
   dirty,
@@ -69,15 +85,9 @@ function EditorBar({
             type="button"
             onClick={onSend}
             disabled={sending || !song.is_analyzed}
-            title={
-              !song.is_analyzed
-                ? 'Processe a música antes de enviar'
-                : onServer
-                  ? 'O servidor já tem esta música; enviar cria outra cópia'
-                  : 'Envia a música pronta para a biblioteca do servidor'
-            }
+            title={sendTitle(song.is_analyzed, onServer)}
           >
-            {sending ? 'Enviando…' : onServer ? 'Já no servidor · enviar de novo' : 'Enviar ao servidor'}
+            {sendLabel(sending, onServer)}
           </button>
         )}
         <button type="button" className="primary" onClick={onSave} disabled={!dirty}>

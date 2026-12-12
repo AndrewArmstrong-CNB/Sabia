@@ -141,7 +141,8 @@ fn main() {
             node::send_song,
             spotdl::spotdl_status,
             spotdl::spotdl_install,
-            spotdl::spotdl_download
+            spotdl::spotdl_download,
+            spotdl::spotdl_playlist
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Sabiá Studio");

@@ -462,6 +462,17 @@ footer {
   gap: 6px;
 }
 
+.songs .tabs {
+  flex-wrap: wrap;
+}
+
+.songs .tabs button {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+
 .tabs .active {
   border-color: var(--accent);
   color: var(--accent);
@@ -1312,6 +1323,31 @@ footer {
 .found .artist {
   color: var(--muted);
   font-size: 12px;
+}
+
+.found li.picked {
+  border-color: var(--accent);
+}
+
+.found .status {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.found .status.ok {
+  color: var(--ok);
+}
+
+.found .status.bad {
+  color: var(--danger);
+}
+
+.playlist-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .notice {

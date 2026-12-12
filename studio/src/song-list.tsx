@@ -4,13 +4,14 @@ import { z } from 'zod';
 import { call, pickFolder } from './api';
 import { useAutoLookup } from './auto-lookup';
 import { FindPanel } from './find-panel';
+import { PlaylistPanel } from './playlist-panel';
 import { QueueList } from './queue-list';
 import { RequestItem } from './server-panel';
 import type { Song } from './types';
 import type { Node } from './use-node';
 import { useAnalysisQueue, useSongPage, useStatusCounts, type QueueEntries } from './use-song-list';
 
-type Tab = 'songs' | 'find' | 'queue' | 'requests';
+type Tab = 'songs' | 'find' | 'playlist' | 'queue' | 'requests';
 
 type Filter = 'all' | 'todo' | 'queued' | 'failed' | 'ready';
 
@@ -102,18 +103,17 @@ export function SongList({
         </button>
       </div>
       <Tabs tab={tab} onTab={setTab} requests={node.requests.length} />
-      {tab === 'find' ? (
-        <FindPanel
-          onDownloaded={(song) => {
-            refreshAll();
-            setFilter('all');
-            setTab('songs');
-            onSelect(song);
-          }}
-        />
-      ) : null}
-      {tab === 'queue' ? <QueueList /> : null}
-      {tab === 'requests' ? <RequestsTab node={node} /> : null}
+      <SideTab
+        tab={tab}
+        node={node}
+        onRefresh={refreshAll}
+        onFound={(song) => {
+          refreshAll();
+          setFilter('all');
+          setTab('songs');
+          onSelect(song);
+        }}
+      />
       {tab === 'songs' ? (
         <SongsTab
           search={search}
@@ -129,6 +129,30 @@ export function SongList({
       ) : null}
     </aside>
   );
+}
+
+/** The tabs beside the song list that are panels of their own. */
+function SideTab({
+  tab,
+  node,
+  onRefresh,
+  onFound,
+}: {
+  tab: Tab;
+  node: Node;
+  onRefresh: () => void;
+  onFound: (song: Song) => void;
+}) {
+  if (tab === 'find') {
+    return <FindPanel onDownloaded={onFound} />;
+  }
+  if (tab === 'playlist') {
+    return <PlaylistPanel node={node} onDownloaded={onRefresh} />;
+  }
+  if (tab === 'queue') {
+    return <QueueList />;
+  }
+  return tab === 'requests' ? <RequestsTab node={node} /> : null;
 }
 
 type SongPage = ReturnType<typeof useSongPage>;
@@ -233,6 +257,7 @@ function RequestsTab({ node }: { node: Node }) {
 const TAB_LABELS: { id: Tab; label: string }[] = [
   { id: 'songs', label: 'Músicas' },
   { id: 'find', label: 'Buscar' },
+  { id: 'playlist', label: 'Playlist' },
   { id: 'queue', label: 'Fila' },
   { id: 'requests', label: 'Pedidos' },
 ];
