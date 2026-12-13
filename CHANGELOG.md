@@ -13,6 +13,30 @@ below.
 
 ## [Unreleased]
 
+## [0.1.13] - 2026-12-13
+
+### Changes
+
+- Sabiá Studio: vocal separation gains a BS-RoFormer option that keeps every voice, backing vocals included, in the vocals track.
+
+### Fixes
+
+- Sabiá Studio: editing lyrics no longer erases the romanized readings of Japanese, Chinese and Korean songs; a word whose text you change simply loses its old reading.
+- Sabiá Studio: after aligning lyrics, the editor warns when the timing looks wrong (words over silence, overlapping words, squeezed or stretched lines) and lists the lines to check.
+- Sabiá Studio: a request made from a download now waits for the song to finish processing before it is sent to the server, instead of failing with a missing-stems error.
+- Sabiá Studio: when YouTube refuses a song, the SpotDL download tries SoundCloud instead of giving up.
+
+## [0.1.10] - 2026-12-13
+
+### Changes
+
+- When searching for a song to request, in the web app, on the /pedir page and in Sabiá Studio, each result now says whether LRCLIB has lyrics timed word by word, line by line, or without timing.
+- Vocal separation adapts to your graphics card memory, runs faster on NVIDIA GPUs and retries with smaller chunks instead of failing when memory runs out. If the karaoke model cannot run, a full-mix vocal model and then Demucs take over, and the model used is saved with each song.
+
+### Fixes
+
+- Lyrics alignment keeps each word inside its own line, so words no longer slip into the next line, and instrumental markers such as ♪ or [Instrumental] are left out of the alignment but keep their times.
+
 ## [0.1.12] - 2026-12-12
 
 ### Changes
