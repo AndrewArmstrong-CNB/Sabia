@@ -15,6 +15,7 @@ import {
   tapWord,
   type Lane,
   type Selection,
+  type WordChange,
 } from './lyrics-edit';
 import {
   applyTimes,
@@ -25,8 +26,6 @@ import {
   type Repeat,
 } from './lyrics-groups';
 import type { Transcript } from './types';
-
-type WordChange = { word?: string; start?: number; end?: number };
 
 /** A word held down for at least this long keeps its end where the key or button was let go. */
 const HOLD_SECONDS = 0.15;

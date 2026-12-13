@@ -21,6 +21,7 @@ export function App() {
         key={library}
         selected={song?.file_hash ?? null}
         onSelect={setSong}
+        onDeleted={(hash) => setSong((current) => (current?.file_hash === hash ? null : current))}
         onRefresh={() => setLibrary((current) => current + 1)}
         onSettings={() => setSettings(true)}
         waiting={waiting}

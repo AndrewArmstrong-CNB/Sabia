@@ -746,6 +746,19 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
                 app_core::cancel_analysis(args.target).map_err(ApiError::internal)?,
             ))
         }
+        "delete_song" => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct Args {
+                file_hash: String,
+            }
+            let args: Args = deserialize(payload)?;
+            tokio::task::spawn_blocking(move || app_core::delete_song(&args.file_hash))
+                .await
+                .map_err(blocking_task_err)?
+                .map_err(|error| ApiError::bad_request(error.to_string()))?;
+            Ok(Value::Null)
+        }
         "delete_song_cache" => {
             let args: SongTargetArgs = deserialize(payload)?;
             Ok(Value::from(
@@ -868,8 +881,12 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
                 separate_stems: bool,
             }
             let args: Args = deserialize(payload)?;
-            app_core::provide_lrc(&args.file_hash, &args.lrc_text, args.separate_stems)
-                .map_err(ApiError::bad_request)?;
+            tokio::task::spawn_blocking(move || {
+                app_core::provide_lrc(&args.file_hash, &args.lrc_text, args.separate_stems)
+            })
+            .await
+            .map_err(blocking_task_err)?
+            .map_err(ApiError::bad_request)?;
             Ok(Value::Null)
         }
         "apply_timed_lyrics" => {
@@ -880,8 +897,12 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
                 lrc_text: String,
             }
             let args: Args = deserialize(payload)?;
-            app_core::apply_timed_lyrics(&args.file_hash, &args.lrc_text)
-                .map_err(ApiError::bad_request)?;
+            tokio::task::spawn_blocking(move || {
+                app_core::apply_timed_lyrics(&args.file_hash, &args.lrc_text)
+            })
+            .await
+            .map_err(blocking_task_err)?
+            .map_err(ApiError::bad_request)?;
             Ok(Value::Null)
         }
         "save_transcript" => {
@@ -892,8 +913,12 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
                 segments: Vec<app_core::TranscriptSegment>,
             }
             let args: Args = deserialize(payload)?;
-            app_core::apply_transcript_segments(&args.file_hash, args.segments)
-                .map_err(ApiError::bad_request)?;
+            tokio::task::spawn_blocking(move || {
+                app_core::apply_transcript_segments(&args.file_hash, args.segments)
+            })
+            .await
+            .map_err(blocking_task_err)?
+            .map_err(ApiError::bad_request)?;
             Ok(Value::Null)
         }
         "align_lrc_lyrics" => {

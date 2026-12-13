@@ -139,7 +139,7 @@ function RequestActions({
       <button
         type="button"
         className="primary"
-        disabled={node.busy !== null}
+        disabled={mine}
         onClick={() => void node.fulfil(request)}
       >
         {mine ? 'Processando…' : 'Escolher áudio e processar'}
@@ -147,7 +147,6 @@ function RequestActions({
       {mine ? null : (
         <button
           type="button"
-          disabled={node.busy !== null}
           title="Baixa o áudio com o SpotDL e processa a música"
           onClick={() => void node.fulfilDownloading(request)}
         >
@@ -167,7 +166,7 @@ function OnServerHint({ show }: { show: boolean }) {
 }
 
 export function RequestItem({ request, node }: { request: SongRequest; node: Node }) {
-  const mine = node.busy === request.id;
+  const mine = request.id in node.working;
   const canMake =
     request.status === 'approved' ||
     request.status === 'claimed' ||
@@ -186,7 +185,9 @@ export function RequestItem({ request, node }: { request: SongRequest; node: Nod
           {` · pedido por ${request.requestedBy} · ${STATUS[request.status]}`}
         </span>
         <OnServerHint show={canMake && !mine && node.onServer(request)} />
-        {mine && node.note !== '' ? <span className="muted">{node.note}…</span> : null}
+        {mine && node.working[request.id] !== '' ? (
+          <span className="muted">{node.working[request.id]}…</span>
+        ) : null}
         {request.referenceUrl === null ? null : (
           <span className="muted hint">Referência: {request.referenceUrl}</span>
         )}

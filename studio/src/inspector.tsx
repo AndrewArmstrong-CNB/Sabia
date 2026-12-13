@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import type { Selection } from './lyrics-edit';
+import type { Selection, WordChange } from './lyrics-edit';
 import type { Transcript } from './types';
 
 type Props = {
@@ -8,7 +8,7 @@ type Props = {
   selection: Selection | null;
   group: number[];
   position: () => number;
-  onEdit: (change: { word?: string; start?: number; end?: number }) => void;
+  onEdit: (change: WordChange) => void;
   onRemove: () => void;
   onAddWord: () => void;
   onSplit: (parts: string[], position: number | null) => void;
@@ -108,6 +108,13 @@ export function Inspector({
       <label>
         Palavra
         <input value={word.word} onChange={(event) => onEdit({ word: event.target.value })} />
+      </label>
+      <label>
+        Romaji / leitura
+        <input
+          value={word.reading ?? ''}
+          onChange={(event) => onEdit({ reading: event.target.value })}
+        />
       </label>
       <label>
         Início (s)

@@ -1223,6 +1223,11 @@ footer {
   white-space: nowrap;
 }
 
+.card .reading {
+  font-size: 11px;
+  color: #cfd6f5;
+}
+
 .card.sung {
   outline: 2px solid var(--ok);
 }

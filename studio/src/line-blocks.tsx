@@ -213,6 +213,9 @@ export function LineBlocks({
                       >
                         <time>{stamp(word.start)}</time>
                         <span>{word.word}</span>
+                        {word.reading === undefined ? null : (
+                          <span className="reading">{word.reading}</span>
+                        )}
                       </button>
                     );
                   })}

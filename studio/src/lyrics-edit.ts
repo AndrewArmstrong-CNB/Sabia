@@ -12,6 +12,9 @@ function retext(word: Word, text: string): Word {
 
 export type Selection = { segment: number; word: number };
 
+/** What the word inspector can change; an empty `reading` clears the romanized reading. */
+export type WordChange = { word?: string; start?: number; end?: number; reading?: string };
+
 /** A line's text from its words; a word ending in a hyphen is a syllable that joins the next one. */
 export function lineText(words: Segment['words'], separator: string): string {
   return words.reduce((text, word, index) => {
@@ -32,11 +35,7 @@ export const refit = (segment: Segment): Segment => {
 };
 
 /** Replaces one word's fields; the line's own span follows its words. */
-export function editWord(
-  transcript: Transcript,
-  at: Selection,
-  change: { word?: string; start?: number; end?: number },
-): Transcript {
+export function editWord(transcript: Transcript, at: Selection, change: WordChange): Transcript {
   const segments = transcript.segments.map((segment, index) => {
     if (index !== at.segment) {
       return segment;
@@ -47,7 +46,9 @@ export function editWord(
       }
       const start = Math.max(0, change.start ?? word.start);
       const end = Math.max(start + MIN_WORD, change.end ?? word.end);
-      return { ...retext(word, change.word ?? word.word), start, end };
+      const edited = retext(word, change.word ?? word.word);
+      const reading = change.reading === undefined ? edited.reading : change.reading;
+      return { ...edited, reading: reading === '' ? undefined : reading, start, end };
     });
     const separator = segment.text.includes(' ') ? ' ' : '';
     const text = change.word === undefined ? segment.text : lineText(words, separator);

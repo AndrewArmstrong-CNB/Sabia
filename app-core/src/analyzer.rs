@@ -945,11 +945,13 @@ fn process_song(initial_hash: &str, cache: &CacheDir) {
 
     let config = AppConfig::load();
     let skip_lrclib = stems_only || lock_unpoisoned(&FORCE_TRANSCRIBE).remove(file_hash);
-    let lyrics_path = if skip_lrclib {
+    let fetched = if skip_lrclib {
         None
     } else {
         fetch_lrclib_lyrics(&song, cache)
     };
+    let word_timed = fetched.as_ref().is_some_and(|lyrics| lyrics.word_timed);
+    let lyrics_path = fetched.map(|lyrics| lyrics.path);
 
     let mut cmd_json = serde_json::json!({
         "type": "analyze",
@@ -965,7 +967,7 @@ fn process_song(initial_hash: &str, cache: &CacheDir) {
         "vocal_detection_threshold_pct": config.vocal_detection_threshold_pct(),
     });
 
-    if stems_only {
+    if stems_only || word_timed {
         cmd_json["skip_transcription"] = serde_json::json!(true);
     }
 

@@ -127,9 +127,8 @@ export type Node = {
   requests: SongRequest[];
   /** Whether the server already has a song with this title and artist (or this audio). */
   onServer: (song: { title: string; artist: string; fileHash?: string }) => boolean;
-  /** The request being made right now. */
-  busy: string | null;
-  note: string;
+  /** The requests being made right now, each with what it is doing. */
+  working: Readonly<Record<string, string>>;
   error: string;
   refresh: () => Promise<void>;
   fulfil: (request: SongRequest) => Promise<void>;
@@ -142,12 +141,11 @@ export function useNode(): Node {
   const [link, setLink] = useState<string | null>(null);
   const [requests, setRequests] = useState<SongRequest[]>([]);
   const [serverSongs, setServerSongs] = useState<ServerSong[]>([]);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [note, setNote] = useState('');
+  const [working, setWorking] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   /** What went wrong making a request; kept apart so the next refresh does not wipe it. */
   const [failure, setFailure] = useState('');
-  const busyRef = useRef<string | null>(null);
+  const busyRef = useRef(new Set<string>());
 
   const refresh = useCallback(async () => {
     try {
@@ -159,7 +157,7 @@ export function useNode(): Node {
         return;
       }
       const ready = await call('is_ready', z.boolean()).catch(() => false);
-      await heartbeat(await appVersion(), ready, busyRef.current);
+      await heartbeat(await appVersion(), ready, busyRef.current.values().next().value ?? null);
       setRequests(await loadRequests());
       // A server too old to list its songs just means nothing is flagged as already there.
       setServerSongs(await loadServerSongs().catch(() => []));
@@ -180,13 +178,13 @@ export function useNode(): Node {
 
   const make = useCallback(
     async (request: SongRequest, download: boolean) => {
-      if (busyRef.current !== null) {
+      if (busyRef.current.has(request.id)) {
         return;
       }
-      busyRef.current = request.id;
-      setBusy(request.id);
+      busyRef.current.add(request.id);
+      setWorking((current) => ({ ...current, [request.id]: '' }));
       const say = (message: string) => {
-        setNote(message);
+        setWorking((current) => ({ ...current, [request.id]: message }));
         void stepRequest(request.id, 'progress', message).catch(() => undefined);
       };
       setFailure('');
@@ -222,9 +220,8 @@ export function useNode(): Node {
         setFailure(String(problem));
         await stepRequest(request.id, 'fail', String(problem)).catch(() => undefined);
       } finally {
-        busyRef.current = null;
-        setBusy(null);
-        setNote('');
+        busyRef.current.delete(request.id);
+        setWorking(({ [request.id]: _done, ...rest }) => rest);
         await refresh();
       }
     },
@@ -243,8 +240,7 @@ export function useNode(): Node {
     link,
     requests,
     onServer,
-    busy,
-    note,
+    working,
     error: failure === '' ? error : failure,
     refresh,
     fulfil,

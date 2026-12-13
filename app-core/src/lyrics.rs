@@ -586,11 +586,13 @@ pub fn provide_lrc(file_hash: &str, lrc_text: &str, separate_stems: bool) -> Res
         return Err("Cannot provide lyrics for USDX songs".to_string());
     }
 
-    let parsed = lrc::parse_lrc(lrc_text)?;
+    let mut parsed = lrc::parse_lrc(lrc_text)?;
 
     let Some(song) = library_db::load_song_by_hash(file_hash).ok().flatten() else {
         return Err("Song not found".to_string());
     };
+
+    fill_readings(&mut parsed.segments, song.language.as_deref());
 
     let cache = CacheDir::new();
     cache.delete_transcript_variants(file_hash);
@@ -663,7 +665,104 @@ pub fn apply_transcript_segments(
     store_timed_transcript(file_hash, segments)
 }
 
-fn store_timed_transcript(file_hash: &str, segments: Vec<lrc::LrcSegment>) -> Result<(), String> {
+/// Longest wait for the analyzer to romanize a song's lyrics.
+const READINGS_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Adds the romanized reading (romaji, pinyin, Jyutping, romanized Hangul) to every word that has
+/// none. A song whose lyrics did not go through the aligner would otherwise never get one.
+/// The lyrics are kept as they are when the analyzer is missing or fails.
+fn fill_readings(segments: &mut [lrc::LrcSegment], language: Option<&str>) {
+    let lines: Vec<serde_json::Value> = segments
+        .iter()
+        .map(|segment| {
+            serde_json::json!({
+                "text": segment.text,
+                "words": segment.words.iter().map(|word| word.word.as_str()).collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    let script = crate::vendor::analyzer_dir().join("readings.py");
+    let python = crate::vendor::python_path();
+    if !python.is_file() || !script.is_file() || lines.is_empty() {
+        return;
+    }
+    match run_readings(&python, &script, language, &lines) {
+        Ok(readings) => {
+            for (segment, line) in segments.iter_mut().zip(readings) {
+                for (word, reading) in segment.words.iter_mut().zip(line) {
+                    if word.reading.is_none() {
+                        word.reading = reading.filter(|reading| !reading.trim().is_empty());
+                    }
+                }
+            }
+        }
+        Err(error) => warn!("Could not romanize the lyrics: {error}"),
+    }
+}
+
+fn run_readings(
+    python: &Path,
+    script: &Path,
+    language: Option<&str>,
+    lines: &[serde_json::Value],
+) -> Result<Vec<Vec<Option<String>>>, String> {
+    use std::io::{Read, Write};
+    use std::process::Stdio;
+
+    #[derive(Deserialize)]
+    struct Answer {
+        readings: Vec<Vec<Option<String>>>,
+    }
+
+    let request = serde_json::json!({ "language": language, "lines": lines });
+    let mut child = crate::vendor::silent_command(python)
+        .arg(script)
+        .env("PYTHONIOENCODING", "utf-8")
+        .env("PYTHONWARNINGS", "ignore")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|error| error.to_string())?;
+    let mut stdin = child.stdin.take().ok_or("no stdin")?;
+    let mut stdout = child.stdout.take().ok_or("no stdout")?;
+    let body = request.to_string();
+    let writer = std::thread::spawn(move || stdin.write_all(body.as_bytes()));
+    let reader = std::thread::spawn(move || {
+        let mut text = String::new();
+        stdout.read_to_string(&mut text).map(|_| text)
+    });
+
+    let started = std::time::Instant::now();
+    loop {
+        match child.try_wait().map_err(|error| error.to_string())? {
+            Some(status) if status.success() => break,
+            Some(status) => return Err(format!("the analyzer exited with {status}")),
+            None if started.elapsed() > READINGS_TIMEOUT => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err("the analyzer took too long".to_string());
+            }
+            None => std::thread::sleep(std::time::Duration::from_millis(50)),
+        }
+    }
+    writer
+        .join()
+        .map_err(|_| "writer failed".to_string())?
+        .map_err(|error| error.to_string())?;
+    let text = reader
+        .join()
+        .map_err(|_| "reader failed".to_string())?
+        .map_err(|error| error.to_string())?;
+    serde_json::from_str::<Answer>(&text)
+        .map(|answer| answer.readings)
+        .map_err(|error| error.to_string())
+}
+
+fn store_timed_transcript(
+    file_hash: &str,
+    mut segments: Vec<lrc::LrcSegment>,
+) -> Result<(), String> {
     if is_usdx_song(file_hash) {
         return Err("Cannot edit lyrics for USDX songs".to_string());
     }
@@ -671,6 +770,8 @@ fn store_timed_transcript(file_hash: &str, segments: Vec<lrc::LrcSegment>) -> Re
     let Some(song) = library_db::load_song_by_hash(file_hash).ok().flatten() else {
         return Err("Song not found".to_string());
     };
+
+    fill_readings(&mut segments, song.language.as_deref());
 
     let cache = CacheDir::new();
     let meta = read_transcript_meta(&cache, file_hash);
@@ -876,16 +977,28 @@ pub(crate) fn pick_source(song: &Song, candidates: Vec<LrclibCandidate>) -> Opti
         })
 }
 
+/// What LRCLIB gave for a song.
+pub(crate) struct FetchedLyrics {
+    /// The lyrics for the analyzer to align, with the time of every line when it has them.
+    pub path: PathBuf,
+    /// LRCLIB timed every word, and the transcript is already written from it: nothing is left to generate.
+    pub word_timed: bool,
+}
+
 /// Lyrics for the analyzer to align, from LRCLIB first. Timed lyrics are kept with
-/// the time of every line, so each line's words are placed inside it.
-pub(crate) fn fetch_lrclib_lyrics(song: &Song, cache: &CacheDir) -> Option<PathBuf> {
+/// the time of every line, so each line's words are placed inside it. When LRCLIB
+/// times every word, the transcript is written from it right away.
+pub(crate) fn fetch_lrclib_lyrics(song: &Song, cache: &CacheDir) -> Option<FetchedLyrics> {
     let existing = cache.lyrics_path(&song.file_hash);
     if existing.is_file() {
         info!(
             "[lrclib] Using existing lyrics file at {}",
             existing.display()
         );
-        return Some(existing);
+        return Some(FetchedLyrics {
+            path: existing,
+            word_timed: false,
+        });
     }
 
     let source = pick_source(song, lrclib_candidates(song))?;
@@ -898,12 +1011,31 @@ pub(crate) fn fetch_lrclib_lyrics(song: &Song, cache: &CacheDir) -> Option<PathB
         source.diff
     );
 
+    let mut word_timed = false;
     let written = match source
         .timed_text()
         .and_then(|text| lrc::parse_lrc(text).ok())
     {
-        Some(parsed) => {
+        Some(mut parsed) => {
             let (lines, windows) = lines_and_windows(&parsed.segments);
+            if source.kind == SourceKind::LyricsfileWords {
+                let language = source
+                    .candidate
+                    .language
+                    .clone()
+                    .or_else(|| song.language.clone());
+                fill_readings(&mut parsed.segments, language.as_deref());
+                let value = build_lrc_transcript(&parsed, language.as_deref(), None, 1.0, false);
+                match write_transcript_json(cache, &song.file_hash, &value) {
+                    Ok(_) => {
+                        info!("[lrclib] Every word is timed: nothing to generate");
+                        word_timed = true;
+                    }
+                    Err(e) => warn!("[lrclib] Failed to write the word-timed transcript: {e}"),
+                }
+            } else {
+                info!("[lrclib] Only the lines are timed: the words are aligned inside them");
+            }
             write_lyrics_with_windows(
                 cache,
                 &song.file_hash,
@@ -912,12 +1044,18 @@ pub(crate) fn fetch_lrclib_lyrics(song: &Song, cache: &CacheDir) -> Option<PathB
                 source.candidate.language.clone(),
             )
         }
-        None => write_lyrics_file(cache, &song.file_hash, &source.candidate.lines),
+        None => {
+            info!("[lrclib] No timing: the lyrics are aligned over the whole song");
+            write_lyrics_file(cache, &song.file_hash, &source.candidate.lines)
+        }
     };
     match written {
         Ok(out) => {
             info!("[lrclib] Lyrics saved to {}", out.display());
-            Some(out)
+            Some(FetchedLyrics {
+                path: out,
+                word_timed,
+            })
         }
         Err(e) => {
             warn!("[lrclib] Failed to write lyrics: {e}");

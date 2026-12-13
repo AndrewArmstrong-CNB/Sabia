@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { z } from 'zod';
 
-import { call, pickFolder } from './api';
+import { call, confirmAction, pickFolder } from './api';
 import { useAutoLookup } from './auto-lookup';
 import { FindPanel } from './find-panel';
 import { PlaylistPanel } from './playlist-panel';
@@ -41,6 +41,29 @@ const statusOf = (song: Song, queue: QueueEntries): { label: string; tone: strin
   return { label: 'pronta', tone: 'ok' };
 };
 
+/** Asks first, then removes the song's file, its cache and its record for good. */
+const deleteSong = async (
+  song: Song,
+  onDeleted: (fileHash: string) => void,
+  onRefresh: () => void,
+  onError: (message: string) => void,
+) => {
+  const sure = await confirmAction(
+    `Excluir "${song.title}" para sempre? O arquivo de áudio e tudo o que foi gerado serão apagados.`,
+  );
+  if (!sure) {
+    return;
+  }
+  try {
+    await call('delete_song', z.unknown(), { fileHash: song.file_hash });
+    onError('');
+    onDeleted(song.file_hash);
+    onRefresh();
+  } catch (failure) {
+    onError(`Não foi possível excluir: ${String(failure)}`);
+  }
+};
+
 const chooseFolder = async (onRefresh: () => void) => {
   const path = await pickFolder('Pasta com as suas músicas');
   if (path === null || path === '') {
@@ -54,6 +77,7 @@ const chooseFolder = async (onRefresh: () => void) => {
 export function SongList({
   selected,
   onSelect,
+  onDeleted,
   onRefresh,
   onSettings,
   waiting,
@@ -61,6 +85,7 @@ export function SongList({
 }: {
   selected: string | null;
   onSelect: (song: Song) => void;
+  onDeleted: (fileHash: string) => void;
   onRefresh: () => void;
   onSettings: () => void;
   waiting: number;
@@ -77,6 +102,7 @@ export function SongList({
     refreshCounts();
   };
   const queue = useAnalysisQueue(refreshAll);
+  const [deleteError, setDeleteError] = useState('');
 
   // Every song of the list gets its names, album, genre and cover from the music catalogue.
   useAutoLookup(page.songs, refreshAll);
@@ -125,8 +151,10 @@ export function SongList({
           queue={queue}
           selected={selected}
           onSelect={onSelect}
+          onDelete={(song) => void deleteSong(song, onDeleted, refreshAll, setDeleteError)}
         />
       ) : null}
+      {deleteError === '' ? null : <p className="error">{deleteError}</p>}
     </aside>
   );
 }
@@ -200,6 +228,7 @@ function SongsTab({
   queue,
   selected,
   onSelect,
+  onDelete,
 }: {
   search: string;
   onSearch: (search: string) => void;
@@ -210,6 +239,7 @@ function SongsTab({
   queue: QueueEntries;
   selected: string | null;
   onSelect: (song: Song) => void;
+  onDelete: (song: Song) => void;
 }) {
   return (
     <>
@@ -224,7 +254,13 @@ function SongsTab({
       {page.songs.length === 0 && page.error === '' ? (
         <p className="muted">Nenhuma música aqui.</p>
       ) : null}
-      <SongRows songs={page.songs} queue={queue} selected={selected} onSelect={onSelect} />
+      <SongRows
+        songs={page.songs}
+        queue={queue}
+        selected={selected}
+        onSelect={onSelect}
+        onDelete={onDelete}
+      />
       {page.more ? (
         <button type="button" className="ghost" onClick={page.loadMore}>
           Carregar mais
@@ -285,11 +321,13 @@ function SongRows({
   queue,
   selected,
   onSelect,
+  onDelete,
 }: {
   songs: Song[];
   queue: QueueEntries;
   selected: string | null;
   onSelect: (song: Song) => void;
+  onDelete: (song: Song) => void;
 }) {
   return (
     <ul>
@@ -300,7 +338,12 @@ function SongRows({
             <button
               type="button"
               className={song.file_hash === selected ? 'song active' : 'song'}
+              title="Clique com o botão direito para excluir"
               onClick={() => onSelect(song)}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                onDelete(song);
+              }}
             >
               <span className="title">{song.title}</span>
               <span className="artist">
