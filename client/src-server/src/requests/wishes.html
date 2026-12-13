@@ -537,6 +537,13 @@
 
         const tag = (text, kind) => el('span', { className: `tag ${kind}` }, text);
 
+        const LYRICS = {
+          word: 'Letra palavra por palavra',
+          line: 'Letra linha por linha',
+          plain: 'Letra sem sincronia',
+          none: 'Sem letra no LRCLIB',
+        };
+
         const details = (song) => [song.artist, song.album, song.year].filter(Boolean).join(' · ');
 
         // ---- prévia de 30 segundos ----
@@ -599,6 +606,7 @@
                 { className: 'info' },
                 el('b', {}, song.title),
                 el('span', {}, details(song)),
+                ...(LYRICS[song.lyrics] ? [el('span', {}, LYRICS[song.lyrics])] : []),
               );
               let action;
               if (song.state === 'library') {

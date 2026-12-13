@@ -16,6 +16,7 @@ const resultSchema = z.object({
   durationSecs: z.number().nullable(),
   coverUrl: z.string().nullable(),
   previewUrl: z.string().nullable().optional(),
+  lyrics: z.enum(['word', 'line', 'plain', 'none']).nullable().optional(),
 });
 
 type Result = z.infer<typeof resultSchema>;
@@ -54,6 +55,13 @@ function PreviewButton({
 function PreviewNotice({ failed }: { failed: boolean }) {
   return failed ? <p className="error">Não foi possível tocar a prévia.</p> : null;
 }
+
+const LYRICS_LABELS = {
+  word: 'Letra palavra por palavra',
+  line: 'Letra linha por linha',
+  plain: 'Letra sem sincronia',
+  none: 'Sem letra no LRCLIB',
+} as const satisfies Record<NonNullable<Result['lyrics']>, string>;
 
 const minutes = (seconds: number | null): string =>
   seconds === null
@@ -188,6 +196,9 @@ export function FindPanel({ onDownloaded }: { onDownloaded: (song: Song) => void
                   result.album,
                   result.year?.toString(),
                   minutes(result.durationSecs),
+                  result.lyrics === null || result.lyrics === undefined
+                    ? ''
+                    : LYRICS_LABELS[result.lyrics],
                 ]
                   .filter((part) => part !== undefined && part !== '')
                   .join(' · ')}

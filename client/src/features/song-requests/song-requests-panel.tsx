@@ -51,6 +51,19 @@ const details = (song: { album: string; year: number | null; genre: string | nul
     .filter((part) => part !== '')
     .join(' · ');
 
+const LYRICS_LABELS = {
+  word: 'requests.lyrics.word',
+  line: 'requests.lyrics.line',
+  plain: 'requests.lyrics.plain',
+  none: 'requests.lyrics.none',
+} as const satisfies Record<NonNullable<CatalogueResult['lyrics']>, TranslationKey>;
+
+function LyricsAvailability({ lyrics }: { lyrics: CatalogueResult['lyrics'] }) {
+  return lyrics === null || lyrics === undefined ? null : (
+    <span className="block truncate text-xs text-muted-foreground">{t(LYRICS_LABELS[lyrics])}</span>
+  );
+}
+
 function Cover({ url }: { url: string | null }) {
   return url === null ? (
     <div className="size-12 shrink-0 rounded bg-muted" aria-hidden />
@@ -78,6 +91,7 @@ function RequestForm({ song, onDone }: { song: CatalogueResult; onDone: () => vo
           <p className="truncate text-sm text-muted-foreground">
             {song.artist} · {details(song)}
           </p>
+          <LyricsAvailability lyrics={song.lyrics} />
         </div>
       </div>
       <Input
@@ -181,6 +195,7 @@ function CatalogueSearch() {
                   <span className="block truncate text-xs text-muted-foreground">
                     {song.artist} · {details(song)}
                   </span>
+                  <LyricsAvailability lyrics={song.lyrics} />
                 </span>
               </button>
             </li>

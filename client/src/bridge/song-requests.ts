@@ -11,6 +11,7 @@ const catalogueResultSchema = z.object({
   durationSecs: z.number().nullable(),
   coverUrl: z.string().nullable(),
   previewUrl: z.string().nullable().optional(),
+  lyrics: z.enum(['word', 'line', 'plain', 'none']).nullable().optional(),
 });
 
 const requestStatusSchema = z.enum([

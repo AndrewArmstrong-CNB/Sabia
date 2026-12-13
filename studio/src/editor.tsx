@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { z } from 'zod';
 
 import { AiPanel } from './ai-panel';
+import { AlignmentCheck } from './alignment-check';
 import { call, exportSong, loadSong, pickFolder, saveLyricsFile } from './api';
 import { vocalOnset } from './engine';
 import { useHistory } from './history';
@@ -278,6 +279,8 @@ export function Editor({
       {importing ? (
         <LyricsImport song={song} onClose={() => setImporting(false)} onImported={onSongChanged} />
       ) : null}
+
+      <AlignmentCheck quality={transcript.quality} dirty={dirty} />
 
       <AiPanel song={song} dirty={dirty} onChanged={onSongChanged} />
 

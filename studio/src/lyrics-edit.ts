@@ -1,6 +1,14 @@
-import type { Segment, Transcript } from './types';
+import type { Segment, Transcript, Word } from './types';
 
 export const MIN_WORD = 0.05;
+
+/** A word with new text: its romanized reading described the old text, so it goes. */
+function retext(word: Word, text: string): Word {
+  if (text === word.word) {
+    return word;
+  }
+  return { ...word, word: text, reading: undefined };
+}
 
 export type Selection = { segment: number; word: number };
 
@@ -39,7 +47,7 @@ export function editWord(
       }
       const start = Math.max(0, change.start ?? word.start);
       const end = Math.max(start + MIN_WORD, change.end ?? word.end);
-      return { ...word, word: change.word ?? word.word, start, end };
+      return { ...retext(word, change.word ?? word.word), start, end };
     });
     const separator = segment.text.includes(' ') ? ' ' : '';
     const text = change.word === undefined ? segment.text : lineText(words, separator);
@@ -134,10 +142,7 @@ export function setLineText(transcript: Transcript, index: number, text: string)
       return {
         ...segment,
         text: words.join(' '),
-        words: segment.words.map((word, position) => ({
-          ...word,
-          word: words[position] ?? word.word,
-        })),
+        words: segment.words.map((word, position) => retext(word, words[position] ?? word.word)),
       };
     }
     return spreadLine(text, segment.start, segment.end, nextId(transcript));

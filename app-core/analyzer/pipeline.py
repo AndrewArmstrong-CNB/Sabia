@@ -8,7 +8,7 @@ import tempfile
 from gpu import hard_free_gpu, log_vram
 from whisper_compat import progress
 from key_detect import detect_key
-from stems import separate_stems, separate_stems_uvr
+from stems import DEMUCS_NAME, FALLBACK_MODEL, KARAOKE_MODEL, separate_stems, separate_stems_uvr
 from transcribe import transcribe_vocals
 from align import align_lyrics
 
@@ -61,16 +61,29 @@ def copy_stem(src, dest):
     )
 
 
+def read_separator_name(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return f.read().strip() or "unknown"
+    except OSError:
+        return "unknown"
+
+
 def separate_and_cache(audio_path, output_dir, file_hash, separator, device, key, tempo, free_gpu_fn=None):
-    """Run stem separation or reuse cached stems. Returns the vocals path."""
+    """Run stem separation or reuse cached stems.
+
+    Returns (vocals_path, separator_name). The name comes from a sidecar file
+    written next to the stems, and is "unknown" for stems that predate it.
+    """
     key_safe = sanitize_key(key)
     tempo_safe = format_tempo(tempo)
     final_vocals = os.path.join(output_dir, f"{file_hash}_vocals_{key_safe}_{tempo_safe}.mp3")
     final_instrumental = os.path.join(output_dir, f"{file_hash}_instrumental_{key_safe}_{tempo_safe}.mp3")
+    model_path = os.path.join(output_dir, f"{file_hash}_separator.txt")
 
     if os.path.isfile(final_vocals) and os.path.isfile(final_instrumental):
         progress(50, "Stems already cached, skipping separation")
-        return final_vocals
+        return final_vocals, read_separator_name(model_path)
 
     legacy_mp3_v = os.path.join(output_dir, f"{file_hash}_vocals.mp3")
     legacy_mp3_i = os.path.join(output_dir, f"{file_hash}_instrumental.mp3")
@@ -78,7 +91,7 @@ def separate_and_cache(audio_path, output_dir, file_hash, separator, device, key
         progress(50, "Copying legacy mp3 stems to key/tempo variant...")
         copy_stem(legacy_mp3_v, final_vocals)
         copy_stem(legacy_mp3_i, final_instrumental)
-        return final_vocals
+        return final_vocals, read_separator_name(model_path)
 
     for ext in (".ogg", ".wav"):
         legacy_v = os.path.join(output_dir, f"{file_hash}_vocals{ext}")
@@ -87,25 +100,32 @@ def separate_and_cache(audio_path, output_dir, file_hash, separator, device, key
             progress(50, f"Converting legacy {ext} stems to MP3...")
             convert_to_mp3(legacy_v, final_vocals)
             convert_to_mp3(legacy_i, final_instrumental)
-            return final_vocals
+            return final_vocals, read_separator_name(model_path)
 
     with tempfile.TemporaryDirectory(prefix="sabia_") as work_dir:
-        if separator == "karaoke":
+        if separator in ("karaoke", "roformer"):
             torch_home = os.environ.get("TORCH_HOME", "")
             models_base = os.path.dirname(torch_home) if torch_home else output_dir
             uvr_models_dir = os.path.join(models_base, "audio_separator")
             os.makedirs(uvr_models_dir, exist_ok=True)
-            vp, ip = separate_stems_uvr(audio_path, work_dir, uvr_models_dir)
+            vp, ip, used = separate_stems_uvr(
+                audio_path, work_dir, uvr_models_dir, device,
+                models=(FALLBACK_MODEL, KARAOKE_MODEL) if separator == "roformer" else (KARAOKE_MODEL, FALLBACK_MODEL),
+            )
         else:
             vp, ip = separate_stems(audio_path, work_dir, device)
+            used = DEMUCS_NAME
         progress(51, "Saving stems to cache...")
         convert_to_mp3(vp, final_vocals)
         convert_to_mp3(ip, final_instrumental)
 
+    with open(model_path, "w", encoding="utf-8") as f:
+        f.write(used)
+
     if free_gpu_fn:
         free_gpu_fn()
 
-    return final_vocals
+    return final_vocals, used
 
 
 def transcribe_or_align(
@@ -171,8 +191,9 @@ def run_pipeline(
         tempo = 1.0
 
         vocals_path = None
+        separator_name = None
         if not skip_separation:
-            vocals_path = separate_and_cache(
+            vocals_path, separator_name = separate_and_cache(
                 audio_path, output_dir, file_hash, separator, device,
                 key=detected_key,
                 tempo=tempo,
@@ -194,6 +215,8 @@ def run_pipeline(
             # A song separated without lyrics still needs a well-formed transcript.
             transcript.setdefault("segments", [])
             transcript["no_stems"] = bool(skip_separation)
+            if separator_name:
+                transcript["separator"] = separator_name
             progress(95, "Writing transcript...")
             with open(transcript_path, "w", encoding="utf-8") as f:
                 json.dump(transcript, f, ensure_ascii=False, indent=2)
@@ -217,6 +240,11 @@ def run_pipeline(
 
         transcript["key"] = detected_key
         transcript["tempo"] = normalize_tempo(tempo)
+        if separator_name:
+            transcript["separator"] = separator_name
+            quality = transcript.get("quality")
+            if isinstance(quality, dict):
+                quality["separator"] = separator_name
 
         progress(95, "Writing transcript...")
         with open(transcript_path, "w", encoding="utf-8") as f:

@@ -19,6 +19,9 @@ pub struct LrcWord {
     pub word: String,
     pub start: f64,
     pub end: f64,
+    /// The romanized reading the analyzer attached to a CJK token.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reading: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -302,6 +305,7 @@ pub(crate) fn parse_lrc(text: &str) -> Result<ParsedLrc, String> {
                         word: word.clone(),
                         start,
                         end,
+                        reading: None,
                     });
                 }
                 words
@@ -310,6 +314,7 @@ pub(crate) fn parse_lrc(text: &str) -> Result<ParsedLrc, String> {
                 word: entry.text.clone(),
                 start: seg_start,
                 end: seg_end,
+                reading: None,
             }],
         };
 

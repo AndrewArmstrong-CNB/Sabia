@@ -489,7 +489,7 @@ impl AppConfig {
     pub fn separator(&self) -> &str {
         self.separator
             .as_deref()
-            .filter(|separator| matches!(*separator, "karaoke" | "demucs"))
+            .filter(|separator| matches!(*separator, "karaoke" | "roformer" | "demucs"))
             .unwrap_or("karaoke")
     }
 

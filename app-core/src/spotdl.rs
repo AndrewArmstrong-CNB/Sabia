@@ -62,6 +62,9 @@ fn newest_audio(dir: &Path, since: SystemTime) -> Option<PathBuf> {
         .map(|entry| entry.path())
 }
 
+/// Where SpotDL looks for audio, in order: a video YouTube refuses to serve falls back to the next one.
+const AUDIO_PROVIDERS: [&str; 2] = ["youtube", "soundcloud"];
+
 /// Downloads the best match for `query` (a song name and artist) into `dir` as an MP3 and returns the file.
 pub fn download_track(query: &str, dir: &Path) -> Result<PathBuf, String> {
     let query = query.trim();
@@ -73,41 +76,41 @@ pub fn download_track(query: &str, dir: &Path) -> Result<PathBuf, String> {
     }
     std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
 
-    let started = SystemTime::now();
-    let mut command = silent_command(spotdl_script());
-    command
-        .arg("download")
-        .arg(query)
-        .arg("--output")
-        .arg(dir.join("{artists} - {title}.{output-ext}"))
-        .args(["--format", "mp3", "--threads", "1", "--ffmpeg"])
-        .arg(ffmpeg_path())
-        .current_dir(dir);
-    let mut log = String::new();
-    run_logged(command, &mut |line| {
-        log.push_str(line);
-        log.push('\n');
-    })
-    .map_err(|error| format!("O SpotDL falhou: {error}"))?;
+    let mut failure = String::new();
+    for provider in AUDIO_PROVIDERS {
+        let started = SystemTime::now();
+        let mut command = silent_command(spotdl_script());
+        command
+            .arg("download")
+            .arg(query)
+            .args(["--audio", provider])
+            .arg("--output")
+            .arg(dir.join("{artists} - {title}.{output-ext}"))
+            .args(["--format", "mp3", "--threads", "1", "--ffmpeg"])
+            .arg(ffmpeg_path())
+            .current_dir(dir);
+        let mut log = String::new();
+        run_logged(command, &mut |line| {
+            log.push_str(line);
+            log.push('\n');
+        })
+        .map_err(|error| format!("O SpotDL falhou: {error}"))?;
 
-    // A song downloaded before is skipped, not fetched again: its file is then older than this run.
-    let skipped =
-        log.to_lowercase().contains("skipping") || log.to_lowercase().contains("already exists");
-    newest_audio(
-        dir,
-        if skipped {
+        // A song downloaded before is skipped, not fetched again: its file is then older than this run.
+        let lowered = log.to_lowercase();
+        let skipped = lowered.contains("skipping") || lowered.contains("already exists");
+        let since = if skipped {
             SystemTime::UNIX_EPOCH
         } else {
             started
-        },
-    )
-    .ok_or_else(|| {
+        };
+        if let Some(file) = newest_audio(dir, since) {
+            return Ok(file);
+        }
         let tail: Vec<&str> = log.lines().rev().take(4).collect();
-        format!(
-            "O SpotDL não gerou nenhum arquivo ({})",
-            tail.into_iter().rev().collect::<Vec<_>>().join(" | ")
-        )
-    })
+        failure = tail.into_iter().rev().collect::<Vec<_>>().join(" | ");
+    }
+    Err(format!("O SpotDL não gerou nenhum arquivo ({failure})"))
 }
 
 /// A song of a Spotify playlist or album, as SpotDL describes it.

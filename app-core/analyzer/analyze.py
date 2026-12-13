@@ -42,8 +42,8 @@ def main():
     parser.add_argument("--model", default="large-v3", help="Whisper model name")
     parser.add_argument("--beam-size", type=int, default=5, help="Beam size for decoding")
     parser.add_argument("--batch-size", type=int, default=16, help="Batch size for transcription")
-    parser.add_argument("--separator", default="karaoke", choices=["karaoke", "demucs"],
-                        help="Stem separation method: karaoke (UVR, cleaner) or demucs (faster)")
+    parser.add_argument("--separator", default="karaoke", choices=["karaoke", "roformer", "demucs"],
+                        help="Stem separation method: karaoke (lead vocal only), roformer (all vocals, highest detail) or demucs (faster)")
     parser.add_argument("--engine", default="whisper", choices=["whisper", "parakeet"],
                         help="Transcription engine: whisper (default) or parakeet (NeMo on CUDA, ONNX elsewhere)")
     parser.add_argument("--align-backend", dest="align_backend", default="whisperx",

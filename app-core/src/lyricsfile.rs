@@ -123,6 +123,7 @@ pub(crate) fn parse_lyricsfile(yaml: &str) -> Result<ParsedLyricsfile, String> {
                         .words
                         .get(at + 1)
                         .map_or(end.max(*start), |next| next.1.max(*start)),
+                    reading: None,
                 })
                 .collect()
         } else {
@@ -130,6 +131,7 @@ pub(crate) fn parse_lyricsfile(yaml: &str) -> Result<ParsedLyricsfile, String> {
                 word: line.text.clone(),
                 start: line.start,
                 end,
+                reading: None,
             }]
         };
         segments.push(LrcSegment {

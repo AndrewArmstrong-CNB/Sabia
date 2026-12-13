@@ -46,9 +46,14 @@ def align_lyrics(
     clean_lines: list[str] = []
     line_spans: list[list[tuple[int, int, str]]] = []
     line_windows: list[tuple[float, float]] | None = [] if windows is not None else None
+    skipped: list[tuple[int, str, tuple[float, float]]] = []
     for index, line in enumerate(lines):
         text = line.strip() if isinstance(line, str) else str(line).strip()
         text, spans = cjk.parse_reading_markup(text)
+        if text and _is_instrumental(text):
+            if windows is not None:
+                skipped.append((len(clean_lines), text, windows[index]))
+            continue
         if text:
             clean_lines.append(text)
             line_spans.append(spans)
@@ -57,7 +62,13 @@ def align_lyrics(
     if line_windows is not None:
         print(
             f"[sabia:LOG] Line timings provided: aligning words within "
-            f"{len(line_windows)} line windows",
+            f"{len(line_windows)} line windows ({len(skipped)} instrumental lines kept out)",
+            flush=True,
+        )
+    else:
+        print(
+            "[sabia:LOG] No line timings (plain lyrics only): aligning the whole song in one "
+            "pass, which can drift",
             flush=True,
         )
     if any(line_spans):
@@ -94,20 +105,35 @@ def align_lyrics(
     progress(80, f"Final alignment from {vocal_start:.1f}s...")
 
     import qwen_align
+    fallback = None
+    if get_align_backend() == "qwen" and not qwen_align.is_supported(language):
+        fallback = f"language {language} is not covered by the qwen aligner"
+        print(f"[sabia:LOG] Falling back to wav2vec2: {fallback}", flush=True)
     if get_align_backend() == "qwen" and qwen_align.is_supported(language):
-        qwen_segments = _align_lyrics_qwen(
+        qwen_segments, qwen_problem = _align_lyrics_qwen(
             clean_lines, line_spans, audio, language, vocal_start, vocal_end, pre_align_cleanup,
             line_windows,
         )
+        fallback = f"qwen {qwen_problem}"
         if qwen_segments is not None:
+            clamped = _clamp_to_windows(qwen_segments, line_windows, duration_secs)
             _trim_words_to_vocals(qwen_segments, audio)
+            qwen_segments = _restore_instrumental(qwen_segments, skipped, len(clean_lines))
             progress(90, f"Alignment complete: {len(qwen_segments)} segments, lang={language}")
             if qwen_segments:
                 print(f"[sabia:LOG] First segment: '{qwen_segments[0]['text'][:100]}'", flush=True)
                 print(f"[sabia:LOG] Last segment: '{qwen_segments[-1]['text'][:100]}'", flush=True)
-            return {"language": language, "segments": qwen_segments, "source": "lyrics"}
+            return {
+                "language": language,
+                "segments": qwen_segments,
+                "source": "lyrics",
+                "quality": check_alignment(
+                    qwen_segments, audio, "qwen",
+                    line_timed=line_windows is not None, clamped=clamped,
+                ),
+            }
         print(
-            "[sabia:LOG] Qwen lyrics alignment unavailable; falling back to wav2vec2 path",
+            f"[sabia:LOG] Falling back to wav2vec2 ({fallback})",
             flush=True,
         )
 
@@ -149,18 +175,44 @@ def align_lyrics(
             align_result, clean_lines, line_spans, language, line_windows,
         )
 
+    clamped = _clamp_to_windows(segments, line_windows, duration_secs)
     _trim_words_to_vocals(segments, audio)
+    segments = _restore_instrumental(segments, skipped, len(clean_lines))
 
     progress(90, f"Alignment complete: {len(segments)} segments, lang={language}")
     if segments:
         print(f"[sabia:LOG] First segment: '{segments[0]['text'][:100]}'", flush=True)
         print(f"[sabia:LOG] Last segment: '{segments[-1]['text'][:100]}'", flush=True)
 
-    return {"language": language, "segments": segments, "source": "lyrics"}
+    return {
+        "language": language,
+        "segments": segments,
+        "source": "lyrics",
+        "quality": check_alignment(
+            segments, audio, "wav2vec2",
+            line_timed=line_windows is not None, clamped=clamped, fallback=fallback,
+        ),
+    }
 
 # LRC line timestamps are often a little early or late, so each line is aligned
-# against its window widened by this much on both sides.
-WINDOW_PAD_SECONDS = 0.5
+# against its window widened by this much before its start and after its end.
+WINDOW_LEAD_SECONDS = 0.25
+WINDOW_TRAIL_SECONDS = 0.15
+WINDOW_PADDING = (WINDOW_LEAD_SECONDS, WINDOW_TRAIL_SECONDS)
+
+# Words stay inside their line: the first may start this early and the last
+# must end by the next line's timestamp.
+CLAMP_EARLY_SECONDS = 0.15
+
+_INSTRUMENTAL_MARKER = re.compile(
+    r"^[\[(（]\s*(?:instrumental|intro|outro|solo|interlude|break|music)\s*[\])）]$",
+    re.IGNORECASE,
+)
+
+
+def _is_instrumental(text: str) -> bool:
+    """A line with nothing to sing: only symbols such as ♪, or an [Instrumental] marker."""
+    return not re.search(r"\w", text) or bool(_INSTRUMENTAL_MARKER.match(text))
 
 
 def _line_windows(raw, line_count: int) -> list[tuple[float, float]] | None:
@@ -194,8 +246,8 @@ def _window_segments(
     return [
         {
             "text": text,
-            "start": max(0.0, start - WINDOW_PAD_SECONDS),
-            "end": min(duration, end + WINDOW_PAD_SECONDS),
+            "start": max(0.0, start - WINDOW_LEAD_SECONDS),
+            "end": min(duration, end + WINDOW_TRAIL_SECONDS),
         }
         for text, (start, end) in zip(texts, windows)
         if text
@@ -274,6 +326,126 @@ def _trim_words_to_vocals(segments: list[dict], audio) -> None:
             seg["end"] = max(seg["start"], words[-1]["end"])
     if trimmed:
         print(f"[sabia:LOG] Trimmed {trimmed} words stretched over vocal silences", flush=True)
+
+
+def _clamp_to_windows(
+    segments: list[dict], windows: list[tuple[float, float]] | None, duration: float,
+) -> int:
+    """Keep every word inside its own line and return how many had to move.
+
+    The first word may start ``CLAMP_EARLY_SECONDS`` before the line's timestamp
+    and the last must end by the next line's timestamp (the end of the audio for
+    the last line). Only runs when each segment is one lyric line with a window.
+    """
+    if windows is None:
+        return 0
+    if len(segments) != len(windows):
+        print(
+            f"[sabia:LOG] Line clamp skipped: {len(segments)} segments for {len(windows)} windows",
+            flush=True,
+        )
+        return 0
+    moved = 0
+    last = len(segments) - 1
+    for index, (seg, (line_start, line_end)) in enumerate(zip(segments, windows)):
+        low = max(0.0, line_start - CLAMP_EARLY_SECONDS)
+        high = max(low, duration if index == last else line_end)
+        words = seg.get("words") or []
+        changed = 0
+        for w in words:
+            start = min(max(w["start"], low), high)
+            end = min(max(w["end"], start), high)
+            if (start, end) != (w["start"], w["end"]):
+                w["start"], w["end"] = round(start, 3), round(end, 3)
+                changed += 1
+        if words:
+            seg["start"] = words[0]["start"]
+            seg["end"] = max(seg["start"], words[-1]["end"])
+        moved += changed
+        shown = f"{words[0]['start']:.2f}-{words[-1]['end']:.2f}" if words else "no words"
+        print(
+            f"[sabia:LOG] Line {index + 1}/{len(segments)} window {line_start:.2f}-{line_end:.2f}: "
+            f"{len(words)} words, {shown}"
+            + (f", {changed} moved inside the line" if changed else ""),
+            flush=True,
+        )
+    return moved
+
+
+def _restore_instrumental(
+    segments: list[dict], skipped: list[tuple[int, str, tuple[float, float]]], sung_lines: int,
+) -> list[dict]:
+    """Put the instrumental lines back, without words, at their original times."""
+    if not skipped:
+        return segments
+    if len(segments) != sung_lines:
+        print("[sabia:LOG] Instrumental lines not restored: the sung lines did not map one to one", flush=True)
+        return segments
+    restored = list(segments)
+    for offset, (position, text, (start, end)) in enumerate(skipped):
+        restored.insert(
+            position + offset,
+            {"text": text, "start": round(start, 3), "end": round(end, 3), "words": []},
+        )
+    return restored
+
+
+_OVERLAP_TOLERANCE_SECS = 0.05
+_COMPRESSED_LINE_SECS = 0.3
+_COMPRESSED_LINE_MIN_WORDS = 3
+_STRETCHED_WORD_SECS = 10.0
+_MAX_FLAGGED_LINES = 20
+
+
+def check_alignment(
+    segments: list[dict], audio, aligner: str, *,
+    line_timed: bool, clamped: int, fallback: str | None = None,
+) -> dict:
+    """Report where the aligned words look wrong, without changing them.
+
+    Objective facts only, in seconds on the vocal stem's clock: words that sit
+    entirely inside a long vocal silence, words that start before the previous
+    one ended, lines of several words squeezed into a fraction of a second, and
+    words stretched over many seconds. ``flagged_lines`` are indexes into
+    ``segments``; ``suspect`` is true when any check found something.
+    """
+    gaps = silent_gaps(audio)
+    in_silence = overlaps = compressed = stretched = 0
+    flagged: list[int] = []
+    previous_end = None
+    for index, seg in enumerate(segments):
+        words = [w for w in seg.get("words") or [] if w.get("start") is not None and w.get("end") is not None]
+        line_hits = 0
+        for w in words:
+            if any(g_start <= w["start"] and w["end"] <= g_end for g_start, g_end in gaps):
+                in_silence += 1
+                line_hits += 1
+            if previous_end is not None and w["start"] < previous_end - _OVERLAP_TOLERANCE_SECS:
+                overlaps += 1
+                line_hits += 1
+            if w["end"] - w["start"] > _STRETCHED_WORD_SECS:
+                stretched += 1
+                line_hits += 1
+            previous_end = w["end"]
+        if len(words) >= _COMPRESSED_LINE_MIN_WORDS and words[-1]["end"] - words[0]["start"] < _COMPRESSED_LINE_SECS:
+            compressed += 1
+            line_hits += 1
+        if line_hits and len(flagged) < _MAX_FLAGGED_LINES:
+            flagged.append(index)
+    report = {
+        "aligner": aligner,
+        "line_timed": line_timed,
+        "clamped_words": clamped,
+        "fallback": fallback,
+        "words_in_silence": in_silence,
+        "overlapping_words": overlaps,
+        "compressed_lines": compressed,
+        "stretched_words": stretched,
+        "flagged_lines": flagged,
+        "suspect": bool(in_silence or overlaps or compressed or stretched),
+    }
+    print(f"[sabia:LOG] Alignment check: {report}", flush=True)
+    return report
 
 
 def _normalize(word: str) -> str:
@@ -449,14 +621,14 @@ def _align_lyrics_qwen(
     vocal_end: float,
     pre_align_cleanup=None,
     line_windows: list[tuple[float, float]] | None = None,
-) -> list[dict] | None:
+) -> tuple[list[dict] | None, str]:
     """Align lyrics with Qwen3-ForcedAligner and map tokens back to lines.
 
     Without LRC windows, the whole vocal region is aligned in one pass against
     the newline-joined lyrics and the flat token stream is sliced onto lines.
     With windows, each line is aligned independently so a failed line cannot
-    shift later ones. Returns ``None`` on any qwen failure so the caller falls
-    back to the wav2vec2 path.
+    shift later ones. Returns ``(None, reason)`` on any qwen failure so the caller
+    falls back to the wav2vec2 path.
     """
     import qwen_align
 
@@ -468,24 +640,27 @@ def _align_lyrics_qwen(
     try:
         result = qwen_align.qwen_align_with_cpu_fallback(
             raw_segments, audio, language, pre_align_cleanup,
+            pad=(0.0, 0.0) if line_windows is not None else (
+                qwen_align.SLICE_PAD_SECONDS, qwen_align.SLICE_PAD_SECONDS,
+            ),
         )
     except qwen_align.QwenUnsupportedError as e:
         print(f"[sabia:LOG] Qwen aligner unsupported: {e}", flush=True)
-        return None
+        return None, f"unsupported: {e}"
     except Exception as e:
         print(f"[sabia:LOG] Qwen aligner failed: {e}", flush=True)
-        return None
+        return None, f"failed: {e}"
 
     segments = _map_qwen_units_to_lines(result, clean_lines, line_spans, language, line_windows)
     if not segments:
-        return None
+        return None, "returned no lines"
 
     total_words = sum(len(s["words"]) for s in segments)
     print(
         f"[sabia:LOG] Qwen lyrics alignment: {len(segments)} lines, {total_words} tokens",
         flush=True,
     )
-    return segments
+    return segments, ""
 
 
 def _map_qwen_units_to_lines(

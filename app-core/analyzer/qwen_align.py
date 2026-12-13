@@ -44,8 +44,9 @@ SUPPORTED_LANGS = frozenset(
 # a margin so boundary padding never pushes a slice over the edge.
 MAX_SEGMENT_SECONDS = 285.0
 
-# Small pad around each segment slice so the aligner sees the leading/trailing
-# phonemes that whisper's segment bounds may clip.
+# Default pad around each segment slice so the aligner sees the leading/trailing
+# phonemes that whisper's segment bounds may clip. Callers whose segments
+# already carry their own pad (lyric line windows) pass ``pad=(0.0, 0.0)``.
 SLICE_PAD_SECONDS = 0.2
 
 # Bound peak memory: align at most this many segments per forward pass.
@@ -68,7 +69,10 @@ def _pick_dtype(device: str):
     return torch.bfloat16 if device == "cuda" else torch.float32
 
 
-def qwen_align(raw_segments, audio, language: str, device: str) -> dict:
+def qwen_align(
+    raw_segments, audio, language: str, device: str,
+    pad: tuple[float, float] = (SLICE_PAD_SECONDS, SLICE_PAD_SECONDS),
+) -> dict:
     """Align ``raw_segments`` to ``audio`` with Qwen3-ForcedAligner.
 
     ``audio`` is a 16kHz mono waveform (numpy array or 1-D tensor). Each segment
@@ -95,8 +99,8 @@ def qwen_align(raw_segments, audio, language: str, device: str) -> dict:
             prepared.append(None)
             continue
 
-        start = max(0.0, float(seg.get("start", 0.0)) - SLICE_PAD_SECONDS)
-        end = min(total_seconds, float(seg.get("end", total_seconds)) + SLICE_PAD_SECONDS)
+        start = max(0.0, float(seg.get("start", 0.0)) - pad[0])
+        end = min(total_seconds, float(seg.get("end", total_seconds)) + pad[1])
         if end <= start:
             prepared.append(None)
             continue
@@ -193,7 +197,10 @@ def qwen_align(raw_segments, audio, language: str, device: str) -> dict:
     return {"segments": aligned_segments, "word_segments": word_segments}
 
 
-def qwen_align_with_cpu_fallback(raw_segments, audio, language: str, pre_align_cleanup=None) -> dict:
+def qwen_align_with_cpu_fallback(
+    raw_segments, audio, language: str, pre_align_cleanup=None,
+    pad: tuple[float, float] = (SLICE_PAD_SECONDS, SLICE_PAD_SECONDS),
+) -> dict:
     """Run :func:`qwen_align` on the best available device, retrying on CPU if the
     accelerator runs out of memory.
 
@@ -204,7 +211,7 @@ def qwen_align_with_cpu_fallback(raw_segments, audio, language: str, pre_align_c
     """
     device = detect_device()
     try:
-        return qwen_align(raw_segments, audio, language, device)
+        return qwen_align(raw_segments, audio, language, device, pad)
     except Exception as e:
         lower = str(e).lower()
         is_oom = "out of memory" in lower or "outofmemoryerror" in lower
@@ -219,4 +226,4 @@ def qwen_align_with_cpu_fallback(raw_segments, audio, language: str, pre_align_c
                 pre_align_cleanup()
             except Exception:
                 pass
-        return qwen_align(raw_segments, audio, language, "cpu")
+        return qwen_align(raw_segments, audio, language, "cpu", pad)

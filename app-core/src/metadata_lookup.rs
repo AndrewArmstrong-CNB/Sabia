@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use tracing::warn;
 
 use crate::library_db;
+use crate::lyrics::{LyricsAvailability, lyrics_availability};
 use crate::song::Song;
 
 const SEARCH_URL: &str = "https://itunes.apple.com/search";
@@ -240,6 +241,8 @@ pub struct CatalogueResult {
     pub cover_url: Option<String>,
     /// A 30 second sample of the song, from the catalogue's own audio hosts.
     pub preview_url: Option<String>,
+    /// The timing LRCLIB has for the lyrics; absent when it could not be checked.
+    pub lyrics: Option<LyricsAvailability>,
 }
 
 /// A sample address is only believed when it is https and from the catalogue's audio hosts.
@@ -274,7 +277,7 @@ pub fn search_catalogue(term: &str) -> Result<Vec<CatalogueResult>, String> {
         .read_json()
         .map_err(|_| "Unexpected catalogue answer".to_string())?;
 
-    Ok(parsed
+    let mut songs: Vec<CatalogueResult> = parsed
         .results
         .into_iter()
         .filter_map(|track| {
@@ -293,7 +296,17 @@ pub fn search_catalogue(term: &str) -> Result<Vec<CatalogueResult>, String> {
                 duration_secs: track.track_time_millis.map(|millis| millis as f64 / 1000.0),
                 cover_url: track.artwork_url100.as_deref().map(larger_cover),
                 preview_url: track.preview_url.and_then(catalogue_preview),
+                lyrics: None,
             })
         })
-        .collect())
+        .collect();
+
+    std::thread::scope(|scope| {
+        for song in &mut songs {
+            scope.spawn(move || {
+                song.lyrics = lyrics_availability(&song.title, &song.artist, song.duration_secs);
+            });
+        }
+    });
+    Ok(songs)
 }

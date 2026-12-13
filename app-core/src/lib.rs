@@ -55,9 +55,9 @@ pub use library_model::{
 };
 pub use lrc::{LrcSegment as TranscriptSegment, LrcWord as TranscriptWord};
 pub use lyrics::{
-    LineWindow, LrclibCandidate, LyricsFile, SidecarLrc, SidecarLrcKind, align_lrc_lyrics,
-    apply_timed_lyrics, apply_transcript_segments, load_lyrics_file, load_sidecar_lrc, provide_lrc,
-    save_lyrics_and_realign, search_lrclib_for_hash,
+    LineWindow, LrclibCandidate, LyricsAvailability, LyricsFile, SidecarLrc, SidecarLrcKind,
+    align_lrc_lyrics, apply_timed_lyrics, apply_transcript_segments, load_lyrics_file,
+    load_sidecar_lrc, provide_lrc, save_lyrics_and_realign, search_lrclib_for_hash,
 };
 pub use media_roots::local_media_roots;
 pub use metadata_lookup::{

@@ -22,7 +22,12 @@ export const audioPathsSchema = z.object({
   vocals: z.string().nullable(),
 });
 
-const wordSchema = z.object({ word: z.string(), start: z.number(), end: z.number() });
+const wordSchema = z.object({
+  word: z.string(),
+  start: z.number(),
+  end: z.number(),
+  reading: z.string().nullish(),
+});
 const segmentSchema = z.object({
   text: z.string(),
   start: z.number(),
@@ -31,9 +36,21 @@ const segmentSchema = z.object({
   voice: z.enum(['duet', 'backing']).nullish(),
 });
 
+const qualitySchema = z.object({
+  aligner: z.string(),
+  separator: z.string().optional(),
+  words_in_silence: z.number(),
+  overlapping_words: z.number(),
+  compressed_lines: z.number(),
+  stretched_words: z.number(),
+  flagged_lines: z.array(z.number()),
+  suspect: z.boolean(),
+});
+
 export const transcriptSchema = z.object({
   language: z.string().nullish(),
   segments: z.array(segmentSchema),
+  quality: qualitySchema.nullish(),
 });
 
 export type Song = z.infer<typeof songSchema>;
@@ -46,7 +63,9 @@ export type Segment = Omit<z.infer<typeof segmentSchema>, 'words' | 'voice'> & {
   /** Who sings the line when it is not the lead voice. */
   voice?: 'duet' | 'backing';
 };
-export type Transcript = { segments: Segment[] };
+/** What the aligner's own check found; it describes the timing as aligned, not as edited since. */
+export type AlignmentQuality = z.infer<typeof qualitySchema>;
+export type Transcript = { segments: Segment[]; quality?: AlignmentQuality };
 
 export const parseTranscript = (value: unknown): Transcript => {
   const parsed = transcriptSchema.parse(value);
@@ -56,7 +75,13 @@ export const parseTranscript = (value: unknown): Transcript => {
     const words: Word[] = [];
     for (const word of segment.words) {
       next += 1;
-      words.push({ word: word.word, start: word.start, end: word.end, id: next });
+      words.push({
+        word: word.word,
+        start: word.start,
+        end: word.end,
+        reading: word.reading ?? undefined,
+        id: next,
+      });
     }
     segments.push({
       text: segment.text,
@@ -66,5 +91,5 @@ export const parseTranscript = (value: unknown): Transcript => {
       voice: segment.voice ?? undefined,
     });
   }
-  return { segments };
+  return { segments, quality: parsed.quality ?? undefined };
 };

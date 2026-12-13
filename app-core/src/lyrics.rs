@@ -156,6 +156,84 @@ fn fetch_lrclib_entry(agent: &ureq::Agent, id: u64) -> Option<LrclibCandidate> {
         .ok()
 }
 
+/// What LRCLIB holds for a song, the most precise timing first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LyricsAvailability {
+    /// Every word is timed.
+    Word,
+    /// Every line is timed.
+    Line,
+    /// Only the text, with no timing.
+    Plain,
+    /// LRCLIB knows no lyrics for it.
+    None,
+}
+
+/// Longest wait for LRCLIB when only checking what it has.
+const AVAILABILITY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+/// Entries whose length differs from the song's by more than this are another recording.
+const AVAILABILITY_DURATION_SLACK_SECS: f64 = 10.0;
+
+/// Asks LRCLIB which timing it has for a song, without fetching the lyrics.
+/// `None` means the answer is unknown: the title or artist is empty, or LRCLIB could not be reached.
+pub(crate) fn lyrics_availability(
+    title: &str,
+    artist: &str,
+    duration_secs: Option<f64>,
+) -> Option<LyricsAvailability> {
+    let (title, artist) = (title.trim(), artist.trim());
+    if title.is_empty() || artist.is_empty() {
+        return None;
+    }
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(AVAILABILITY_TIMEOUT))
+        .build()
+        .into();
+    let url = format!(
+        "{LRCLIB_API}/v2/search?track_name={}&artist_name={}",
+        urlencoding::encode(title),
+        urlencoding::encode(artist),
+    );
+    let hits: Vec<SearchHit> = agent
+        .get(&url)
+        .header("User-Agent", USER_AGENT)
+        .call()
+        .map_err(|e| warn!("[lrclib] Availability check failed: {e}"))
+        .ok()?
+        .into_body()
+        .read_json()
+        .map_err(|e| warn!("[lrclib] Failed to parse availability: {e}"))
+        .ok()?;
+
+    let best = hits
+        .iter()
+        .filter(|hit| {
+            duration_secs.is_none_or(|duration| {
+                hit.duration_secs <= 0.0
+                    || (hit.duration_secs - duration).abs() <= AVAILABILITY_DURATION_SLACK_SECS
+            })
+        })
+        .filter_map(|hit| {
+            if hit.has_word_sync {
+                Some(LyricsAvailability::Word)
+            } else if hit.has_synced_lyrics || hit.has_lyricsfile {
+                Some(LyricsAvailability::Line)
+            } else if hit.has_plain_lyrics {
+                Some(LyricsAvailability::Plain)
+            } else {
+                None
+            }
+        })
+        .min_by_key(|kind| match kind {
+            LyricsAvailability::Word => 0,
+            LyricsAvailability::Line => 1,
+            LyricsAvailability::Plain => 2,
+            LyricsAvailability::None => 3,
+        });
+    Some(best.unwrap_or(LyricsAvailability::None))
+}
+
 pub(crate) fn lrclib_candidates(song: &Song) -> Vec<LrclibCandidate> {
     // File names often read "Artist - Title", so a song with no artist in its tags is still searched.
     let (artist, title) = crate::metadata_lookup::identity(song);

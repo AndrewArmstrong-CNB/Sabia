@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 
-import { appVersion, call, loadSongs } from './api';
+import { appVersion, call, loadSong, loadSongs } from './api';
 import {
   heartbeat,
   importRequestAudio,
@@ -17,10 +17,13 @@ import {
 } from './server';
 import { downloadWithSpotdl, spotdlInstalled } from './spotdl';
 import { songSchema, type Song } from './types';
+import { queueSchema } from './use-song-list';
 
 const POLL_MS = 15_000;
 const SCAN_WAIT_TRIES = 90;
 const SCAN_WAIT_MS = 1000;
+const ANALYSIS_POLL_MS = 2000;
+const ANALYSIS_MISSING_TRIES = 5;
 
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
@@ -45,6 +48,28 @@ async function waitForSong(
   }
   await sleep(SCAN_WAIT_MS);
   return await waitForSong(path, requestId, tries - 1);
+}
+
+/** Waits for the engine to finish the song, so its separated voice exists before it is sent. */
+async function waitForAnalysis(fileHash: string, missing = 0): Promise<void> {
+  const queue = await call('load_analysis_queue', queueSchema);
+  const entry = queue.entries[fileHash];
+  if (entry === undefined) {
+    const song = await loadSong(fileHash);
+    if (song?.is_analyzed === true) {
+      return;
+    }
+    if (missing + 1 >= ANALYSIS_MISSING_TRIES) {
+      throw new Error('O processamento da música foi cancelado antes de terminar.');
+    }
+    await sleep(ANALYSIS_POLL_MS);
+    return await waitForAnalysis(fileHash, missing + 1);
+  }
+  if (typeof entry === 'object' && 'Failed' in entry) {
+    throw new Error(`O processamento da música falhou: ${entry.Failed}`);
+  }
+  await sleep(ANALYSIS_POLL_MS);
+  return await waitForAnalysis(fileHash);
 }
 
 /** What the request knows about the song, written onto the song so the server gets it too. */
@@ -91,6 +116,7 @@ async function produce(
   await call(song.is_analyzed ? 'reanalyze_full' : 'enqueue', z.unknown(), {
     target: { kind: 'hashes', hashes: [song.file_hash] },
   });
+  await waitForAnalysis(song.file_hash);
   say('Enviando ao servidor');
   await sendSong(song.file_hash, request.id, `${request.artist} ${request.title}`);
 }

@@ -50,7 +50,14 @@ const EFFORTS: { beam: number; label: string }[] = [
 ];
 
 const SEPARATORS: Choice[] = [
-  { value: 'karaoke', label: 'UVR Karaoke — separa a voz principal com mais limpeza' },
+  {
+    value: 'karaoke',
+    label: 'Mel-Band RoFormer Karaoke — só a voz principal; os backings ficam no instrumental',
+  },
+  {
+    value: 'roformer',
+    label: 'BS-RoFormer — todas as vozes, com mais detalhe (os backings saem junto da voz)',
+  },
   { value: 'demucs', label: 'Demucs — mais suave e constante' },
 ];
 

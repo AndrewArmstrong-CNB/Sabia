@@ -9,7 +9,7 @@ const POLL_MS = 3000;
 /** The library answers a count only by listing, so a status is counted up to this many songs. */
 const COUNT_LIMIT = 10000;
 
-const queueSchema = z.object({
+export const queueSchema = z.object({
   entries: z.record(
     z.string(),
     z.union([
