@@ -13,6 +13,20 @@ below.
 
 ## [Unreleased]
 
+## [0.1.14] - 2026-12-13
+
+### Changes
+
+- Sabiá Studio: right-click a song in the list to delete it, with a confirmation first.
+- Sabiá Studio: several requests can be made at the same time, instead of waiting for the one being processed to finish.
+- Sabiá Studio: the lyrics editor shows the romaji (or other reading) of each word and lets you correct it, and Japanese, Chinese and Korean lyrics that are pasted, imported from an LRC or timed by hand get their romaji when they are saved.
+
+## [0.1.11] - 2026-12-13
+
+### Changes
+
+- Songs always look for lyrics on LRCLIB first: when it times every word, those timings are used as they are and only the vocals are separated; when it only times the lines, the words are aligned inside each line; when it has nothing, the lyrics are generated from the audio.
+
 ## [0.1.13] - 2026-12-13
 
 ### Changes
