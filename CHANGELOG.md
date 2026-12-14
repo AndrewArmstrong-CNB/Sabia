@@ -13,6 +13,14 @@ below.
 
 ## [Unreleased]
 
+## [0.1.17] - 2026-12-14
+
+### Changes
+
+- Sabiá Studio: a request asks the Alacarte server for the song when the music folder does not have it, waits up to five minutes for it to arrive and then processes it.
+- Sabiá Studio: a `.ttml` with the same name as the song's audio is imported automatically when the song is analysed, before the `.lrc` and LRCLIB; with the time of every word, nothing is left to generate.
+- Sabiá Studio: the requests it sent stay listed as "Disponível no servidor".
+
 ## [0.1.16] - 2026-12-14
 
 ### Changes
