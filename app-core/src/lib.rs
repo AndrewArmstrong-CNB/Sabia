@@ -23,7 +23,6 @@ mod song;
 mod song_edit;
 mod song_export;
 mod source;
-mod spotdl;
 mod usdx;
 mod vendor;
 mod vendor_scripts;
@@ -96,9 +95,6 @@ pub use source::{
         begin_pin as plex_begin_pin, manual_login as plex_manual_login, ping as plex_ping,
         ping_current as plex_ping_current, poll_pin as plex_poll_pin,
     },
-};
-pub use spotdl::{
-    PlaylistTrack, download_track, install_spotdl, playlist_tracks, spotdl_installed,
 };
 pub use vendor::{
     SetupFolders, SetupProgress, SetupStep, accelerator, clear_vendor_dir, is_ready, mark_ready,

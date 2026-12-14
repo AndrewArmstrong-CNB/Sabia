@@ -218,34 +218,6 @@ pub async fn node_call(
     blocking(move || node_request(&app, &method, &path, &body.unwrap_or(Value::Null))).await
 }
 
-/// Copies the audio the operator picked for a request into the library, so it shows up as a song to process.
-#[tauri::command]
-pub async fn import_request_audio(request_id: String, source: String) -> Result<String, String> {
-    blocking(move || {
-        let id_ok = request_id.len() == 36
-            && request_id
-                .chars()
-                .all(|c| c.is_ascii_hexdigit() || c == '-');
-        if !id_ok {
-            return Err("invalid request".into());
-        }
-        let Some(app_core::LibrarySource::Folder { path: library }) =
-            app_core::AppConfig::load().library_source
-        else {
-            return Err("Escolha uma pasta de músicas na lista antes de processar pedidos".into());
-        };
-        let source = PathBuf::from(source);
-        let name = source.file_name().ok_or("invalid audio file")?;
-        let dir = library.join("Pedidos").join(&request_id);
-        std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
-        let target = dir.join(name);
-        std::fs::copy(&source, &target).map_err(|error| error.to_string())?;
-        app_core::start_scan();
-        Ok(target.to_string_lossy().into_owned())
-    })
-    .await
-}
-
 /// Sends a finished song to the server: the answer to a request, or a new song when `request_id` is empty.
 #[tauri::command]
 pub async fn send_song(

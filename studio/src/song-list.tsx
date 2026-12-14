@@ -4,14 +4,13 @@ import { z } from 'zod';
 import { call, confirmAction, pickFolder } from './api';
 import { useAutoLookup } from './auto-lookup';
 import { FindPanel } from './find-panel';
-import { PlaylistPanel } from './playlist-panel';
 import { QueueList } from './queue-list';
 import { RequestItem } from './server-panel';
 import type { Song } from './types';
 import type { Node } from './use-node';
 import { useAnalysisQueue, useSongPage, useStatusCounts, type QueueEntries } from './use-song-list';
 
-type Tab = 'songs' | 'find' | 'playlist' | 'queue' | 'requests';
+type Tab = 'songs' | 'find' | 'queue' | 'requests';
 
 type Filter = 'all' | 'todo' | 'queued' | 'failed' | 'ready';
 
@@ -132,7 +131,6 @@ export function SongList({
       <SideTab
         tab={tab}
         node={node}
-        onRefresh={refreshAll}
         onFound={(song) => {
           refreshAll();
           setFilter('all');
@@ -160,22 +158,9 @@ export function SongList({
 }
 
 /** The tabs beside the song list that are panels of their own. */
-function SideTab({
-  tab,
-  node,
-  onRefresh,
-  onFound,
-}: {
-  tab: Tab;
-  node: Node;
-  onRefresh: () => void;
-  onFound: (song: Song) => void;
-}) {
+function SideTab({ tab, node, onFound }: { tab: Tab; node: Node; onFound: (song: Song) => void }) {
   if (tab === 'find') {
     return <FindPanel onDownloaded={onFound} />;
-  }
-  if (tab === 'playlist') {
-    return <PlaylistPanel node={node} onDownloaded={onRefresh} />;
   }
   if (tab === 'queue') {
     return <QueueList />;
@@ -293,7 +278,6 @@ function RequestsTab({ node }: { node: Node }) {
 const TAB_LABELS: { id: Tab; label: string }[] = [
   { id: 'songs', label: 'Músicas' },
   { id: 'find', label: 'Buscar' },
-  { id: 'playlist', label: 'Playlist' },
   { id: 'queue', label: 'Fila' },
   { id: 'requests', label: 'Pedidos' },
 ];

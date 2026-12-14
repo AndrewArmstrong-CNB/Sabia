@@ -1,5 +1,4 @@
 import { invoke } from '@tauri-apps/api/core';
-import { open } from '@tauri-apps/plugin-dialog';
 import { z } from 'zod';
 
 const inTauri = '__TAURI_INTERNALS__' in window;
@@ -85,6 +84,21 @@ export async function loadServerSongs(): Promise<ServerSong[]> {
 
 const plain = (text: string): string => text.toLowerCase().replaceAll(/[^\p{L}\p{N}]/gu, '');
 
+/** Whether two songs are the same one: the same title, and one artist name holding the other ("feat." credits). */
+export function sameSong(
+  left: { title: string; artist: string },
+  right: { title: string; artist: string },
+): boolean {
+  const [title, artist, otherArtist] = [plain(left.title), plain(left.artist), plain(right.artist)];
+  return (
+    title !== '' &&
+    title === plain(right.title) &&
+    artist !== '' &&
+    otherArtist !== '' &&
+    (artist.includes(otherArtist) || otherArtist.includes(artist))
+  );
+}
+
 /** Whether the server already has this song: the same audio, or the same title and artist. */
 export function isOnServer(
   songs: readonly ServerSong[],
@@ -103,20 +117,6 @@ export type RequestStep = 'claim' | 'progress' | 'fail' | 'release';
 
 export async function stepRequest(id: string, step: RequestStep, message?: string): Promise<void> {
   await nodeCall('POST', `/api/node/requests/${id}/${step}`, { message: message ?? null });
-}
-
-/** The audio the operator picks for a request: their own file, or one the operator chose to download with SpotDL. */
-export async function pickAudio(title: string): Promise<string | null> {
-  requireApp();
-  return await open({
-    title,
-    filters: [{ name: 'Áudio', extensions: ['mp3', 'flac', 'wav', 'm4a', 'aac', 'ogg', 'opus'] }],
-  });
-}
-
-/** Copies the picked audio into the library and returns where it landed. */
-export async function importRequestAudio(requestId: string, source: string): Promise<string> {
-  return await invoke<string>('import_request_audio', { requestId, source });
 }
 
 /** Sends a finished song: the answer to a request, or a new song when there is none. */

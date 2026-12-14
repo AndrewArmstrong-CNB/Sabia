@@ -1,53 +1,50 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 
-import { appVersion, call, loadSong, loadSongs } from './api';
+import { ALACARTE_MISSING, alacarteConfigured, downloadWithAlacarte } from './alacarte';
+import { appVersion, call, exportSong, loadConfig, loadSong, loadSongs } from './api';
 import {
   heartbeat,
-  importRequestAudio,
   isOnServer,
   loadRequests,
   loadServerSongs,
+  sameSong,
   type ServerSong,
-  pickAudio,
   sendSong,
   serverLink,
   stepRequest,
   type SongRequest,
 } from './server';
-import { downloadWithSpotdl, spotdlInstalled } from './spotdl';
 import { songSchema, type Song } from './types';
 import { queueSchema } from './use-song-list';
 
 const POLL_MS = 15_000;
-const SCAN_WAIT_TRIES = 90;
-const SCAN_WAIT_MS = 1000;
 const ANALYSIS_POLL_MS = 2000;
 const ANALYSIS_MISSING_TRIES = 5;
 
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
-/** The scanner adds the copied audio to the library on its own; wait until it shows up. */
-async function waitForSong(
-  path: string,
-  requestId: string,
-  tries = SCAN_WAIT_TRIES,
-): Promise<Song> {
-  const stem =
-    path
-      .split(/[\\/]/)
-      .pop()
-      ?.replace(/\.[^.]+$/, '') ?? '';
-  const page = await loadSongs(stem, 0, 50);
-  const found = page.processed.find((song) => song.path.includes(requestId));
+const FIND_PAGE = 50;
+const SYNC_WAIT_TRIES = 600;
+const SYNC_WAIT_MS = 2000;
+
+/** The song of the request when the music folder already has it. */
+async function findInLibrary(request: SongRequest): Promise<Song | undefined> {
+  const page = await loadSongs(request.title, 0, FIND_PAGE);
+  return page.processed.find((song) => sameSong(song, request));
+}
+
+/** Waits for a song asked of Alacarte to reach the music folder (a synced folder takes a while) and be scanned. */
+async function waitForInLibrary(request: SongRequest, tries = SYNC_WAIT_TRIES): Promise<Song> {
+  const found = await findInLibrary(request);
   if (found !== undefined) {
     return found;
   }
   if (tries <= 1) {
-    throw new Error('A música não apareceu na biblioteca. Confira a pasta de músicas.');
+    throw new Error('A música não chegou à pasta de músicas. Confira a sincronização.');
   }
-  await sleep(SCAN_WAIT_MS);
-  return await waitForSong(path, requestId, tries - 1);
+  await sleep(SYNC_WAIT_MS);
+  return await waitForInLibrary(request, tries - 1);
 }
 
 /** Waits for the engine to finish the song, so its separated voice exists before it is sent. */
@@ -97,28 +94,54 @@ async function describe(song: Song, request: SongRequest): Promise<void> {
   });
 }
 
+/** Makes the song of a request: details, voice and lyrics, the project saved in the export folder, then sent to the server. */
 async function produce(
   request: SongRequest,
-  source: string,
+  song: Song,
+  exportDir: string,
   say: (message: string) => void,
-  /** The audio is already in the request's folder (it was downloaded there). */
-  placed = false,
 ): Promise<void> {
-  let copied = source;
-  if (!placed) {
-    say('Copiando o áudio');
-    copied = await importRequestAudio(request.id, source);
-  }
-  say('Adicionando à biblioteca');
-  const song = await waitForSong(copied, request.id);
   await describe(song, request);
   say('Separando a voz, buscando e alinhando a letra');
   await call(song.is_analyzed ? 'reanalyze_full' : 'enqueue', z.unknown(), {
     target: { kind: 'hashes', hashes: [song.file_hash] },
   });
   await waitForAnalysis(song.file_hash);
+  say('Salvando o projeto na pasta de saída');
+  await exportSong(song.file_hash, exportDir);
   say('Enviando ao servidor');
   await sendSong(song.file_hash, request.id, `${request.artist} ${request.title}`);
+}
+
+/** What a request needs before it is taken: the export folder, and the song or a way to ask for it. */
+async function checkReady(
+  request: SongRequest,
+): Promise<{ problem: string } | { exportDir: string; song: Song | undefined }> {
+  const exportDir = (await loadConfig()).export_dir;
+  if (typeof exportDir !== 'string' || exportDir === '') {
+    return { problem: 'Defina a pasta de saída em Configurações antes de processar pedidos.' };
+  }
+  const song = await findInLibrary(request);
+  if (song === undefined && !(await alacarteConfigured())) {
+    return { problem: ALACARTE_MISSING };
+  }
+  return { exportDir, song };
+}
+
+/** The song of the request: the one in the music folder, or the one Alacarte puts there when asked. */
+async function getSong(
+  request: SongRequest,
+  found: Song | undefined,
+  say: (message: string) => void,
+): Promise<Song> {
+  if (found !== undefined) {
+    say('A música já está na pasta de músicas');
+    return found;
+  }
+  say('Pedindo ao Alacarte');
+  await downloadWithAlacarte(`${request.artist} - ${request.title}`);
+  say('Esperando a música chegar na pasta de músicas');
+  return await waitForInLibrary(request);
 }
 
 export type Node = {
@@ -131,9 +154,10 @@ export type Node = {
   working: Readonly<Record<string, string>>;
   error: string;
   refresh: () => Promise<void>;
+  /** Whether the music folder already has the song of this request. */
+  inLibrary: (request: SongRequest) => boolean;
+  /** Makes the song: from the music folder when it is there, otherwise asking Alacarte for it. */
   fulfil: (request: SongRequest) => Promise<void>;
-  /** Downloads the audio with SpotDL instead of asking for a file, then makes the song. */
-  fulfilDownloading: (request: SongRequest) => Promise<void>;
 };
 
 /** This Studio as a node: while it is open it tells the server so, lists the requests and makes the ones the operator takes. */
@@ -141,6 +165,7 @@ export function useNode(): Node {
   const [link, setLink] = useState<string | null>(null);
   const [requests, setRequests] = useState<SongRequest[]>([]);
   const [serverSongs, setServerSongs] = useState<ServerSong[]>([]);
+  const [have, setHave] = useState<Record<string, boolean>>({});
   const [working, setWorking] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   /** What went wrong making a request; kept apart so the next refresh does not wipe it. */
@@ -153,12 +178,24 @@ export function useNode(): Node {
       setLink(current);
       if (current === null) {
         setRequests([]);
+        setHave({});
         setServerSongs([]);
         return;
       }
       const ready = await call('is_ready', z.boolean()).catch(() => false);
       await heartbeat(await appVersion(), ready, busyRef.current.values().next().value ?? null);
-      setRequests(await loadRequests());
+      const list = await loadRequests();
+      setRequests(list);
+      const found = await Promise.all(
+        list.map(
+          async (request) =>
+            [
+              request.id,
+              (await findInLibrary(request).catch(() => undefined)) !== undefined,
+            ] as const,
+        ),
+      );
+      setHave(Object.fromEntries(found));
       // A server too old to list its songs just means nothing is flagged as already there.
       setServerSongs(await loadServerSongs().catch(() => []));
       setError('');
@@ -176,8 +213,8 @@ export function useNode(): Node {
     };
   }, [refresh]);
 
-  const make = useCallback(
-    async (request: SongRequest, download: boolean) => {
+  const fulfil = useCallback(
+    async (request: SongRequest) => {
       if (busyRef.current.has(request.id)) {
         return;
       }
@@ -189,33 +226,23 @@ export function useNode(): Node {
       };
       setFailure('');
       try {
-        if (download && !(await spotdlInstalled())) {
-          setFailure('Instale o SpotDL na aba Buscar antes de baixar um pedido.');
+        const ready = await checkReady(request);
+        if ('problem' in ready) {
+          setFailure(ready.problem);
           return;
         }
         if (request.status === 'approved') {
           await stepRequest(request.id, 'claim');
         }
-        if (download) {
-          say('Baixando com o SpotDL');
-          let file: string;
-          try {
-            file = await downloadWithSpotdl(`${request.artist} - ${request.title}`, request.id);
-          } catch (problem) {
-            // A download that did not work is not the request's fault: it goes back to the queue.
-            await stepRequest(request.id, 'release').catch(() => undefined);
-            setFailure(`Não foi possível baixar: ${String(problem)}`);
-            return;
-          }
-          await produce(request, file, say, true);
-          return;
+        const song = await getSong(request, ready.song, say).catch(async (problem: unknown) => {
+          // A song that could not be had is not the request's fault: it goes back to the queue.
+          await stepRequest(request.id, 'release').catch(() => undefined);
+          setFailure(`Não foi possível baixar: ${String(problem)}`);
+          return null;
+        });
+        if (song !== null) {
+          await produce(request, song, ready.exportDir, say);
         }
-        const source = await pickAudio(`Áudio de ${request.artist} — ${request.title}`);
-        if (source === null) {
-          await stepRequest(request.id, 'release');
-          return;
-        }
-        await produce(request, source, say);
       } catch (problem) {
         setFailure(String(problem));
         await stepRequest(request.id, 'fail', String(problem)).catch(() => undefined);
@@ -228,8 +255,7 @@ export function useNode(): Node {
     [refresh],
   );
 
-  const fulfil = useCallback((request: SongRequest) => make(request, false), [make]);
-  const fulfilDownloading = useCallback((request: SongRequest) => make(request, true), [make]);
+  const inLibrary = useCallback((request: SongRequest) => have[request.id] === true, [have]);
 
   const onServer = useCallback(
     (song: { title: string; artist: string; fileHash?: string }) => isOnServer(serverSongs, song),
@@ -242,8 +268,8 @@ export function useNode(): Node {
     onServer,
     working,
     error: failure === '' ? error : failure,
+    inLibrary,
     refresh,
     fulfil,
-    fulfilDownloading,
   };
 }

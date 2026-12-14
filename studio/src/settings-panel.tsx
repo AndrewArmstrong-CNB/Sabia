@@ -361,6 +361,50 @@ function AiSettings({ config, onChange }: { config: Config; onChange: (patch: Co
   );
 }
 
+function Alacarte({ config, onChange }: { config: Config; onChange: (patch: Config) => void }) {
+  const [url, setUrl] = useState(text(config.alacarte_url, ''));
+  const [token, setToken] = useState(text(config.alacarte_token, ''));
+  const configured = url.trim() !== '' && token.trim() !== '';
+  const dirty = url !== text(config.alacarte_url, '') || token !== text(config.alacarte_token, '');
+  return (
+    <section>
+      <h4>Alacarte</h4>
+      <p className="muted hint">
+        {configured
+          ? 'Servidor configurado: as músicas são baixadas por ele.'
+          : 'Não configurado: sem a URL e o token, o Studio não baixa músicas.'}
+      </p>
+      <input
+        type="url"
+        placeholder="https://alacarte.exemplo.com"
+        aria-label="URL do Alacarte"
+        value={url}
+        onChange={(event) => setUrl(event.target.value)}
+      />
+      <input
+        type="password"
+        placeholder="Token da integração"
+        aria-label="Token do Alacarte"
+        autoComplete="off"
+        value={token}
+        onChange={(event) => setToken(event.target.value)}
+      />
+      <button
+        type="button"
+        disabled={!dirty}
+        onClick={() =>
+          onChange({
+            alacarte_url: url.trim().replace(/\/+$/, ''),
+            alacarte_token: token.trim(),
+          })
+        }
+      >
+        Salvar
+      </button>
+    </section>
+  );
+}
+
 function Library({
   config,
   onChange,
@@ -465,6 +509,7 @@ export function SettingsPanel({ node, onClose }: { node: Node; onClose: () => vo
           ) : (
             <>
               <AiSettings config={config} onChange={(patch) => void change(patch)} />
+              <Alacarte config={config} onChange={(patch) => void change(patch)} />
               <Library
                 config={config}
                 onChange={(patch) => void change(patch)}

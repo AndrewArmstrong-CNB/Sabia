@@ -140,20 +140,22 @@ function RequestActions({
         type="button"
         className="primary"
         disabled={mine}
+        title="Usa a música da pasta de músicas, ou a pede ao Alacarte, e processa"
         onClick={() => void node.fulfil(request)}
       >
-        {mine ? 'Processando…' : 'Escolher áudio e processar'}
+        {mine ? 'Processando…' : 'Processar'}
       </button>
-      {mine ? null : (
-        <button
-          type="button"
-          title="Baixa o áudio com o SpotDL e processa a música"
-          onClick={() => void node.fulfilDownloading(request)}
-        >
-          Baixar e processar
-        </button>
-      )}
     </div>
+  );
+}
+
+function LibraryHint({ have }: { have: boolean }) {
+  return (
+    <span className="muted hint">
+      {have
+        ? 'A música já está na pasta de músicas. Pode processar.'
+        : 'Não está na pasta de músicas: será pedida ao Alacarte.'}
+    </span>
   );
 }
 
@@ -163,6 +165,15 @@ function OnServerHint({ show }: { show: boolean }) {
       O servidor já tem esta música. Confira antes de processar de novo.
     </span>
   ) : null;
+}
+
+function RequestHints({ request, node }: { request: SongRequest; node: Node }) {
+  return (
+    <>
+      <OnServerHint show={node.onServer(request)} />
+      <LibraryHint have={node.inLibrary(request)} />
+    </>
+  );
 }
 
 export function RequestItem({ request, node }: { request: SongRequest; node: Node }) {
@@ -184,7 +195,7 @@ export function RequestItem({ request, node }: { request: SongRequest; node: Nod
             .join(' · ')}
           {` · pedido por ${request.requestedBy} · ${STATUS[request.status]}`}
         </span>
-        <OnServerHint show={canMake && !mine && node.onServer(request)} />
+        {canMake && !mine ? <RequestHints request={request} node={node} /> : null}
         {mine && node.working[request.id] !== '' ? (
           <span className="muted">{node.working[request.id]}…</span>
         ) : null}

@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 
+import {
+  ALACARTE_MISSING,
+  alacarteConfigured,
+  downloadWithAlacarte,
+  waitForFile,
+} from './alacarte';
 import { call } from './api';
 import { applyDetails } from './auto-lookup';
 import { usePreview } from './preview';
-import { downloadWithSpotdl, installSpotdl, spotdlInstalled, waitForFile } from './spotdl';
 import type { Song } from './types';
 
 const resultSchema = z.object({
@@ -68,13 +73,12 @@ const minutes = (seconds: number | null): string =>
     ? ''
     : `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
 
-/** Looks songs up in the catalogue and downloads the one picked with SpotDL, filling in its details. */
+/** Looks songs up in the catalogue and downloads the one picked through Alacarte, filling in its details. */
 export function FindPanel({ onDownloaded }: { onDownloaded: (song: Song) => void }) {
   const [term, setTerm] = useState('');
   const [results, setResults] = useState<Result[] | null>(null);
-  const [installed, setInstalled] = useState<boolean | null>(null);
+  const [configured, setConfigured] = useState<boolean | null>(null);
   const [searching, setSearching] = useState(false);
-  const [installing, setInstalling] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
@@ -82,9 +86,9 @@ export function FindPanel({ onDownloaded }: { onDownloaded: (song: Song) => void
 
   useEffect(() => {
     let live = true;
-    void spotdlInstalled().then((value) => {
+    void alacarteConfigured().then((value) => {
       if (live) {
-        setInstalled(value);
+        setConfigured(value);
       }
       return value;
     });
@@ -108,25 +112,12 @@ export function FindPanel({ onDownloaded }: { onDownloaded: (song: Song) => void
     }
   };
 
-  const install = async () => {
-    setInstalling(true);
-    setError('');
-    try {
-      await installSpotdl();
-      setInstalled(true);
-    } catch (failure) {
-      setError(String(failure));
-    } finally {
-      setInstalling(false);
-    }
-  };
-
   const download = async (result: Result) => {
     setBusy(keyOf(result));
     setError('');
     try {
-      setNote('Baixando com o SpotDL…');
-      const path = await downloadWithSpotdl(`${result.artist} - ${result.title}`);
+      setNote('Baixando pelo Alacarte…');
+      const path = await downloadWithAlacarte(`${result.artist} - ${result.title}`);
       setNote('Adicionando à biblioteca…');
       const song = await waitForFile(path);
       const saved = await applyDetails(song, result);
@@ -142,20 +133,9 @@ export function FindPanel({ onDownloaded }: { onDownloaded: (song: Song) => void
 
   return (
     <div className="find">
-      {installed === false ? (
+      {configured === false ? (
         <div className="notice">
-          <p className="muted">
-            Para baixar músicas o Studio usa o SpotDL, que precisa ser instalado junto com os
-            componentes de IA.
-          </p>
-          <button
-            type="button"
-            className="primary"
-            disabled={installing}
-            onClick={() => void install()}
-          >
-            {installing ? 'Instalando…' : 'Instalar o SpotDL'}
-          </button>
+          <p className="muted">{ALACARTE_MISSING}</p>
         </div>
       ) : null}
       <form
@@ -206,7 +186,7 @@ export function FindPanel({ onDownloaded }: { onDownloaded: (song: Song) => void
             </span>
             <button
               type="button"
-              disabled={installed !== true || busy !== null}
+              disabled={configured !== true || busy !== null}
               onClick={() => void download(result)}
             >
               {busy === keyOf(result) ? 'Baixando…' : 'Baixar'}

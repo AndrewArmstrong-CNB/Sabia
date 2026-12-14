@@ -216,6 +216,11 @@ pub struct AppConfig {
     /// Where Studio saves exported `.nge` files; `None` asks each time.
     #[serde(default)]
     pub export_dir: Option<PathBuf>,
+    /// The Alacarte server Studio downloads songs from, and its integration token.
+    #[serde(default)]
+    pub alacarte_url: Option<String>,
+    #[serde(default)]
+    pub alacarte_token: Option<String>,
     pub last_theme: Option<usize>,
     #[serde(default)]
     pub custom_backgrounds: Vec<CustomBackground>,
@@ -308,6 +313,8 @@ impl Default for AppConfig {
             last_folder: None,
             library_source: None,
             export_dir: None,
+            alacarte_url: None,
+            alacarte_token: None,
             last_theme: None,
             custom_backgrounds: Vec::new(),
             last_background: None,
