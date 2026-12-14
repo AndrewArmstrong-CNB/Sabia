@@ -62,6 +62,7 @@ export function SidePanel({
           onUnlink={actions.unlink}
           onRename={actions.renameLine}
           onLane={actions.setLane}
+          onSplitBacking={actions.splitBacking}
           onRemove={actions.deleteLine}
           onAdd={actions.addLine}
           onPaste={actions.useText}

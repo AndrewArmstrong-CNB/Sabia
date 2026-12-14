@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { confirmAction } from './api';
-import { laneOf, type Lane } from './lyrics-edit';
+import { laneOf, splitBacking, type Lane } from './lyrics-edit';
 import { detectRepeats, type Repeat } from './lyrics-groups';
 import type { Transcript } from './types';
 
@@ -23,6 +23,7 @@ type Props = ShiftProps & {
   onUnlink: (key: string) => void;
   onRename: (index: number, text: string) => void;
   onLane: (index: number, lane: Lane) => void;
+  onSplitBacking: () => void;
   onRemove: (index: number) => void;
   onAdd: (text: string) => void;
   onPaste: (text: string) => void;
@@ -242,6 +243,23 @@ function AddLine({ onAdd }: { onAdd: (text: string) => void }) {
   );
 }
 
+/** Lines that mix lead words with words between parentheses can be split, the parenthesised part becoming backing vocals. */
+function SplitBacking({ transcript, onSplit }: { transcript: Transcript; onSplit: () => void }) {
+  const lines = splitBacking(transcript).segments.length - transcript.segments.length;
+  return (
+    <button
+      type="button"
+      disabled={lines === 0}
+      title="Separa o que está entre ( ) numa linha de apoio, com o tempo das suas palavras"
+      onClick={onSplit}
+    >
+      {lines === 0
+        ? 'Nada entre ( ) para separar'
+        : `Separar o que está entre ( ) como apoio (${lines})`}
+    </button>
+  );
+}
+
 function PasteLyrics({ onPaste }: { onPaste: (text: string) => void }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
@@ -290,6 +308,7 @@ export function LyricsPanel({
   onUnlink,
   onRename,
   onLane,
+  onSplitBacking,
   onRemove,
   onAdd,
   onPaste,
@@ -341,6 +360,7 @@ export function LyricsPanel({
         ))}
       </ul>
       <Repeats transcript={transcript} links={links} onLink={onLink} onUnlink={onUnlink} />
+      <SplitBacking transcript={transcript} onSplit={onSplitBacking} />
       <AddLine onAdd={onAdd} />
       <PasteLyrics onPaste={onPaste} />
     </div>

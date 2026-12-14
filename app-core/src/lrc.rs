@@ -198,6 +198,107 @@ fn split_line(line: &str) -> (Vec<f64>, String, Option<f64>) {
     (timestamps, rest.to_string(), offset_ms)
 }
 
+const OPENING: [char; 2] = ['(', '（'];
+const CLOSING: [char; 2] = [')', '）'];
+
+/// A piece of a lyric line: the lead words, or a run written between parentheses (backing vocals).
+struct Part {
+    text: String,
+    tokens: Option<Vec<(f64, String)>>,
+    backing: bool,
+}
+
+/// Splits a line into its lead words and its parenthesised runs, in order. A line without parentheses
+/// comes back as one part.
+fn backing_parts(text: &str, tokens: Option<&[(f64, String)]>) -> Vec<Part> {
+    match tokens {
+        Some(tokens) => token_runs(tokens)
+            .into_iter()
+            .map(|(tokens, backing)| Part {
+                text: tokens
+                    .iter()
+                    .map(|(_, w)| w.as_str())
+                    .collect::<Vec<_>>()
+                    .join(" "),
+                tokens: Some(tokens),
+                backing,
+            })
+            .collect(),
+        None => text_runs(text)
+            .into_iter()
+            .map(|(text, backing)| Part {
+                text,
+                tokens: None,
+                backing,
+            })
+            .collect(),
+    }
+}
+
+/// Timed words grouped into lead and parenthesised runs: a run starts at a word that opens a parenthesis
+/// and ends at the first word that closes one. An opening with no closing is left as lead.
+fn token_runs(tokens: &[(f64, String)]) -> Vec<(Vec<(f64, String)>, bool)> {
+    let mut runs = Vec::new();
+    let mut lead = Vec::new();
+    let mut at = 0;
+    while at < tokens.len() {
+        let closing = tokens[at]
+            .1
+            .starts_with(OPENING)
+            .then(|| (at..tokens.len()).find(|&to| tokens[to].1.ends_with(CLOSING)))
+            .flatten();
+        match closing {
+            Some(to) => {
+                if !lead.is_empty() {
+                    runs.push((std::mem::take(&mut lead), false));
+                }
+                runs.push((tokens[at..=to].to_vec(), true));
+                at = to + 1;
+            }
+            None => {
+                lead.push(tokens[at].clone());
+                at += 1;
+            }
+        }
+    }
+    if !lead.is_empty() {
+        runs.push((lead, false));
+    }
+    runs
+}
+
+/// Plain text grouped into lead and parenthesised runs; empty parentheses stay where they are.
+fn text_runs(text: &str) -> Vec<(String, bool)> {
+    let mut runs = Vec::new();
+    let mut rest = text;
+    while let Some(open) = rest.find(OPENING) {
+        let Some(close) = rest[open..].find(CLOSING) else {
+            break;
+        };
+        let end = open
+            + close
+            + rest[open + close..]
+                .chars()
+                .next()
+                .map_or(0, char::len_utf8);
+        let inside = rest[open..end].trim_matches(|c| OPENING.contains(&c) || CLOSING.contains(&c));
+        if inside.trim().is_empty() {
+            break;
+        }
+        let before = rest[..open].trim();
+        if !before.is_empty() {
+            runs.push((before.to_string(), false));
+        }
+        runs.push((rest[open..end].to_string(), true));
+        rest = &rest[end..];
+    }
+    let tail = rest.trim();
+    if !tail.is_empty() || runs.is_empty() {
+        runs.push((tail.to_string(), false));
+    }
+    runs
+}
+
 /// Parse LRC / Enhanced LRC text into ordered segments. Returns an error when
 /// no timestamped lyric lines are found.
 pub(crate) fn parse_lrc(text: &str) -> Result<ParsedLrc, String> {
@@ -246,21 +347,31 @@ pub(crate) fn parse_lrc(text: &str) -> Result<ParsedLrc, String> {
             None => content.trim().to_string(),
         };
 
-        // A line written entirely between parentheses is backing vocals, as lyric files usually do.
-        let voice = voice.or_else(|| {
-            let text = display_text.trim();
-            (text.starts_with('(') && text.ends_with(')') && text.len() > 2)
-                .then(|| "backing".to_string())
-        });
-
+        // What is written between parentheses is backing vocals: a line of its own, apart from the lead words.
+        let parts = backing_parts(&display_text, word_tokens.as_deref());
+        let single = parts.len() == 1;
+        let last = parts.len().saturating_sub(1);
         for ts in timestamps {
-            entries.push(RawEntry {
-                start: (ts + offset_secs).max(0.0),
-                text: display_text.clone(),
-                word_tokens: word_tokens.clone(),
-                voice: voice.clone(),
-                end: end.map(|end| (end + offset_secs).max(0.0)),
-            });
+            for (index, part) in parts.iter().enumerate() {
+                let tokens = part.tokens.clone();
+                let start = match (index, &tokens) {
+                    (1.., Some(tokens)) => tokens[0].0,
+                    _ => ts,
+                };
+                entries.push(RawEntry {
+                    start: (start + offset_secs).max(0.0),
+                    text: part.text.clone(),
+                    word_tokens: tokens,
+                    voice: match (part.backing, single) {
+                        (true, false) => Some("backing".to_string()),
+                        (true, true) => voice.clone().or_else(|| Some("backing".to_string())),
+                        (false, _) => voice.clone(),
+                    },
+                    end: end
+                        .filter(|_| index == last)
+                        .map(|end| (end + offset_secs).max(0.0)),
+                });
+            }
         }
     }
 
@@ -363,5 +474,42 @@ mod tests {
         let parsed = parse_lrc("[00:01.00]v2: Hi\n[00:03.00]\n").expect("parses");
         let json = serde_json::to_string(&parsed.segments).expect("serializes");
         assert!(json.contains("\"voice\":\"duet\""));
+    }
+
+    #[test]
+    fn splits_what_is_between_parentheses_into_backing_lines() {
+        let parsed = parse_lrc("[00:10.00] I love you (oh yeah) now\n[00:20.00]v2: (ooh)\n")
+            .expect("parses");
+        let lines: Vec<(String, Option<String>)> = parsed
+            .segments
+            .iter()
+            .map(|segment| (segment.text.clone(), segment.voice.clone()))
+            .collect();
+        assert_eq!(
+            lines,
+            vec![
+                ("I love you".to_string(), None),
+                ("(oh yeah)".to_string(), Some("backing".to_string())),
+                ("now".to_string(), None),
+                ("(ooh)".to_string(), Some("duet".to_string())),
+            ]
+        );
+    }
+
+    #[test]
+    fn splits_timed_words_at_the_parentheses() {
+        let parsed = parse_lrc(
+            "[00:10.00] <00:10.00> I <00:10.50> love <00:11.00> (oh <00:11.50> yeah)\n[00:14.00]\n",
+        )
+        .expect("parses");
+        let first = &parsed.segments[0];
+        let second = &parsed.segments[1];
+        assert_eq!((first.text.as_str(), first.voice.clone()), ("I love", None));
+        assert_eq!(second.text, "(oh yeah)");
+        assert_eq!(second.voice.as_deref(), Some("backing"));
+        assert!((second.start - 11.0).abs() < 1e-6);
+        assert!((first.end - 11.0).abs() < 1e-6);
+        assert!((second.end - 14.0).abs() < 1e-6);
+        assert_eq!(second.words.len(), 2);
     }
 }

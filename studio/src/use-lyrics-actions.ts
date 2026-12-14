@@ -11,6 +11,7 @@ import {
   removeLine,
   setLane,
   setLineText,
+  splitBacking,
   shiftAll,
   tapWord,
   type Lane,
@@ -171,6 +172,10 @@ export function useLyricsActions({
     renameLine: (index: number, text: string) =>
       change(setLineText(transcript, index, text), '', idsOfLine(index)),
     setLane: (index: number, lane: Lane) => change(setLane(transcript, index, lane)),
+    splitBacking: () => {
+      change(splitBacking(transcript));
+      setSelection(null);
+    },
     deleteLine: (index: number) => {
       change(removeLine(transcript, index));
       setSelection(null);

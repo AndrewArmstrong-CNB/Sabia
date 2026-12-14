@@ -240,6 +240,54 @@ const wrapWords = (words: Segment['words'], wrap: boolean): Segment['words'] =>
     return { ...word, word: text };
   });
 
+const OPENING = /^[(（]/;
+const CLOSING = /[)）]$/;
+
+type Run = { words: Segment['words']; backing: boolean };
+
+/** A line's words in order, grouped into lead words and runs between parentheses; an opening with no closing stays lead. */
+function runsOf(words: Segment['words']): Run[] {
+  const runs: Run[] = [];
+  let lead: Segment['words'] = [];
+  let at = 0;
+  while (at < words.length) {
+    const closing = OPENING.test(words[at]?.word ?? '')
+      ? words.findIndex((word, index) => index >= at && CLOSING.test(word.word))
+      : -1;
+    if (closing < 0) {
+      lead.push(...words.slice(at, at + 1));
+      at += 1;
+    } else {
+      runs.push(...(lead.length === 0 ? [] : [{ words: lead, backing: false }]));
+      lead = [];
+      runs.push({ words: words.slice(at, closing + 1), backing: true });
+      at = closing + 1;
+    }
+  }
+  return [...runs, ...(lead.length === 0 ? [] : [{ words: lead, backing: false }])];
+}
+
+/** Lines that mix lead words with words between parentheses become one line of each, the parenthesised ones as backing vocals. */
+export function splitBacking(transcript: Transcript): Transcript {
+  const segments = transcript.segments.flatMap((segment) => {
+    const runs = runsOf(segment.words);
+    if (runs.length < 2) {
+      return [segment];
+    }
+    const separator = segment.text.includes(' ') ? ' ' : '';
+    return runs.map(({ words, backing }) =>
+      Object.assign({}, segment, {
+        voice: backing ? ('backing' as const) : segment.voice,
+        words,
+        start: words[0]?.start ?? segment.start,
+        end: words.at(-1)?.end ?? segment.end,
+        text: lineText(words, separator),
+      }),
+    );
+  });
+  return { ...transcript, segments };
+}
+
 /** Puts a line in a lane. Backing lines are written between parentheses, which is how they are told apart elsewhere. */
 export function setLane(transcript: Transcript, index: number, lane: Lane): Transcript {
   const segments = transcript.segments.map((segment, at) => {
