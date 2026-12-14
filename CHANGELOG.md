@@ -13,6 +13,20 @@ below.
 
 ## [Unreleased]
 
+## [0.1.16] - 2026-12-14
+
+### Changes
+
+- Sabiá Studio: Settings has a folder for the music and one for the output; exported `.nge` projects go to the output folder without asking each time.
+- Sabiá Studio: a lyrics file (`.lrc`) next to the song is used before LRCLIB when the song is analysed.
+- Sabiá Studio: lyrics can be imported from a TTML file, with the time of each word when the file has it.
+- Sabiá Studio: a request has one Process button. It uses the song when the music folder already has it, and otherwise asks Alacarte for it; the project is saved in the output folder and sent to the server.
+- Sabiá Studio: Alacarte (server address and token) is set in Settings, and a notice says so while it is not set.
+
+### Removed
+
+- Sabiá Studio: SpotDL and the Playlist tab, which depended on it. Downloading a song through Alacarte is not wired yet.
+
 ## [0.1.14] - 2026-12-13
 
 ### Changes
