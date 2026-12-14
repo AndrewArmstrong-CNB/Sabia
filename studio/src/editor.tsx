@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { AiPanel } from './ai-panel';
 import { AlignmentCheck } from './alignment-check';
-import { call, exportSong, loadSong, pickFolder, saveLyricsFile } from './api';
+import { call, exportSong, loadConfig, loadSong, pickFolder, saveLyricsFile } from './api';
 import { vocalOnset } from './engine';
 import { useHistory } from './history';
 import { Inspector } from './inspector';
@@ -185,7 +185,11 @@ export function Editor({
   };
 
   const exportNge = async () => {
-    const folder = await pickFolder('Onde salvar o arquivo .nge');
+    const saved = (await loadConfig()).export_dir;
+    const folder =
+      typeof saved === 'string' && saved !== ''
+        ? saved
+        : await pickFolder('Onde salvar o arquivo .nge');
     if (folder === null || folder === '') {
       return;
     }

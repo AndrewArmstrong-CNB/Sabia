@@ -213,6 +213,9 @@ pub struct AppConfig {
     pub last_folder: Option<PathBuf>,
     #[serde(default)]
     pub library_source: Option<LibrarySource>,
+    /// Where Studio saves exported `.nge` files; `None` asks each time.
+    #[serde(default)]
+    pub export_dir: Option<PathBuf>,
     pub last_theme: Option<usize>,
     #[serde(default)]
     pub custom_backgrounds: Vec<CustomBackground>,
@@ -304,6 +307,7 @@ impl Default for AppConfig {
             cache_paths: None,
             last_folder: None,
             library_source: None,
+            export_dir: None,
             last_theme: None,
             custom_backgrounds: Vec::new(),
             last_background: None,

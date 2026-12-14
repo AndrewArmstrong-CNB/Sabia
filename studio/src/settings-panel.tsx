@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
+import { z } from 'zod';
 
 import { Accelerator } from './ai-panel';
 import {
   appVersion,
+  call,
   checkForUpdate,
   confirmAction,
   dataFolder,
   loadConfig,
   openReleasePage,
+  pickFolder,
   saveConfigPatch,
 } from './api';
 import {
@@ -358,7 +361,15 @@ function AiSettings({ config, onChange }: { config: Config; onChange: (patch: Co
   );
 }
 
-function Library({ config }: { config: Config }) {
+function Library({
+  config,
+  onChange,
+  onReload,
+}: {
+  config: Config;
+  onChange: (patch: Config) => void;
+  onReload: () => void;
+}) {
   const source = config.library_source;
   const folder =
     typeof source === 'object' &&
@@ -367,13 +378,34 @@ function Library({ config }: { config: Config }) {
     typeof source.path === 'string'
       ? source.path
       : null;
+  const exportDir = typeof config.export_dir === 'string' ? config.export_dir : null;
+
+  const chooseLibrary = async () => {
+    const path = await pickFolder('Pasta com as suas músicas');
+    if (path === null || path === '') {
+      return;
+    }
+    await call('set_library_source', z.unknown(), { source: { kind: 'folder', path } });
+    onReload();
+  };
+  const chooseExport = async () => {
+    const path = await pickFolder('Pasta onde salvar os arquivos exportados');
+    if (path !== null && path !== '') {
+      onChange({ export_dir: path });
+    }
+  };
+
   return (
     <section>
-      <h4>Biblioteca</h4>
-      <p className="muted hint">
-        {folder === null ? 'Nenhuma pasta escolhida.' : folder} Para trocar, use “Pasta de músicas…”
-        na lista.
-      </p>
+      <h4>Pastas</h4>
+      <p className="muted hint">Músicas: {folder ?? 'nenhuma pasta escolhida.'}</p>
+      <button type="button" onClick={() => void chooseLibrary()}>
+        Pasta de músicas…
+      </button>
+      <p className="muted hint">Saída: {exportDir ?? 'pergunta a cada exportação.'}</p>
+      <button type="button" onClick={() => void chooseExport()}>
+        Pasta de saída…
+      </button>
     </section>
   );
 }
@@ -403,6 +435,8 @@ export function SettingsPanel({ node, onClose }: { node: Node; onClose: () => vo
     };
   }, []);
 
+  const reload = async () => setConfig(await loadConfig());
+
   const change = async (patch: Config) => {
     setConfig((before) => ({ ...before, ...patch }));
     try {
@@ -431,7 +465,11 @@ export function SettingsPanel({ node, onClose }: { node: Node; onClose: () => vo
           ) : (
             <>
               <AiSettings config={config} onChange={(patch) => void change(patch)} />
-              <Library config={config} />
+              <Library
+                config={config}
+                onChange={(patch) => void change(patch)}
+                onReload={() => void reload()}
+              />
             </>
           )}
           <ServerPanel node={node} />

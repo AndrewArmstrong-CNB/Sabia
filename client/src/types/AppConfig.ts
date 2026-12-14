@@ -12,22 +12,25 @@ export type AppConfig = { data_path: string | null, cache_paths: CachePaths | nu
  * Deprecated. Kept for one-shot migration into `library_source`; never
  * written by code that has been through `with_defaults`.
  */
-last_folder: string | null, library_source: LibrarySource | null, last_theme: number | null, custom_backgrounds: Array<CustomBackground>, last_background: BackgroundSelection | null, guide_volume: number | null, master_volume: number | null, 
+last_folder: string | null, library_source: LibrarySource | null, 
+/**
+ * Where Studio saves exported `.nge` files; `None` asks each time.
+ */
+export_dir: string | null, last_theme: number | null, custom_backgrounds: Array<CustomBackground>, last_background: BackgroundSelection | null, guide_volume: number | null, master_volume: number | null, 
 /**
  * Seconds of countdown before a queued song starts; `None` uses the default.
  */
-queue_countdown_sec: number | null, fullscreen: boolean | null, playback_mode: string | null, dark_mode: boolean | null, mic_active: boolean | null, mic_disabled: boolean | null, 
+queue_countdown_sec: number | null, fullscreen: boolean | null, playback_mode: string | null, dark_mode: boolean | null, mic_active: boolean | null, 
+/**
+ * The microphone is switched off for good: nothing listens, whatever the player asks.
+ */
+mic_disabled: boolean | null, 
 /**
  * `serde(alias = "mic_mirroring")` keeps configs written by builds that
  * called this feature "mic mirroring" loading without a manual migration;
  * the next `save` rewrites them under the new name.
  */
-mic_monitoring: boolean | null, mic_monitor_gain: number | null, mic_latency_compensation_sec: number | null, combine_multi_channel: boolean | null, multiplayer_combine_multi_channel: boolean | null, preferred_mic: string | null, multiplayer_players: Array<PlaybackPlayer> | null, whisper_model: string | null, beam_size: number | null, batch_size: number | null, last_video_flavor: number | null, lyrics_vertical_position: string | null, lyrics_horizontal_position: string | null, lyrics_scale: number | null, lyrics_style: LyricsStyle | null, pitch_graph_scale: number | null, lyrics_romanization_mode: string | null, separator: string | null, asr_engine: string | null, align_backend: string | null, 
-/**
- * When `true`, the first word of each line starts exactly at the time the
- * LRC gives the line, instead of where the aligner found the voice.
- */
-vocal_detection_threshold_pct: number | null, auto_analyze: boolean | null, 
+mic_monitoring: boolean | null, mic_monitor_gain: number | null, mic_latency_compensation_sec: number | null, combine_multi_channel: boolean | null, multiplayer_combine_multi_channel: boolean | null, preferred_mic: string | null, multiplayer_players: Array<PlaybackPlayer> | null, whisper_model: string | null, beam_size: number | null, batch_size: number | null, last_video_flavor: number | null, lyrics_vertical_position: string | null, lyrics_horizontal_position: string | null, lyrics_scale: number | null, lyrics_style: LyricsStyle | null, pitch_graph_scale: number | null, lyrics_romanization_mode: string | null, separator: string | null, asr_engine: string | null, align_backend: string | null, vocal_detection_threshold_pct: number | null, auto_analyze: boolean | null, 
 /**
  * When `true`, the results screen starts the next queued song by itself
  * after a short countdown.
