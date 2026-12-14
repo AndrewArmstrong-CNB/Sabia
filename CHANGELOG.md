@@ -13,6 +13,13 @@ below.
 
 ## [Unreleased]
 
+## [0.1.18] - 2026-12-14
+
+### Changes
+
+- Sabiá Studio: what is written between parentheses in a lyric line becomes a backing-vocal line of its own when lyrics are imported (LRC, a `.lrc` or `.ttml` next to the song, LRCLIB), with the time of its words when they have one.
+- Sabiá Studio: the lyrics editor has a button that splits the parenthesised words of the lines already in a song into backing-vocal lines.
+
 ## [0.1.17] - 2026-12-14
 
 ### Changes
