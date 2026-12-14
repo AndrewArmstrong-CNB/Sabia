@@ -989,6 +989,30 @@ pub(crate) struct FetchedLyrics {
 /// the time of every line, so each line's words are placed inside it. When LRCLIB
 /// times every word, the transcript is written from it right away.
 pub(crate) fn fetch_lrclib_lyrics(song: &Song, cache: &CacheDir) -> Option<FetchedLyrics> {
+    // An `.lrc` already next to the audio beats everything else, a cached earlier fetch included.
+    if let Some(parsed) = load_sidecar_lrc(&song.file_hash)
+        .and_then(|sidecar| lrc::parse_lrc(&sidecar.text).ok())
+        .filter(|parsed| !parsed.segments.is_empty())
+    {
+        let (lines, windows) = lines_and_windows(&parsed.segments);
+        match write_lyrics_with_windows(
+            cache,
+            &song.file_hash,
+            lines,
+            windows,
+            song.language.clone(),
+        ) {
+            Ok(path) => {
+                info!("[lrc] Using the .lrc next to the song");
+                return Some(FetchedLyrics {
+                    path,
+                    word_timed: false,
+                });
+            }
+            Err(e) => warn!("[lrc] Failed to write the sidecar lyrics: {e}"),
+        }
+    }
+
     let existing = cache.lyrics_path(&song.file_hash);
     if existing.is_file() {
         info!(
