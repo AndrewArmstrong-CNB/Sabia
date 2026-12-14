@@ -124,6 +124,8 @@ fn classify_media_file(path: &Path) -> Option<MediaKind> {
 
     if ext_str == "nge" {
         Some(MediaKind::Nge)
+    } else if is_hls_playlist(path) {
+        Some(MediaKind::Video)
     } else if AUDIO_EXTENSIONS.contains(&ext_str) {
         Some(MediaKind::Audio)
     } else if VIDEO_EXTENSIONS.contains(&ext_str) {
@@ -133,6 +135,14 @@ fn classify_media_file(path: &Path) -> Option<MediaKind> {
     } else {
         None
     }
+}
+
+/// An HLS `.m3u8` (a stream, read by ffmpeg like a video) as opposed to an M3U song list: only HLS has `#EXT-X-` tags.
+fn is_hls_playlist(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("m3u8"))
+        && std::fs::read(path)
+            .is_ok_and(|bytes| String::from_utf8_lossy(&bytes).contains("#EXT-X-"))
 }
 
 fn sync_folder_playlists(root: &Path) {
@@ -197,7 +207,8 @@ fn collect_playlist_paths(folder: &Path) -> Vec<PathBuf> {
         .filter(|entry| entry.path().is_file())
         .filter_map(|entry| {
             let extension = entry.path().extension()?.to_str()?.to_ascii_lowercase();
-            matches!(extension.as_str(), "m3u" | "m3u8" | "pls").then(|| entry.path().to_path_buf())
+            (matches!(extension.as_str(), "m3u" | "m3u8" | "pls") && !is_hls_playlist(entry.path()))
+                .then(|| entry.path().to_path_buf())
         })
         .collect();
     paths.sort();
@@ -268,4 +279,27 @@ fn collect_media_paths(folder: &Path) -> Vec<(PathBuf, MediaKind)> {
 
     paths.retain(|(p, kind)| matches!(kind, MediaKind::Usdx) || !claimed.contains(p));
     paths
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hls_m3u8_is_video_but_song_list_m3u8_is_not() {
+        let dir = std::env::temp_dir().join(format!("sabia-hls-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let hls = dir.join("stream.m3u8");
+        let list = dir.join("songs.m3u8");
+        std::fs::write(
+            &hls,
+            "#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:9.0,\na.ts\n#EXT-X-ENDLIST\n",
+        )
+        .unwrap();
+        std::fs::write(&list, "#EXTM3U\n#EXTINF:200,Artist - Title\nsong.mp3\n").unwrap();
+        assert!(matches!(classify_media_file(&hls), Some(MediaKind::Video)));
+        assert!(classify_media_file(&list).is_none());
+        assert_eq!(collect_playlist_paths(&dir), vec![list]);
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }
