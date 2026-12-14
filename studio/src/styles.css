@@ -164,10 +164,15 @@ label {
   font-size: 12px;
 }
 
-.badge {
+.badges {
   grid-row: 1 / span 2;
   grid-column: 2;
   align-self: center;
+  display: flex;
+  gap: 4px;
+}
+
+.badge {
   font-size: 11px;
   padding: 2px 8px;
   border-radius: 999px;

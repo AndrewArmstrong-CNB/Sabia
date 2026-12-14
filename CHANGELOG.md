@@ -13,6 +13,16 @@ below.
 
 ## [Unreleased]
 
+## [0.1.20] - 2026-12-14
+
+### Added
+
+- Sabiá Studio: the song list shows a "no servidor" tag on songs the server already has.
+
+### Fixed
+
+- Sabiá Studio: opening the app scans the music folder, and Recarregar scans it too, so songs that arrived while it was closed (a synced folder) appear in the library.
+
 ## [0.1.19] - 2026-12-14
 
 ### Fixed

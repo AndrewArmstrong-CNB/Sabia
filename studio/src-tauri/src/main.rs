@@ -122,6 +122,8 @@ fn main() {
             // The studio keeps its own library, cache and models, apart from any Sabiá server on this computer.
             app_core::set_default_data_path(app.path().app_data_dir()?)?;
             app_core::startup()?;
+            // Songs that arrived while Studio was closed (a synced folder, a download) become songs now.
+            app_core::start_scan();
             let runtime = std::sync::Arc::new(WindowEvents(app.handle().clone()));
             app.manage(app_api::CommandState::new(runtime));
             Ok(())

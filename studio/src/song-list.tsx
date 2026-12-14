@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { z } from 'zod';
 
-import { call, confirmAction, pickFolder } from './api';
+import { call, confirmAction, loadSongs, pickFolder } from './api';
 import { useAutoLookup } from './auto-lookup';
 import { FindPanel } from './find-panel';
 import { QueueList } from './queue-list';
@@ -63,14 +63,52 @@ const deleteSong = async (
   }
 };
 
-const chooseFolder = async (onRefresh: () => void) => {
+const SCAN_STEP_MS = 3000;
+const SCAN_QUIET_MS = 60_000;
+const SCAN_LIMIT_MS = 15 * 60_000;
+const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+/** A big or synced folder takes minutes to scan and its songs arrive in batches: look again until nothing new has come for a minute. */
+async function followScan(onRefresh: () => void, known = -1, quiet = 0, waited = 0): Promise<void> {
+  if (quiet >= SCAN_QUIET_MS || waited >= SCAN_LIMIT_MS) {
+    return;
+  }
+  await sleep(SCAN_STEP_MS);
+  let count = known;
+  try {
+    count = (await loadSongs('', 0, 1)).count;
+  } catch {
+    // A failed look counts as nothing new.
+  }
+  if (count !== known) {
+    onRefresh();
+  }
+  return await followScan(
+    onRefresh,
+    count,
+    count === known ? quiet + SCAN_STEP_MS : 0,
+    waited + SCAN_STEP_MS,
+  );
+}
+
+/** Reads the music folder again, so files that arrived since (by sync, by download) become songs. */
+const rescan = async (onRefresh: () => void, reading: (value: boolean) => void) => {
+  onRefresh();
+  await call('trigger_scan', z.unknown());
+  reading(true);
+  await followScan(onRefresh);
+  reading(false);
+};
+
+const chooseFolder = async (onRefresh: () => void, reading: (value: boolean) => void) => {
   const path = await pickFolder('Pasta com as suas músicas');
   if (path === null || path === '') {
     return;
   }
   await call('set_library_source', z.unknown(), { source: { kind: 'folder', path } });
-  // The scan runs in the background, so look again shortly.
-  setTimeout(onRefresh, 2500);
+  reading(true);
+  await followScan(onRefresh);
+  reading(false);
 };
 
 export function SongList({
@@ -102,6 +140,7 @@ export function SongList({
   };
   const queue = useAnalysisQueue(refreshAll);
   const [deleteError, setDeleteError] = useState('');
+  const [reading, setReading] = useState(false);
 
   // Every song of the list gets its names, album, genre and cover from the music catalogue.
   useAutoLookup(page.songs, refreshAll);
@@ -109,10 +148,15 @@ export function SongList({
   return (
     <aside className="songs">
       <div className="folder">
-        <button type="button" onClick={() => void chooseFolder(onRefresh)}>
+        <button type="button" onClick={() => void chooseFolder(onRefresh, setReading)}>
           Pasta de músicas…
         </button>
-        <button type="button" className="ghost" onClick={onRefresh}>
+        <button
+          type="button"
+          className="ghost"
+          title="Lê a pasta de músicas de novo, para achar arquivos novos"
+          onClick={() => void rescan(onRefresh, setReading)}
+        >
           Recarregar
         </button>
         <button
@@ -127,6 +171,12 @@ export function SongList({
           ⚙{waiting === 0 ? '' : ` ${waiting}`}
         </button>
       </div>
+      {reading ? (
+        <p className="muted hint">
+          Lendo a pasta de músicas… as músicas aparecem aos poucos; uma pasta sincronizada pode
+          levar alguns minutos.
+        </p>
+      ) : null}
       <Tabs tab={tab} onTab={setTab} requests={node.requests.length} />
       <SideTab
         tab={tab}
@@ -150,6 +200,7 @@ export function SongList({
           selected={selected}
           onSelect={onSelect}
           onDelete={(song) => void deleteSong(song, onDeleted, refreshAll, setDeleteError)}
+          onServer={node.onServer}
         />
       ) : null}
       {deleteError === '' ? null : <p className="error">{deleteError}</p>}
@@ -214,6 +265,7 @@ function SongsTab({
   selected,
   onSelect,
   onDelete,
+  onServer,
 }: {
   search: string;
   onSearch: (search: string) => void;
@@ -225,6 +277,7 @@ function SongsTab({
   selected: string | null;
   onSelect: (song: Song) => void;
   onDelete: (song: Song) => void;
+  onServer: Node['onServer'];
 }) {
   return (
     <>
@@ -245,6 +298,7 @@ function SongsTab({
         selected={selected}
         onSelect={onSelect}
         onDelete={onDelete}
+        onServer={onServer}
       />
       {page.more ? (
         <button type="button" className="ghost" onClick={page.loadMore}>
@@ -306,12 +360,14 @@ function SongRows({
   selected,
   onSelect,
   onDelete,
+  onServer,
 }: {
   songs: Song[];
   queue: QueueEntries;
   selected: string | null;
   onSelect: (song: Song) => void;
   onDelete: (song: Song) => void;
+  onServer: Node['onServer'];
 }) {
   return (
     <ul>
@@ -333,7 +389,12 @@ function SongRows({
               <span className="artist">
                 {[song.artist, song.album].filter((part) => part !== '').join(' · ')}
               </span>
-              <span className={`badge ${status.tone}`}>{status.label}</span>
+              <span className="badges">
+                {onServer({ title: song.title, artist: song.artist, fileHash: song.file_hash }) ? (
+                  <span className="badge ok">no servidor</span>
+                ) : null}
+                <span className={`badge ${status.tone}`}>{status.label}</span>
+              </span>
             </button>
           </li>
         );
