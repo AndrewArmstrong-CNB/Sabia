@@ -373,6 +373,8 @@ pub(crate) struct NgeSongMeta {
     pub title: String,
     pub artist: String,
     pub album: String,
+    #[serde(default)]
+    pub genre: Option<String>,
     pub duration_secs: f64,
     #[serde(default = "default_true")]
     pub is_analyzed: bool,
@@ -392,6 +394,9 @@ pub(crate) struct NgeSongMeta {
     pub is_video: bool,
     #[serde(default)]
     pub no_stems: bool,
+    /// When the project was exported (Unix seconds); of two exports of one song, the larger is newer.
+    #[serde(default)]
+    pub revision: u64,
 }
 
 impl NgeSongMeta {
@@ -400,6 +405,7 @@ impl NgeSongMeta {
             title: song.title.clone(),
             artist: song.artist.clone(),
             album: song.album.clone(),
+            genre: song.genre.clone(),
             duration_secs: song.duration_secs,
             is_analyzed: song.is_analyzed,
             language: song.language.clone(),
@@ -410,6 +416,7 @@ impl NgeSongMeta {
             key_offset: song.key_offset,
             is_video: song.is_video,
             no_stems: song.no_stems,
+            revision: 0,
         }
     }
 }
@@ -458,7 +465,7 @@ pub(crate) fn build_nge_song(path: &Path, cache: &CacheDir) -> Result<Song, Sabi
         title: meta.title,
         artist: meta.artist,
         album: meta.album,
-        genre: None,
+        genre: meta.genre,
         duration_secs: meta.duration_secs,
         album_art_path: extract_nge_cover(&nge, cache),
         is_analyzed: meta.is_analyzed,

@@ -627,7 +627,11 @@ fn library_folder() -> Result<PathBuf, Fail> {
 
 /// Writes an uploaded `.nge` into the library after checking it opens as one.
 /// Returns where it was stored, relative to the library folder.
-async fn receive_bundle(body: Body, hint: &str) -> Result<String, Fail> {
+async fn receive_bundle(
+    body: Body,
+    hint: &str,
+    replace: Option<String>,
+) -> Result<String, Fail> {
     let folder = library_folder()?;
     let dir = folder.join("Studio");
     tokio::fs::create_dir_all(&dir).await.map_err(|_| {
@@ -673,6 +677,12 @@ async fn receive_bundle(body: Body, hint: &str) -> Result<String, Fail> {
     tokio::fs::rename(&temp, &target)
         .await
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "cannot store the song"))?;
+    // A song sent to update one the server has takes its place; if that cannot be done the new
+    // one is simply added, and the scan below indexes it.
+    if let Some(old) = replace {
+        let new = target.clone();
+        let _ = tokio::task::spawn_blocking(move || app_core::replace_song_file(&old, &new)).await;
+    }
     // So the song shows up in the library right away instead of at the next scan.
     app_core::start_scan();
     Ok(target
@@ -708,6 +718,7 @@ pub(crate) async fn node_complete(
     State(state): State<AppState>,
     Extension(NodeId(node)): Extension<NodeId>,
     Path(id): Path<Uuid>,
+    Query(query): Query<UploadQuery>,
     request: Request,
 ) -> Response {
     let hint = {
@@ -720,7 +731,7 @@ pub(crate) async fn node_complete(
             None => return refuse(StatusCode::CONFLICT, "this node does not hold the request"),
         }
     };
-    match receive_bundle(request.into_body(), &hint).await {
+    match receive_bundle(request.into_body(), &hint, query.replace).await {
         Ok(file) => {
             state.requests.update(|saved| {
                 if let Some(found) = saved
@@ -746,6 +757,10 @@ pub(crate) struct ServerSong {
     title: String,
     artist: String,
     album: String,
+    /// The hash of the audio the song was made from, which does not change when it is updated.
+    source: Option<String>,
+    /// When the song was last exported from Studio (Unix seconds); 0 for older bundles.
+    revision: u64,
 }
 
 const SONGS_PAGE: usize = 500;
@@ -766,11 +781,16 @@ fn library_songs() -> Vec<ServerSong> {
             take: SONGS_PAGE,
         });
         let fetched = page.processed.len();
-        songs.extend(page.processed.into_iter().map(|song| ServerSong {
-            file_hash: song.file_hash,
-            title: song.title,
-            artist: song.artist,
-            album: song.album,
+        songs.extend(page.processed.into_iter().map(|song| {
+            let identity = app_core::nge_identity(&song.path);
+            ServerSong {
+                file_hash: song.file_hash,
+                title: song.title,
+                artist: song.artist,
+                album: song.album,
+                revision: identity.as_ref().map_or(0, |(_, revision)| *revision),
+                source: identity.map(|(source, _)| source),
+            }
         }));
         if fetched < SONGS_PAGE {
             return songs;
@@ -789,12 +809,14 @@ pub(crate) async fn node_songs() -> Response {
 #[derive(Deserialize)]
 pub(crate) struct UploadQuery {
     name: Option<String>,
+    /// The `fileHash` of a song of the library that this one updates.
+    replace: Option<String>,
 }
 
 /// A song made in Studio that is not tied to a request.
 pub(crate) async fn node_upload(Query(query): Query<UploadQuery>, request: Request) -> Response {
     let hint = query.name.unwrap_or_else(|| "song".to_string());
-    match receive_bundle(request.into_body(), &hint).await {
+    match receive_bundle(request.into_body(), &hint, query.replace).await {
         Ok(file) => Json(json!({ "file": file })).into_response(),
         Err(fail) => refuse(fail.0, fail.1),
     }

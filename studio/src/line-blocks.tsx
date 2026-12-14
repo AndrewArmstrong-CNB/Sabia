@@ -7,7 +7,12 @@ import type { SelectMode } from './use-selection';
 
 const WAVE_WIDTH = 1600;
 const WAVE_HEIGHT = 56;
-const LANE_LABEL: Record<Lane, string> = { lead: '', duet: 'Dueto', backing: 'Apoio' };
+const LANE_LABEL: Record<Lane, string> = {
+  lead: '',
+  duet: 'Dueto',
+  both: 'Juntos',
+  backing: 'Apoio',
+};
 
 type Props = {
   engine: Engine | null;

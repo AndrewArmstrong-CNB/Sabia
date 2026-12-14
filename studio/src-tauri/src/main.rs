@@ -140,6 +140,7 @@ fn main() {
             node::server_disconnect,
             node::node_call,
             node::send_song,
+            node::song_source,
             alacarte::alacarte_request,
             alacarte::rescan_library
         ])

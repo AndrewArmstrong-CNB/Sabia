@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { message as showMessage } from '@tauri-apps/plugin-dialog';
 import { z } from 'zod';
 
 const inTauri = '__TAURI_INTERNALS__' in window;
@@ -73,6 +74,10 @@ export const serverSongSchema = z.object({
   title: z.string(),
   artist: z.string(),
   album: z.string(),
+  /** The hash of the audio the song was made from; it survives an update. Missing on older servers. */
+  source: z.string().nullish(),
+  /** When the song was last exported from Studio, in Unix seconds; 0 or missing for older bundles. */
+  revision: z.number().nullish(),
 });
 
 export type ServerSong = z.infer<typeof serverSongSchema>;
@@ -119,12 +124,51 @@ export async function stepRequest(id: string, step: RequestStep, message?: strin
   await nodeCall('POST', `/api/node/requests/${id}/${step}`, { message: message ?? null });
 }
 
-/** Sends a finished song: the answer to a request, or a new song when there is none. */
+/** The user chose not to send the song; a request it was for goes back to the queue. */
+export class SendCancelled extends Error {}
+
+const UPDATE = 'Atualizar';
+const KEEP_BOTH = 'Manter as duas';
+
+/** What to do with a song the server already has: the hash of the one to replace, or null to keep both. */
+async function askToUpdate(existing: ServerSong): Promise<string | null> {
+  const revision = existing.revision ?? 0;
+  const when =
+    revision > 0 ? `, enviada em ${new Date(revision * 1000).toLocaleDateString('pt-BR')}` : '';
+  const answer = await showMessage(
+    `O servidor já tem "${existing.title}" de ${existing.artist}${when}. Atualizar a música que está lá ou manter as duas?`,
+    {
+      title: 'Música já está no servidor',
+      kind: 'info',
+      buttons: { yes: UPDATE, no: KEEP_BOTH, cancel: 'Cancelar' },
+    },
+  );
+  if (answer === UPDATE || answer === 'Yes') {
+    return existing.fileHash;
+  }
+  if (answer === KEEP_BOTH || answer === 'No') {
+    return null;
+  }
+  throw new SendCancelled('Envio cancelado.');
+}
+
+/**
+ * Sends a finished song: the answer to a request, or a new song when there is none. When the server
+ * already has the song (the same audio, else the same title and artist) the user chooses to update it.
+ */
 export async function sendSong(
-  fileHash: string,
+  song: { file_hash: string; title: string; artist: string },
   requestId: string | null,
   name: string,
 ): Promise<void> {
   requireApp();
-  await invoke('send_song', { fileHash, requestId, name });
+  const [source, known] = await Promise.all([
+    invoke<string>('song_source', { fileHash: song.file_hash }),
+    loadServerSongs().catch(() => []),
+  ]);
+  const existing =
+    known.find((candidate) => candidate.source === source) ??
+    known.find((candidate) => sameSong(candidate, song));
+  const replace = existing === undefined ? null : await askToUpdate(existing);
+  await invoke('send_song', { fileHash: song.file_hash, requestId, name, replace });
 }

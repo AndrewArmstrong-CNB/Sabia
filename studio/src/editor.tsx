@@ -207,7 +207,7 @@ export function Editor({
     setSending(true);
     setStatus('Enviando ao servidor…');
     try {
-      await sendSong(song.file_hash, null, `${song.artist} ${song.title}`);
+      await sendSong(song, null, `${song.artist} ${song.title}`);
       setStatus('Música enviada ao servidor.');
     } catch (failure) {
       setStatus(`Não foi possível enviar ao servidor: ${String(failure)}`);

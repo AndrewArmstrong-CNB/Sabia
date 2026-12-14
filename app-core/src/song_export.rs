@@ -4,8 +4,8 @@ use crate::cache::CacheDir;
 use crate::config::AppConfig;
 use crate::error::SabiaError;
 use crate::library_db;
-use crate::nge_format::write_nge;
-use crate::song::{NgeSongMeta, Song, compute_file_hash};
+use crate::nge_format::{NgeFile, write_nge};
+use crate::song::{NgeSongMeta, Song, build_nge_song, compute_file_hash};
 
 fn resolve_stem_files(song: &Song, cache: &CacheDir) -> Option<(PathBuf, PathBuf)> {
     let hash = &song.file_hash;
@@ -97,7 +97,11 @@ pub fn export_song_nge(file_hash: &str, dest_dir: &Path) -> Result<PathBuf, Sabi
         .ok_or_else(|| SabiaError::Other("song not found".into()))?;
     let cache = CacheDir::new();
     let entries = nge_entries(&song, &cache)?;
+    let source = source_hash_of(&song)?;
     let mut metadata = NgeSongMeta::from_song(&song);
+    metadata.revision = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs());
     metadata.override_key = None;
     metadata.tempo = 1.0;
     metadata.key_offset = 0;
@@ -106,12 +110,72 @@ pub fn export_song_nge(file_hash: &str, dest_dir: &Path) -> Result<PathBuf, Sabi
     std::fs::create_dir_all(dest_dir)?;
     let path = dest_dir.join(format!("{}.nge", slug_name(&song.title, &song.artist)));
     let temporary = path.with_extension("nge.part");
-    let result = write_nge(&temporary, file_hash, metadata, &entries)
+    let result = write_nge(&temporary, &source, metadata, &entries)
         .and_then(|()| std::fs::rename(&temporary, &path).map_err(SabiaError::from));
     if result.is_err() {
         let _ = std::fs::remove_file(temporary);
     }
     result.map(|()| path)
+}
+
+fn is_nge(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("nge"))
+}
+
+/// Who a song is across exports: the hash of the audio it was made from. Unlike the hash of
+/// the exported file, it stays the same when the project is edited and sent again.
+fn source_hash_of(song: &Song) -> Result<String, SabiaError> {
+    if is_nge(&song.path) {
+        return Ok(NgeFile::open(&song.path)?.manifest.file_hash);
+    }
+    Ok(song.file_hash.clone())
+}
+
+/// `source_hash_of` for a song of the library.
+pub fn song_source_hash(file_hash: &str) -> Result<String, SabiaError> {
+    let song = library_db::load_song_by_hash(file_hash)?
+        .ok_or_else(|| SabiaError::Other("song not found".into()))?;
+    source_hash_of(&song)
+}
+
+/// The source hash and the revision of a `.nge` file; a revision of 0 means it was exported before there were any.
+pub fn nge_identity(path: &Path) -> Option<(String, u64)> {
+    let nge = NgeFile::open(path).ok()?;
+    let revision = nge
+        .manifest
+        .metadata
+        .get("revision")
+        .and_then(serde_json::Value::as_u64)
+        .unwrap_or(0);
+    Some((nge.manifest.file_hash, revision))
+}
+
+/// Makes the library's song `old_hash` the bundle at `new_path`, keeping its place in playlists,
+/// and removes the old bundle if it was inside the library folder.
+pub fn replace_song_file(old_hash: &str, new_path: &Path) -> Result<(), SabiaError> {
+    let old = library_db::load_song_by_hash(old_hash)?
+        .ok_or_else(|| SabiaError::Other("song not found".into()))?;
+    let cache = CacheDir::new();
+    let new = build_nge_song(new_path, &cache)?;
+    library_db::rekey_song(old_hash, &new.file_hash, &new)?;
+    cache.delete_song_cache(old_hash);
+    if old.path != new_path && is_nge(&old.path) && in_library(&old.path) {
+        let _ = std::fs::remove_file(&old.path);
+    }
+    Ok(())
+}
+
+fn in_library(path: &Path) -> bool {
+    let Some(crate::config::LibrarySource::Folder { path: library }) =
+        AppConfig::load().library_source
+    else {
+        return false;
+    };
+    match (std::fs::canonicalize(library), std::fs::canonicalize(path)) {
+        (Ok(library), Ok(file)) => file.starts_with(library),
+        _ => false,
+    }
 }
 
 fn kebab(field: &str) -> String {
@@ -181,4 +245,24 @@ pub fn delete_song(file_hash: &str) -> Result<(), SabiaError> {
 /// The library's record of a song, if it has one.
 pub fn find_song(file_hash: &str) -> Result<Option<Song>, SabiaError> {
     library_db::load_song_by_hash(file_hash)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn identity_is_the_source_hash_and_the_revision() {
+        let dir = std::env::temp_dir().join(format!("sabia-identity-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let audio = dir.join("audio.bin");
+        std::fs::write(&audio, b"sound").unwrap();
+        let bundle = dir.join("song.nge");
+        let source = "0123456789abcdef0123456789abcdef";
+        let metadata = serde_json::json!({ "revision": 42 });
+        write_nge(&bundle, source, metadata, &[("audio.flac".into(), audio)]).unwrap();
+
+        assert_eq!(nge_identity(&bundle), Some((source.to_string(), 42)));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }

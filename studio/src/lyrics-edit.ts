@@ -214,7 +214,7 @@ export function tapWord(transcript: Transcript, at: Selection, now: number): Tra
   return editWord(marked, previous, { end: now });
 }
 
-export type Lane = 'lead' | 'duet' | 'backing';
+export type Lane = 'lead' | 'duet' | 'both' | 'backing';
 
 const bracketed = (text: string): boolean => /^\s*[([].*[)\]]\s*$/.test(text);
 
@@ -223,7 +223,7 @@ export function laneOf(segment: Segment): Lane {
   if (segment.voice === 'backing' || bracketed(segment.text)) {
     return 'backing';
   }
-  return segment.voice === 'duet' ? 'duet' : 'lead';
+  return segment.voice === 'duet' || segment.voice === 'both' ? segment.voice : 'lead';
 }
 
 const wrapWords = (words: Segment['words'], wrap: boolean): Segment['words'] =>
@@ -313,16 +313,21 @@ export const stamp = (seconds: number): string => {
   return `${String(minutes).padStart(2, '0')}:${String(Math.floor(rest / 1000)).padStart(2, '0')}.${String(rest % 1000).padStart(3, '0')}`;
 };
 
+/** How a line names its singer in LRC. */
+const SINGER: Record<Lane, string> = { lead: 'v1', duet: 'v2', both: 'v12', backing: 'v1' };
+
 const GAP_BEFORE_END_MARK = 0.05;
 
 /** Enhanced LRC: a time for each line and for each word, with a closing mark where a line ends before the next begins. */
 export function toEnhancedLrc(transcript: Transcript): string {
   const lines: string[] = [];
   // With a second singer the lines say who sings them (`v1:` / `v2:`), as duet LRC files do.
-  const duet = transcript.segments.some((segment) => segment.voice === 'duet');
+  const duet = transcript.segments.some(
+    (segment) => segment.voice === 'duet' || segment.voice === 'both',
+  );
   transcript.segments.forEach((segment, index) => {
     const words = segment.words.map((word) => `<${stamp(word.start)}> ${word.word}`).join(' ');
-    const singer = duet ? `${segment.voice === 'duet' ? 'v2' : 'v1'}: ` : '';
+    const singer = duet ? `${SINGER[segment.voice ?? 'lead']}: ` : '';
     lines.push(`[${stamp(segment.start)}] ${singer}${words}`);
     const following = transcript.segments[index + 1];
     if (following === undefined || following.start - segment.end > GAP_BEFORE_END_MARK) {
@@ -349,4 +354,36 @@ export function shiftAll(transcript: Transcript, seconds: number): Transcript {
       })),
     })),
   };
+}
+
+/** The readings of the whole lyrics as text: one line per lyric line, one entry per word (the word itself where it has no reading). */
+export function readingsText(transcript: Transcript): string {
+  return transcript.segments
+    .map((segment) => segment.words.map((word) => word.reading ?? word.word).join(' '))
+    .join('\n');
+}
+
+/**
+ * Sets the readings from text shaped like `readingsText`. A line whose entries do not match its
+ * words one to one is left as it was; its number (from 1) is returned so the user can fix it.
+ */
+export function setReadings(
+  transcript: Transcript,
+  text: string,
+): { transcript: Transcript; skipped: number[] } {
+  const rows = text.split('\n').map((row) => row.trim().split(/\s+/).filter(Boolean));
+  const skipped: number[] = [];
+  const segments = transcript.segments.map((segment, index) => {
+    const entries = rows[index] ?? [];
+    if (entries.length !== segment.words.length) {
+      skipped.push(index + 1);
+      return segment;
+    }
+    const words = segment.words.map((word, at) => ({
+      ...word,
+      reading: entries[at] === word.word ? undefined : entries[at],
+    }));
+    return { ...segment, words };
+  });
+  return { transcript: { ...transcript, segments }, skipped };
 }

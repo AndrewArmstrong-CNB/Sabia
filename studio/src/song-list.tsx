@@ -12,16 +12,21 @@ import { useAnalysisQueue, useSongPage, useStatusCounts, type QueueEntries } fro
 
 type Tab = 'songs' | 'find' | 'queue' | 'requests';
 
-type Filter = 'all' | 'todo' | 'queued' | 'failed' | 'ready';
+type Filter = 'all' | 'todo' | 'queued' | 'failed' | 'ready' | 'sent' | 'unsent';
 
-/** What each filter asks the library for. */
-const FILTERS: { id: Filter; label: string; status: string | null }[] = [
+/** What each filter asks the library for; `server` narrows the ready songs to the ones the server has (or lacks). */
+const FILTERS: { id: Filter; label: string; status: string | null; server?: boolean }[] = [
   { id: 'all', label: 'Todas', status: null },
   { id: 'todo', label: 'Sem processar', status: 'not_analyzed' },
   { id: 'queued', label: 'Na fila', status: 'queued' },
   { id: 'failed', label: 'Falharam', status: 'failed' },
   { id: 'ready', label: 'Prontas', status: 'analyzed' },
+  { id: 'sent', label: 'No servidor', status: 'analyzed', server: true },
+  { id: 'unsent', label: 'Falta enviar', status: 'analyzed', server: false },
 ];
+
+/** The filters whose songs the library can count; the server ones are told apart in the list. */
+const COUNTED = FILTERS.filter((candidate) => candidate.server === undefined);
 
 const statusOf = (song: Song, queue: QueueEntries): { label: string; tone: string } => {
   const entry = queue[song.file_hash];
@@ -131,9 +136,10 @@ export function SongList({
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState<Tab>('songs');
   const [filter, setFilter] = useState<Filter>('all');
-  const status = FILTERS.find((candidate) => candidate.id === filter)?.status ?? null;
+  const chosen = FILTERS.find((candidate) => candidate.id === filter);
+  const status = chosen?.status ?? null;
   const page = useSongPage(search, status);
-  const { counts, refresh: refreshCounts } = useStatusCounts(FILTERS);
+  const { counts, refresh: refreshCounts } = useStatusCounts(COUNTED);
   const refreshAll = () => {
     page.refresh();
     refreshCounts();
@@ -195,6 +201,8 @@ export function SongList({
           filter={filter}
           onFilter={setFilter}
           counts={counts}
+          connected={node.link !== null}
+          onServerOnly={chosen?.server}
           page={page}
           queue={queue}
           selected={selected}
@@ -225,17 +233,21 @@ function FilterChips({
   filter,
   onFilter,
   counts,
+  connected,
 }: {
   filter: Filter;
   onFilter: (filter: Filter) => void;
   counts: Partial<Record<string, number>>;
+  connected: boolean;
 }) {
   return (
     <nav className="chips" aria-label="Filtrar por situação">
-      {FILTERS.map(({ id, label }) => {
+      {FILTERS.map(({ id, label, server }) => {
         const count = counts[id];
         // A filter with nothing in it stays out of the way, except the one in use.
-        if (id !== 'all' && id !== filter && (count === undefined || count === 0)) {
+        // The server ones have no count; they only make sense with a server connected.
+        const hidden = server === undefined ? count === undefined || count === 0 : !connected;
+        if (id !== 'all' && id !== filter && hidden) {
           return null;
         }
         return (
@@ -260,6 +272,8 @@ function SongsTab({
   filter,
   onFilter,
   counts,
+  connected,
+  onServerOnly,
   page,
   queue,
   selected,
@@ -272,6 +286,9 @@ function SongsTab({
   filter: Filter;
   onFilter: (filter: Filter) => void;
   counts: Partial<Record<string, number>>;
+  connected: boolean;
+  /** `true` lists only the songs the server has, `false` only the ones it lacks, `undefined` all. */
+  onServerOnly: boolean | undefined;
   page: SongPage;
   queue: QueueEntries;
   selected: string | null;
@@ -279,6 +296,14 @@ function SongsTab({
   onDelete: (song: Song) => void;
   onServer: Node['onServer'];
 }) {
+  const songs =
+    onServerOnly === undefined
+      ? page.songs
+      : page.songs.filter(
+          (song) =>
+            onServer({ title: song.title, artist: song.artist, fileHash: song.file_hash }) ===
+            onServerOnly,
+        );
   return (
     <>
       <input
@@ -287,13 +312,13 @@ function SongsTab({
         value={search}
         onChange={(event) => onSearch(event.target.value)}
       />
-      <FilterChips filter={filter} onFilter={onFilter} counts={counts} />
+      <FilterChips filter={filter} onFilter={onFilter} counts={counts} connected={connected} />
       {page.error === '' ? null : <p className="error">{page.error}</p>}
-      {page.songs.length === 0 && page.error === '' ? (
+      {songs.length === 0 && !page.more && page.error === '' ? (
         <p className="muted">Nenhuma música aqui.</p>
       ) : null}
       <SongRows
-        songs={page.songs}
+        songs={songs}
         queue={queue}
         selected={selected}
         onSelect={onSelect}

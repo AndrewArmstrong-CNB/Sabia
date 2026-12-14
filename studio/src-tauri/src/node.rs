@@ -220,6 +220,13 @@ pub async fn node_call(
     blocking(move || node_request(&app, &method, &path, &body.unwrap_or(Value::Null))).await
 }
 
+/// Who the song is across exports, so the server can tell whether it already has it.
+#[tauri::command]
+pub async fn song_source(file_hash: String) -> Result<String, String> {
+    blocking(move || app_core::song_source_hash(&file_hash).map_err(|error| error.to_string()))
+        .await
+}
+
 /// Sends a finished song to the server: the answer to a request, or a new song when `request_id` is empty.
 #[tauri::command]
 pub async fn send_song(
@@ -227,6 +234,7 @@ pub async fn send_song(
     file_hash: String,
     request_id: Option<String>,
     name: String,
+    replace: Option<String>,
 ) -> Result<(), String> {
     blocking(move || {
         let (server, token) =
@@ -240,6 +248,7 @@ pub async fn send_song(
             &file_hash,
             request_id.as_deref(),
             &name,
+            replace.as_deref(),
         );
         let _ = std::fs::remove_dir_all(&temp);
         sent
@@ -254,6 +263,7 @@ fn upload(
     file_hash: &str,
     request_id: Option<&str>,
     name: &str,
+    replace: Option<&str>,
 ) -> Result<(), String> {
     // Without a separated voice the server has nothing to score singing against but the full mix.
     if !app_core::song_has_separated_voice(file_hash).map_err(|error| error.to_string())? {
@@ -263,13 +273,16 @@ fn upload(
     }
     let bundle = app_core::export_song_nge(file_hash, temp).map_err(|error| error.to_string())?;
     let mut file = File::open(bundle).map_err(|error| error.to_string())?;
-    let url = match request_id {
-        Some(id) => format!("{server}/api/node/requests/{id}/complete"),
+    let mut url = match request_id {
+        Some(id) => format!("{server}/api/node/requests/{id}/complete?"),
         None => {
             let name: String = name.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
-            format!("{server}/api/node/songs?name={name}")
+            format!("{server}/api/node/songs?name={name}&")
         }
     };
+    if let Some(old) = replace.filter(|old| old.chars().all(|c| c.is_ascii_alphanumeric())) {
+        url.push_str(&format!("replace={old}"));
+    }
     let response = agent(None)
         .post(&url)
         .header("Authorization", &format!("Bearer {token}"))

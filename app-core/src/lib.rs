@@ -78,7 +78,8 @@ pub use scanner::{CacheReconcileSummary, reconcile_cache, start_scan};
 pub use song::{Song, SongOrigin};
 pub use song_edit::{CoverEdit, SongMetadataEdit, update_song_metadata};
 pub use song_export::{
-    delete_song, export_song_nge, exports_dir, find_song, song_has_separated_voice,
+    delete_song, export_song_nge, exports_dir, find_song, nge_identity, replace_song_file,
+    song_has_separated_voice, song_source_hash,
 };
 pub use source::{
     JellyfinAuth, JellyfinSource, MediaSource, NavidromeAuth, NavidromeSource, PlexAuth,

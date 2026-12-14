@@ -13,6 +13,17 @@ below.
 
 ## [Unreleased]
 
+## [0.1.21] - 2026-12-14
+
+### Added
+
+- Sabiá Studio: "Romaji do texto todo" edits the readings of the whole lyrics in one text.
+- Sabiá Studio: a line can be sung by "Juntos" (both singers together), written `v12:` in LRC and as two agents in TTML.
+- Sabiá Studio: the song list can be filtered to the songs that are on the server ("No servidor") or still to be sent ("Falta enviar").
+- A `.nge` carries the song's genre, which the server reads.
+- A `.nge` keeps the hash of its source audio and the time of its export, so a song sent again is recognised. Studio asks whether to update the song the server already has or keep both, and the server replaces it in place, keeping its playlists.
+
+
 ## [0.1.20] - 2026-12-14
 
 ### Added

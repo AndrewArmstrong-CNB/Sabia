@@ -11,6 +11,7 @@ import {
   removeLine,
   setLane,
   setLineText,
+  setReadings,
   splitBacking,
   shiftAll,
   tapWord,
@@ -171,6 +172,12 @@ export function useLyricsActions({
     addLine: (text: string) => change(addLine(transcript, text, now())),
     renameLine: (index: number, text: string) =>
       change(setLineText(transcript, index, text), '', idsOfLine(index)),
+    /** Applies a text of readings to all the lines at once; returns the lines that did not match their words. */
+    setReadings: (text: string): number[] => {
+      const { transcript: next, skipped } = setReadings(transcript, text);
+      change(next);
+      return skipped;
+    },
     setLane: (index: number, lane: Lane) => change(setLane(transcript, index, lane)),
     splitBacking: () => {
       change(splitBacking(transcript));

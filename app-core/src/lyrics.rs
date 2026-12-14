@@ -650,7 +650,7 @@ pub fn apply_transcript_segments(
         if segment
             .voice
             .as_deref()
-            .is_some_and(|voice| !matches!(voice, "duet" | "backing"))
+            .is_some_and(|voice| !matches!(voice, "duet" | "both" | "backing"))
         {
             return Err("Transcript has an unknown voice".to_string());
         }

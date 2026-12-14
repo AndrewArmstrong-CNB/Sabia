@@ -33,7 +33,7 @@ const segmentSchema = z.object({
   start: z.number(),
   end: z.number(),
   words: z.array(wordSchema),
-  voice: z.enum(['duet', 'backing']).nullish(),
+  voice: z.enum(['duet', 'both', 'backing']).nullish(),
 });
 
 const qualitySchema = z.object({
@@ -61,7 +61,7 @@ export type Word = z.infer<typeof wordSchema> & { id: number };
 export type Segment = Omit<z.infer<typeof segmentSchema>, 'words' | 'voice'> & {
   words: Word[];
   /** Who sings the line when it is not the lead voice. */
-  voice?: 'duet' | 'backing';
+  voice?: 'duet' | 'both' | 'backing';
 };
 /** What the aligner's own check found; it describes the timing as aligned, not as edited since. */
 export type AlignmentQuality = z.infer<typeof qualitySchema>;

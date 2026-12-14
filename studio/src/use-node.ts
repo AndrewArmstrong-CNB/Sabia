@@ -16,6 +16,7 @@ import {
   loadServerSongs,
   requestSchema,
   type ServerSong,
+  SendCancelled,
   sendSong,
   serverLink,
   stepRequest,
@@ -96,7 +97,7 @@ async function produce(
   say('Salvando o projeto na pasta de saída');
   await exportSong(song.file_hash, exportDir);
   say('Enviando ao servidor');
-  await sendSong(song.file_hash, request.id, `${request.artist} ${request.title}`);
+  await sendSong(song, request.id, `${request.artist} ${request.title}`);
 }
 
 /** What a request needs before it is taken: the export folder, and the song or a way to ask for it. */
@@ -263,7 +264,9 @@ export function useNode(): Node {
         }
       } catch (problem) {
         setFailure(String(problem));
-        await stepRequest(request.id, 'fail', String(problem)).catch(() => undefined);
+        // Giving up on sending is not the request's fault: it goes back to the queue.
+        const step = problem instanceof SendCancelled ? 'release' : 'fail';
+        await stepRequest(request.id, step, String(problem)).catch(() => undefined);
       } finally {
         busyRef.current.delete(request.id);
         setWorking(({ [request.id]: _done, ...rest }) => rest);

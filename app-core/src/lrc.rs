@@ -31,7 +31,8 @@ pub struct LrcSegment {
     pub end: f64,
     pub words: Vec<LrcWord>,
     /// Who sings the line when it is not the lead voice: `duet` (a second
-    /// singer, written `v2:` in LRC) or `backing`. Absent for the lead voice.
+    /// singer, written `v2:` in LRC), `both` (the two singers together, `v12:`)
+    /// or `backing`. Absent for the lead voice.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice: Option<String>,
 }
@@ -52,21 +53,22 @@ struct RawEntry {
     end: Option<f64>,
 }
 
-/// A leading `v1:` or `v2:` names the singer of a line in duets (`v2` is the second voice), and
-/// `bg:` marks backing vocals.
+/// A leading `v1:` or `v2:` names the singer of a line in duets (`v2` is the second voice),
+/// `v12:` both singers together, and `bg:` marks backing vocals.
 fn split_voice(content: &str) -> (Option<String>, String) {
     let trimmed = content.trim_start();
-    let Some(head) = trimmed.get(..3) else {
+    let Some((head, rest)) = trimmed.split_once(':') else {
         return (None, content.to_string());
     };
     let voice = match head.to_ascii_lowercase().as_str() {
-        "v1:" => Some(None),
-        "v2:" => Some(Some("duet".to_string())),
-        "bg:" => Some(Some("backing".to_string())),
+        "v1" => Some(None),
+        "v2" => Some(Some("duet".to_string())),
+        "v12" => Some(Some("both".to_string())),
+        "bg" => Some(Some("backing".to_string())),
         _ => None,
     };
     match voice {
-        Some(voice) => (voice, trimmed[3..].trim_start().to_string()),
+        Some(voice) => (voice, rest.trim_start().to_string()),
         None => (None, content.to_string()),
     }
 }
@@ -456,7 +458,7 @@ mod tests {
 
     #[test]
     fn marks_second_singer_and_backing_lines() {
-        let lrc = "[00:01.00]v1: Lead line\n[00:05.00]v2: Second singer\n[00:09.00]bg: oh yeah\n[00:12.00](ooh)\n[00:15.00]Plain\n";
+        let lrc = "[00:01.00]v1: Lead line\n[00:05.00]v2: Second singer\n[00:09.00]bg: oh yeah\n[00:12.00](ooh)\n[00:15.00]Plain\n[00:18.00]v12: Together\n";
         assert_eq!(
             voices(lrc),
             vec![
@@ -464,7 +466,8 @@ mod tests {
                 Some("duet".to_string()),
                 Some("backing".to_string()),
                 Some("backing".to_string()),
-                None
+                None,
+                Some("both".to_string())
             ]
         );
     }

@@ -86,6 +86,13 @@ fn collect_words(node: Node<'_, '_>, words: &mut Vec<Word>, spaced: &mut bool) {
     }
 }
 
+/// The singers of a paragraph; `ttm:agent` may list several, which means they sing it together.
+fn agents_of<'a>(paragraph: Node<'a, '_>) -> Vec<&'a str> {
+    attr(paragraph, "agent")
+        .map(|agents| agents.split_whitespace().collect())
+        .unwrap_or_default()
+}
+
 fn line_of(paragraph: Node<'_, '_>, duet: bool) -> Option<(Line, bool)> {
     let mut words = Vec::new();
     collect_words(paragraph, &mut words, &mut true);
@@ -101,10 +108,12 @@ fn line_of(paragraph: Node<'_, '_>, duet: bool) -> Option<(Line, bool)> {
     if text.is_empty() {
         return None;
     }
-    let singer = match (duet, attr(paragraph, "agent")) {
-        (false, _) => "",
-        (true, Some("v2")) => "v2: ",
-        (true, _) => "v1: ",
+    let agents = agents_of(paragraph);
+    let singer = match (duet, agents.contains(&"v1"), agents.contains(&"v2")) {
+        (false, _, _) => "",
+        (true, true, true) => "v12: ",
+        (true, _, true) => "v2: ",
+        (true, _, false) => "v1: ",
     };
     let body = if words.is_empty() {
         text
@@ -128,7 +137,7 @@ fn line_of(paragraph: Node<'_, '_>, duet: bool) -> Option<(Line, bool)> {
 pub(crate) fn ttml_to_lrc(xml: &str) -> Option<TtmlLyrics> {
     let doc = Document::parse(xml).ok()?;
     let paragraphs: Vec<Node<'_, '_>> = doc.descendants().filter(|n| n.has_tag_name("p")).collect();
-    let duet = paragraphs.iter().any(|p| attr(*p, "agent") == Some("v2"));
+    let duet = paragraphs.iter().any(|p| agents_of(*p).contains(&"v2"));
     let found: Vec<(Line, bool)> = paragraphs
         .into_iter()
         .filter_map(|p| line_of(p, duet))
@@ -162,12 +171,13 @@ mod tests {
         let xml = r#"<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata"><body><div>
 <p begin="0:12.340" end="0:15.000" ttm:agent="v1"><span begin="0:12.340" end="0:12.900">Hel</span><span begin="0:12.900" end="0:13.200">lo</span> <span begin="0:13.500" end="0:14.000">world</span></p>
 <p begin="0:15.020" end="0:18.000" ttm:agent="v2">Só a linha</p>
+<p begin="0:19.000" end="0:20.000" ttm:agent="v1 v2">Juntos</p>
 </div></body></tt>"#;
         let lyrics = ttml_to_lrc(xml).expect("valid TTML");
         assert!(lyrics.word_timed);
         assert_eq!(
             lyrics.lrc,
-            "[00:12.340] v1: <00:12.340> Hello <00:13.500> world\n[00:15.020] v2: Só a linha\n[00:18.000]\n"
+            "[00:12.340] v1: <00:12.340> Hello <00:13.500> world\n[00:15.020] v2: Só a linha\n[00:18.000]\n[00:19.000] v12: Juntos\n[00:20.000]\n"
         );
         assert!(ttml_to_lrc("<tt><body><p>sem tempo</p></body></tt>").is_none());
         assert!(ttml_to_lrc("not xml").is_none());

@@ -1,4 +1,4 @@
-import { laneOf, stamp } from './lyrics-edit';
+import { laneOf, stamp, type Lane } from './lyrics-edit';
 import type { Segment, Transcript } from './types';
 
 const escapeXml = (text: string): string =>
@@ -24,13 +24,16 @@ const spansOf = (segment: Segment, separator: string): string =>
     )
     .join(separator);
 
+/** The `ttm:agent` of a line; a list of agents means they sing it together. */
+const AGENT: Record<Lane, string> = { lead: 'v1', duet: 'v2', both: 'v1 v2', backing: 'v1' };
+
 /** One line as a paragraph; backing vocals sit in a background span of their own. */
 function paragraph(segment: Segment, number: number): string {
   const lane = laneOf(segment);
   const separator = segment.text.includes(' ') ? ' ' : '';
   const spans = spansOf(segment, separator);
   const body = lane === 'backing' ? `<span ttm:role="x-bg">${spans}</span>` : spans;
-  const agent = lane === 'duet' ? 'v2' : 'v1';
+  const agent = AGENT[lane];
   return `      <p begin="${clock(segment.start)}" end="${clock(segment.end)}" itunes:key="L${number}" ttm:agent="${agent}">${body}</p>`;
 }
 
@@ -39,7 +42,7 @@ function paragraph(segment: Segment, number: number): string {
  * span, a second singer as agent `v2` and backing vocals as background spans.
  */
 export function toTtml(transcript: Transcript, language: string | null): string {
-  const duet = transcript.segments.some((segment) => laneOf(segment) === 'duet');
+  const duet = transcript.segments.some((segment) => ['duet', 'both'].includes(laneOf(segment)));
   const end = Math.max(0, ...transcript.segments.map((segment) => segment.end));
   const agents = [
     '      <ttm:agent type="person" xml:id="v1"/>',
@@ -118,8 +121,16 @@ function wordsOf(root: Element): Token[] {
 
 type Line = { start: number; end: number | null; text: string };
 
-const singerOf = (para: Element): string =>
-  `${para.getAttribute('ttm:agent') === 'v2' ? 'v2' : 'v1'}: `;
+const agentsOf = (para: Element): string[] =>
+  (para.getAttribute('ttm:agent') ?? '').split(/\s+/).filter(Boolean);
+
+const singerOf = (para: Element): string => {
+  const agents = agentsOf(para);
+  if (agents.includes('v2')) {
+    return agents.includes('v1') ? 'v12: ' : 'v2: ';
+  }
+  return 'v1: ';
+};
 
 /** One paragraph as an LRC line, with the time of every word when it has them; `null` when it has no time or no text. */
 function lineOf(para: Element, duet: boolean): Line | null {
@@ -149,7 +160,7 @@ export function ttmlToLrc(xml: string): string {
     throw new Error('Arquivo TTML inválido.');
   }
   const paragraphs = [...doc.getElementsByTagName('p')];
-  const duet = paragraphs.some((p) => p.getAttribute('ttm:agent') === 'v2');
+  const duet = paragraphs.some((p) => agentsOf(p).includes('v2'));
   const lines = paragraphs.map((p) => lineOf(p, duet)).filter((line) => line !== null);
   if (lines.length === 0) {
     throw new Error('O TTML não tem linhas com tempo.');

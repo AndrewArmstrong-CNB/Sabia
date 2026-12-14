@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { confirmAction } from './api';
-import { laneOf, splitBacking, type Lane } from './lyrics-edit';
+import { laneOf, readingsText, splitBacking, type Lane } from './lyrics-edit';
 import { detectRepeats, type Repeat } from './lyrics-groups';
 import type { Transcript } from './types';
 
@@ -24,6 +24,7 @@ type Props = ShiftProps & {
   onRename: (index: number, text: string) => void;
   onLane: (index: number, lane: Lane) => void;
   onSplitBacking: () => void;
+  onReadings: (text: string) => number[];
   onRemove: (index: number) => void;
   onAdd: (text: string) => void;
   onPaste: (text: string) => void;
@@ -38,6 +39,7 @@ const stamp = (seconds: number): string =>
 const LANES: { value: Lane; label: string }[] = [
   { value: 'lead', label: 'Principal' },
   { value: 'duet', label: 'Dueto' },
+  { value: 'both', label: 'Juntos' },
   { value: 'backing', label: 'Apoio' },
 ];
 
@@ -260,6 +262,66 @@ function SplitBacking({ transcript, onSplit }: { transcript: Transcript; onSplit
   );
 }
 
+/** The romanized readings of the whole lyrics in one text: one line per lyric line, one entry per word. */
+function Readings({
+  transcript,
+  onApply,
+}: {
+  transcript: Transcript;
+  onApply: (text: string) => number[];
+}) {
+  const [text, setText] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  if (text === null) {
+    return (
+      <button type="button" onClick={() => setText(readingsText(transcript))}>
+        Romaji do texto todo…
+      </button>
+    );
+  }
+  return (
+    <div className="paste">
+      <textarea
+        value={text}
+        aria-label="Romaji do texto todo"
+        onChange={(event) => setText(event.target.value)}
+      />
+      <p className="muted hint">
+        Uma linha por linha da letra e uma leitura por palavra, separadas por espaço. Onde a leitura
+        for igual à palavra, ela não é guardada. Linhas com outra quantidade de palavras ficam como
+        estavam.
+      </p>
+      {note === '' ? null : <p className="error">{note}</p>}
+      <div className="row">
+        <button
+          type="button"
+          className="primary"
+          onClick={() => {
+            const skipped = onApply(text);
+            if (skipped.length === 0) {
+              setText(null);
+              setNote('');
+            } else {
+              setNote(`Não bateram com as palavras, linhas: ${skipped.join(', ')}.`);
+            }
+          }}
+        >
+          Aplicar
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setText(null);
+            setNote('');
+          }}
+        >
+          Cancelar
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function PasteLyrics({ onPaste }: { onPaste: (text: string) => void }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
@@ -309,6 +371,7 @@ export function LyricsPanel({
   onRename,
   onLane,
   onSplitBacking,
+  onReadings,
   onRemove,
   onAdd,
   onPaste,
@@ -361,6 +424,7 @@ export function LyricsPanel({
       </ul>
       <Repeats transcript={transcript} links={links} onLink={onLink} onUnlink={onUnlink} />
       <SplitBacking transcript={transcript} onSplit={onSplitBacking} />
+      <Readings transcript={transcript} onApply={onReadings} />
       <AddLine onAdd={onAdd} />
       <PasteLyrics onPaste={onPaste} />
     </div>
