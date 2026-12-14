@@ -258,7 +258,7 @@ export function setLane(transcript: Transcript, index: number, lane: Lane): Tran
   return { ...transcript, segments };
 }
 
-const stamp = (seconds: number): string => {
+export const stamp = (seconds: number): string => {
   const total = Math.max(0, Math.round(seconds * 1000));
   const minutes = Math.floor(total / 60000);
   const rest = total % 60000;

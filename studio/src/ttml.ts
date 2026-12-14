@@ -1,4 +1,4 @@
-import { laneOf } from './lyrics-edit';
+import { laneOf, stamp } from './lyrics-edit';
 import type { Segment, Transcript } from './types';
 
 const escapeXml = (text: string): string =>
@@ -63,4 +63,103 @@ export function toTtml(transcript: Transcript, language: string | null): string 
     '</tt>',
     '',
   ].join('\n');
+}
+
+/** Seconds from a TTML time: `h:mm:ss.fff`, `m:ss.fff`, `12.5s`, `300ms` or plain seconds; `null` when it is none of them. */
+function toSeconds(value: string | null): number | null {
+  const text = value?.trim() ?? '';
+  const offset = /^(\d+(?:\.\d+)?)(ms|s)$/.exec(text);
+  if (offset !== null) {
+    return Number(offset[1]) / (offset[2] === 'ms' ? 1000 : 1);
+  }
+  if (!/^\d+(?::\d+){0,2}(?:\.\d+)?$/.test(text)) {
+    return null;
+  }
+  return text.split(':').reduce((total, part) => total * 60 + Number(part), 0);
+}
+
+const textOf = (node: Node): string => node.textContent ?? '';
+
+type Token = { start: number; end: number; text: string };
+
+/** Adds a timed span as a word, or as a syllable of the previous word when no space came between them. */
+function addSpan(words: Token[], span: Element, start: number, spaced: boolean) {
+  const text = textOf(span).trim();
+  const end = toSeconds(span.getAttribute('end')) ?? start;
+  const last = words.at(-1);
+  if (!spaced && last !== undefined) {
+    last.text += text;
+    last.end = end;
+  } else if (text !== '') {
+    words.push({ start, end, text });
+  }
+}
+
+/** The timed words of a paragraph, in order. */
+function wordsOf(root: Element): Token[] {
+  const words: Token[] = [];
+  let spaced = true;
+  const walk = (node: Node) => {
+    if (!(node instanceof Element)) {
+      spaced ||= /\s/.test(textOf(node));
+      return;
+    }
+    const start = toSeconds(node.getAttribute('begin'));
+    if (start !== null && node.children.length === 0) {
+      addSpan(words, node, start, spaced);
+      spaced = false;
+    } else {
+      node.childNodes.forEach(walk);
+    }
+  };
+  root.childNodes.forEach(walk);
+  return words;
+}
+
+type Line = { start: number; end: number | null; text: string };
+
+const singerOf = (para: Element): string =>
+  `${para.getAttribute('ttm:agent') === 'v2' ? 'v2' : 'v1'}: `;
+
+/** One paragraph as an LRC line, with the time of every word when it has them; `null` when it has no time or no text. */
+function lineOf(para: Element, duet: boolean): Line | null {
+  const words = wordsOf(para);
+  const start = toSeconds(para.getAttribute('begin')) ?? words[0]?.start;
+  const text = textOf(para).replace(/\s+/g, ' ').trim();
+  if (start === undefined || text === '') {
+    return null;
+  }
+  const singer = duet ? singerOf(para) : '';
+  const body =
+    words.length > 0 ? words.map((w) => `<${stamp(w.start)}> ${w.text}`).join(' ') : text;
+  return {
+    start,
+    end: toSeconds(para.getAttribute('end')) ?? words.at(-1)?.end ?? null,
+    text: `[${stamp(start)}] ${singer}${body}`,
+  };
+}
+
+/**
+ * Enhanced LRC from a TTML file, the form the import reads: a time for each line and, when the
+ * file times its words (Apple Music style), for each word. A second singer becomes `v2:`.
+ */
+export function ttmlToLrc(xml: string): string {
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  if (doc.querySelector('parsererror') !== null) {
+    throw new Error('Arquivo TTML inválido.');
+  }
+  const paragraphs = [...doc.getElementsByTagName('p')];
+  const duet = paragraphs.some((p) => p.getAttribute('ttm:agent') === 'v2');
+  const lines = paragraphs.map((p) => lineOf(p, duet)).filter((line) => line !== null);
+  if (lines.length === 0) {
+    throw new Error('O TTML não tem linhas com tempo.');
+  }
+  // Close a line where it ends before the next one begins, like the LRC the editor writes.
+  const out = lines.flatMap((line, index) => {
+    const next = lines[index + 1]?.start ?? Infinity;
+    return line.end !== null && next - line.end > 0.05
+      ? [line.text, `[${stamp(line.end)}]`]
+      : [line.text];
+  });
+  return `${out.join('\n')}\n`;
 }

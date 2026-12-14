@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { z } from 'zod';
 
 import { call, confirmAction, loadSong } from './api';
+import { ttmlToLrc } from './ttml';
 import type { Song } from './types';
 
 const candidateSchema = z.object({
@@ -20,7 +21,7 @@ type Tab = 'online' | 'file' | 'text';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'online', label: 'Online (LRCLIB)' },
-  { id: 'file', label: 'Arquivo .lrc' },
+  { id: 'file', label: 'Arquivo .lrc / .ttml' },
   { id: 'text', label: 'Colar texto' },
 ];
 
@@ -112,20 +113,32 @@ function OnlineTab({ fileHash, onPick }: { fileHash: string; onPick: (lrc: strin
 }
 
 function FileTab({ onLoaded }: { onLoaded: (lrc: string) => void }) {
+  const [error, setError] = useState('');
+  const load = async (file: File) => {
+    const text = await file.text();
+    try {
+      onLoaded(text.trimStart().startsWith('<') ? ttmlToLrc(text) : text);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    }
+  };
   return (
-    <label className="file-drop">
-      Escolher arquivo .lrc
-      <input
-        type="file"
-        accept=".lrc,.txt,text/plain"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (file !== undefined) {
-            void file.text().then(onLoaded);
-          }
-        }}
-      />
-    </label>
+    <>
+      <label className="file-drop">
+        Escolher arquivo .lrc ou .ttml
+        <input
+          type="file"
+          accept=".lrc,.txt,.ttml,.xml,text/plain,application/xml"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file !== undefined) {
+              void load(file);
+            }
+          }}
+        />
+      </label>
+      {error === '' ? null : <p className="error">{error}</p>}
+    </>
   );
 }
 
