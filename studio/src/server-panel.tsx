@@ -7,10 +7,10 @@ type Way = 'token' | 'login';
 
 const STATUS: Record<SongRequest['status'], string> = {
   pending: 'Aguardando aprovação',
-  approved: 'Disponível',
+  approved: 'Aguardando um Studio',
   claimed: 'Assumido por este Studio',
   processing: 'Em processamento',
-  done: 'Pronta',
+  done: 'Disponível no servidor',
   failed: 'Falhou',
   rejected: 'Recusada',
 };
@@ -240,6 +240,16 @@ export function ServerPanel({ node }: { node: Node }) {
                 <RequestItem key={request.id} request={request} node={node} />
               ))}
             </ul>
+          )}
+          {node.sent.length === 0 ? null : (
+            <>
+              <h5>Enviados ao servidor</h5>
+              <ul className="requests">
+                {node.sent.map((request) => (
+                  <RequestItem key={request.id} request={request} node={node} />
+                ))}
+              </ul>
+            </>
           )}
           {node.error === '' ? null : <p className="error">{node.error}</p>}
           {error === '' ? null : <p className="error">{error}</p>}

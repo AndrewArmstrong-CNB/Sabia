@@ -4,8 +4,8 @@ import { z } from 'zod';
 import {
   ALACARTE_MISSING,
   alacarteConfigured,
-  downloadWithAlacarte,
-  waitForFile,
+  requestFromAlacarte,
+  waitForInLibrary,
 } from './alacarte';
 import { call } from './api';
 import { applyDetails } from './auto-lookup';
@@ -117,9 +117,9 @@ export function FindPanel({ onDownloaded }: { onDownloaded: (song: Song) => void
     setError('');
     try {
       setNote('Baixando pelo Alacarte…');
-      const path = await downloadWithAlacarte(`${result.artist} - ${result.title}`);
-      setNote('Adicionando à biblioteca…');
-      const song = await waitForFile(path);
+      await requestFromAlacarte(result);
+      setNote('Esperando a música chegar na pasta de músicas…');
+      const song = await waitForInLibrary(result);
       const saved = await applyDetails(song, result);
       setNote(`“${result.title}” foi baixada e está na lista, sem processar.`);
       onDownloaded(saved);

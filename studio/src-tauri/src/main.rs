@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod alacarte;
 mod node;
 
 use std::fs::File;
@@ -136,7 +137,9 @@ fn main() {
             node::server_login,
             node::server_disconnect,
             node::node_call,
-            node::send_song
+            node::send_song,
+            alacarte::alacarte_request,
+            alacarte::rescan_library
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Sabiá Studio");

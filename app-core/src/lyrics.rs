@@ -11,6 +11,7 @@ use crate::cache::CacheDir;
 use crate::library_db;
 use crate::lrc::{self, ParsedLrc};
 use crate::song::{Song, SongOrigin, TranscriptSource, read_transcript_meta};
+use crate::ttml;
 use crate::usdx::decode_text;
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -985,32 +986,86 @@ pub(crate) struct FetchedLyrics {
     pub word_timed: bool,
 }
 
-/// Lyrics for the analyzer to align, from LRCLIB first. Timed lyrics are kept with
+/// A `.ttml` with the same name as the song's audio, as LRC. Local songs only, like an `.lrc` next to the audio.
+fn load_sidecar_ttml(song: &Song) -> Option<ttml::TtmlLyrics> {
+    if !matches!(song.origin, SongOrigin::LocalFile) || song.usdx.is_some() {
+        return None;
+    }
+    let parent = song.path.parent()?;
+    let stem = song.path.file_stem()?.to_str()?;
+    let has = |name: Option<&std::ffi::OsStr>, wanted: &dyn Fn(&str) -> bool| {
+        name.and_then(|name| name.to_str()).is_some_and(wanted)
+    };
+    let path = std::fs::read_dir(parent)
+        .ok()?
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            has(path.extension(), &|ext| ext.eq_ignore_ascii_case("ttml"))
+                && has(path.file_stem(), &|name| name.eq_ignore_ascii_case(stem))
+        })
+        .min()?;
+    // A symlink must not read outside the song's own directory.
+    let canonical = path.canonicalize().ok()?;
+    if canonical.parent()? != parent.canonicalize().ok()?.as_path() {
+        return None;
+    }
+    let metadata = std::fs::metadata(&canonical).ok()?;
+    if !metadata.is_file() || metadata.len() > SIDECAR_LRC_MAX_BYTES {
+        return None;
+    }
+    ttml::ttml_to_lrc(&decode_text(&std::fs::read(&canonical).ok()?))
+}
+
+/// Timed lyrics for the analyzer: when every word is timed the transcript is written at once and nothing is
+/// left to generate, otherwise the words are aligned inside the window of each line.
+fn store_timed_lyrics(
+    song: &Song,
+    cache: &CacheDir,
+    mut parsed: ParsedLrc,
+    word_timed: bool,
+) -> Option<FetchedLyrics> {
+    let language = song.language.clone();
+    let (lines, windows) = lines_and_windows(&parsed.segments);
+    let mut transcript_written = false;
+    if word_timed {
+        fill_readings(&mut parsed.segments, language.as_deref());
+        let value = build_lrc_transcript(&parsed, language.as_deref(), None, 1.0, false);
+        match write_transcript_json(cache, &song.file_hash, &value) {
+            Ok(()) => transcript_written = true,
+            Err(e) => warn!("[lyrics] Failed to write the word-timed transcript: {e}"),
+        }
+    }
+    match write_lyrics_with_windows(cache, &song.file_hash, lines, windows, language) {
+        Ok(path) => Some(FetchedLyrics {
+            path,
+            word_timed: transcript_written,
+        }),
+        Err(e) => {
+            warn!("[lyrics] Failed to write the lyrics: {e}");
+            None
+        }
+    }
+}
+
+/// Lyrics for the analyzer to align, from the lyrics file next to the song, then LRCLIB. Timed lyrics are kept with
 /// the time of every line, so each line's words are placed inside it. When LRCLIB
 /// times every word, the transcript is written from it right away.
 pub(crate) fn fetch_lrclib_lyrics(song: &Song, cache: &CacheDir) -> Option<FetchedLyrics> {
-    // An `.lrc` already next to the audio beats everything else, a cached earlier fetch included.
-    if let Some(parsed) = load_sidecar_lrc(&song.file_hash)
-        .and_then(|sidecar| lrc::parse_lrc(&sidecar.text).ok())
-        .filter(|parsed| !parsed.segments.is_empty())
+    // Lyrics already next to the audio beat everything else, a cached earlier fetch included:
+    // a `.ttml` with the song's name first (it can time every word), then an `.lrc`.
+    let sidecar = load_sidecar_ttml(song)
+        .and_then(|ttml| Some((lrc::parse_lrc(&ttml.lrc).ok()?, ttml.word_timed)))
+        .or_else(|| {
+            let sidecar = load_sidecar_lrc(&song.file_hash)?;
+            Some((lrc::parse_lrc(&sidecar.text).ok()?, false))
+        })
+        .filter(|(parsed, _)| !parsed.segments.is_empty());
+    if let Some((parsed, word_timed)) = sidecar
+        && let Some(fetched) = store_timed_lyrics(song, cache, parsed, word_timed)
     {
-        let (lines, windows) = lines_and_windows(&parsed.segments);
-        match write_lyrics_with_windows(
-            cache,
-            &song.file_hash,
-            lines,
-            windows,
-            song.language.clone(),
-        ) {
-            Ok(path) => {
-                info!("[lrc] Using the .lrc next to the song");
-                return Some(FetchedLyrics {
-                    path,
-                    word_timed: false,
-                });
-            }
-            Err(e) => warn!("[lrc] Failed to write the sidecar lyrics: {e}"),
-        }
+        info!("[lyrics] Using the lyrics file next to the song");
+        return Some(fetched);
     }
 
     let existing = cache.lyrics_path(&song.file_hash);

@@ -23,6 +23,7 @@ mod song;
 mod song_edit;
 mod song_export;
 mod source;
+mod ttml;
 mod usdx;
 mod vendor;
 mod vendor_scripts;

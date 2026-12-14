@@ -1,14 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 
-import { ALACARTE_MISSING, alacarteConfigured, downloadWithAlacarte } from './alacarte';
-import { appVersion, call, exportSong, loadConfig, loadSong, loadSongs } from './api';
+import {
+  ALACARTE_MISSING,
+  alacarteConfigured,
+  findInLibrary,
+  requestFromAlacarte,
+  waitForInLibrary,
+} from './alacarte';
+import { appVersion, call, exportSong, loadConfig, loadSong } from './api';
 import {
   heartbeat,
   isOnServer,
   loadRequests,
   loadServerSongs,
-  sameSong,
+  requestSchema,
   type ServerSong,
   sendSong,
   serverLink,
@@ -23,29 +29,6 @@ const ANALYSIS_POLL_MS = 2000;
 const ANALYSIS_MISSING_TRIES = 5;
 
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
-
-const FIND_PAGE = 50;
-const SYNC_WAIT_TRIES = 600;
-const SYNC_WAIT_MS = 2000;
-
-/** The song of the request when the music folder already has it. */
-async function findInLibrary(request: SongRequest): Promise<Song | undefined> {
-  const page = await loadSongs(request.title, 0, FIND_PAGE);
-  return page.processed.find((song) => sameSong(song, request));
-}
-
-/** Waits for a song asked of Alacarte to reach the music folder (a synced folder takes a while) and be scanned. */
-async function waitForInLibrary(request: SongRequest, tries = SYNC_WAIT_TRIES): Promise<Song> {
-  const found = await findInLibrary(request);
-  if (found !== undefined) {
-    return found;
-  }
-  if (tries <= 1) {
-    throw new Error('A música não chegou à pasta de músicas. Confira a sincronização.');
-  }
-  await sleep(SYNC_WAIT_MS);
-  return await waitForInLibrary(request, tries - 1);
-}
 
 /** Waits for the engine to finish the song, so its separated voice exists before it is sent. */
 async function waitForAnalysis(fileHash: string, missing = 0): Promise<void> {
@@ -139,15 +122,37 @@ async function getSong(
     return found;
   }
   say('Pedindo ao Alacarte');
-  await downloadWithAlacarte(`${request.artist} - ${request.title}`);
+  await requestFromAlacarte(request);
   say('Esperando a música chegar na pasta de músicas');
   return await waitForInLibrary(request);
+}
+
+const SENT_KEY = 'sabia.sent-requests';
+const SENT_KEPT = 50;
+
+/** The requests this Studio sent to the server; the server stops listing a request once it is done. */
+function loadSent(): SongRequest[] {
+  try {
+    return z.array(requestSchema).parse(JSON.parse(localStorage.getItem(SENT_KEY) ?? '[]'));
+  } catch {
+    return [];
+  }
+}
+
+function saveSent(sent: SongRequest[]): void {
+  try {
+    localStorage.setItem(SENT_KEY, JSON.stringify(sent));
+  } catch {
+    // Without storage the list lasts until the Studio closes.
+  }
 }
 
 export type Node = {
   /** The connected server, or null. */
   link: string | null;
   requests: SongRequest[];
+  /** The requests this Studio sent, which the server now has. */
+  sent: SongRequest[];
   /** Whether the server already has a song with this title and artist (or this audio). */
   onServer: (song: { title: string; artist: string; fileHash?: string }) => boolean;
   /** The requests being made right now, each with what it is doing. */
@@ -165,6 +170,7 @@ export function useNode(): Node {
   const [link, setLink] = useState<string | null>(null);
   const [requests, setRequests] = useState<SongRequest[]>([]);
   const [serverSongs, setServerSongs] = useState<ServerSong[]>([]);
+  const [sent, setSent] = useState<SongRequest[]>(loadSent);
   const [have, setHave] = useState<Record<string, boolean>>({});
   const [working, setWorking] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
@@ -242,6 +248,14 @@ export function useNode(): Node {
         });
         if (song !== null) {
           await produce(request, song, ready.exportDir, say);
+          setSent((before) => {
+            const after = [
+              { ...request, status: 'done' as const, message: null },
+              ...before.filter((item) => item.id !== request.id),
+            ].slice(0, SENT_KEPT);
+            saveSent(after);
+            return after;
+          });
         }
       } catch (problem) {
         setFailure(String(problem));
@@ -265,6 +279,7 @@ export function useNode(): Node {
   return {
     link,
     requests,
+    sent: sent.filter((item) => !requests.some((open) => open.id === item.id)),
     onServer,
     working,
     error: failure === '' ? error : failure,

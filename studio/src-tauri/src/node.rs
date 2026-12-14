@@ -45,7 +45,7 @@ fn write_link(app: &tauri::AppHandle, server: &str, token: &str) -> Result<(), S
 }
 
 /// A server address cleaned up to `scheme://host[:port]`, so it can be joined with paths and used as the `Origin`.
-fn clean_server(server: &str) -> Result<String, String> {
+pub(crate) fn clean_server(server: &str) -> Result<String, String> {
     let server = server.trim().trim_end_matches('/');
     let rest = server
         .strip_prefix("https://")
@@ -66,7 +66,9 @@ fn agent(timeout: Option<Duration>) -> ureq::Agent {
 }
 
 /// The answer's text when the server accepted the request, its explanation when it did not.
-fn read_answer(mut response: ureq::http::Response<ureq::Body>) -> Result<String, String> {
+pub(crate) fn read_answer(
+    mut response: ureq::http::Response<ureq::Body>,
+) -> Result<String, String> {
     let status = response.status();
     let text = response.body_mut().read_to_string().unwrap_or_default();
     if status.is_success() {

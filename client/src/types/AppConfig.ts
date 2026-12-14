@@ -16,7 +16,11 @@ last_folder: string | null, library_source: LibrarySource | null,
 /**
  * Where Studio saves exported `.nge` files; `None` asks each time.
  */
-export_dir: string | null, alacarte_url: string | null, alacarte_token: string | null, last_theme: number | null, custom_backgrounds: Array<CustomBackground>, last_background: BackgroundSelection | null, guide_volume: number | null, master_volume: number | null, 
+export_dir: string | null, 
+/**
+ * The Alacarte server Studio downloads songs from, and its integration token.
+ */
+alacarte_url: string | null, alacarte_token: string | null, last_theme: number | null, custom_backgrounds: Array<CustomBackground>, last_background: BackgroundSelection | null, guide_volume: number | null, master_volume: number | null, 
 /**
  * Seconds of countdown before a queued song starts; `None` uses the default.
  */
