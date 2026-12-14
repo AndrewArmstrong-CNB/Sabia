@@ -287,9 +287,9 @@ function Readings({
         onChange={(event) => setText(event.target.value)}
       />
       <p className="muted hint">
-        Uma linha por linha da letra e uma leitura por palavra, separadas por espaço. Onde a leitura
-        for igual à palavra, ela não é guardada. Linhas com outra quantidade de palavras ficam como
-        estavam.
+        Uma linha de texto por linha da letra. Se a linha tiver outra divisão de palavras, as
+        leituras são repartidas entre as palavras pelo tamanho. Onde a leitura for igual à palavra,
+        ela não é guardada.
       </p>
       {note === '' ? null : <p className="error">{note}</p>}
       <div className="row">
@@ -302,7 +302,7 @@ function Readings({
               setText(null);
               setNote('');
             } else {
-              setNote(`Não bateram com as palavras, linhas: ${skipped.join(', ')}.`);
+              setNote(`Sem texto nas linhas: ${skipped.join(', ')}.`);
             }
           }}
         >

@@ -363,9 +363,37 @@ export function readingsText(transcript: Transcript): string {
     .join('\n');
 }
 
+const lettersIn = (text: string): number => text.replaceAll(/[^\p{L}\p{N}]/gu, '').length;
+
+/** Cuts the entries into one group per weight, in order, each group holding about its share of the letters. */
+function distribute(entries: string[], weights: number[]): string[] {
+  const sizes = entries.map(lettersIn);
+  const letters = sizes.reduce((sum, size) => sum + size, 0);
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  let next = 0;
+  let used = 0;
+  let seen = 0;
+  return weights.map((weight, index) => {
+    seen += weight;
+    const target = (seen / total) * letters;
+    const first = next;
+    while (next < entries.length) {
+      const size = sizes[next] ?? 0;
+      if (index < weights.length - 1 && used + size / 2 > target) {
+        break;
+      }
+      used += size;
+      next += 1;
+    }
+    return entries.slice(first, next).join(' ');
+  });
+}
+
 /**
- * Sets the readings from text shaped like `readingsText`. A line whose entries do not match its
- * words one to one is left as it was; its number (from 1) is returned so the user can fix it.
+ * Sets the readings from text shaped like `readingsText`: a line of text for each lyric line. When a
+ * line has another number of entries than words (a reading spelt with other word breaks), its entries
+ * are shared among the words by length. A line with no text is left as it was; its number (from 1) is
+ * returned so the user can fix it.
  */
 export function setReadings(
   transcript: Transcript,
@@ -375,14 +403,21 @@ export function setReadings(
   const skipped: number[] = [];
   const segments = transcript.segments.map((segment, index) => {
     const entries = rows[index] ?? [];
-    if (entries.length !== segment.words.length) {
+    if (entries.length === 0) {
       skipped.push(index + 1);
       return segment;
     }
-    const words = segment.words.map((word, at) => ({
-      ...word,
-      reading: entries[at] === word.word ? undefined : entries[at],
-    }));
+    const parts =
+      entries.length === segment.words.length
+        ? entries
+        : distribute(
+            entries,
+            segment.words.map((word) => Math.max(lettersIn(word.reading ?? word.word), 1)),
+          );
+    const words = segment.words.map((word, at) => {
+      const reading = parts[at] ?? '';
+      return { ...word, reading: reading === '' || reading === word.word ? undefined : reading };
+    });
     return { ...segment, words };
   });
   return { transcript: { ...transcript, segments }, skipped };

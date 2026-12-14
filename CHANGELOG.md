@@ -13,6 +13,12 @@ below.
 
 ## [Unreleased]
 
+## [0.1.22] - 2026-12-14
+
+### Fixed
+
+- Sabiá Studio: "Romaji do texto todo" accepts a reading with other word breaks than the lyrics: the entries of a line are shared among its words by length.
+
 ## [0.1.21] - 2026-12-14
 
 ### Added
