@@ -84,12 +84,15 @@ async function produce(
   exportDir: string,
   say: (message: string) => void,
 ): Promise<void> {
-  await describe(song, request);
-  say('Separando a voz, buscando e alinhando a letra');
-  await call(song.is_analyzed ? 'reanalyze_full' : 'enqueue', z.unknown(), {
-    target: { kind: 'hashes', hashes: [song.file_hash] },
-  });
-  await waitForAnalysis(song.file_hash);
+  // A song that is already processed is only exported and sent: its details and lyrics are the user's own.
+  if (song.is_analyzed) {
+    say('A música já está processada');
+  } else {
+    await describe(song, request);
+    say('Separando a voz, buscando e alinhando a letra');
+    await call('enqueue', z.unknown(), { target: { kind: 'hashes', hashes: [song.file_hash] } });
+    await waitForAnalysis(song.file_hash);
+  }
   say('Salvando o projeto na pasta de saída');
   await exportSong(song.file_hash, exportDir);
   say('Enviando ao servidor');
@@ -160,7 +163,7 @@ export type Node = {
   error: string;
   refresh: () => Promise<void>;
   /** Whether the music folder already has the song of this request. */
-  inLibrary: (request: SongRequest) => boolean;
+  libraryOf: (request: SongRequest) => Song | undefined;
   /** Makes the song: from the music folder when it is there, otherwise asking Alacarte for it. */
   fulfil: (request: SongRequest) => Promise<void>;
 };
@@ -171,7 +174,7 @@ export function useNode(): Node {
   const [requests, setRequests] = useState<SongRequest[]>([]);
   const [serverSongs, setServerSongs] = useState<ServerSong[]>([]);
   const [sent, setSent] = useState<SongRequest[]>(loadSent);
-  const [have, setHave] = useState<Record<string, boolean>>({});
+  const [have, setHave] = useState<Record<string, Song>>({});
   const [working, setWorking] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   /** What went wrong making a request; kept apart so the next refresh does not wipe it. */
@@ -195,13 +198,14 @@ export function useNode(): Node {
       const found = await Promise.all(
         list.map(
           async (request) =>
-            [
-              request.id,
-              (await findInLibrary(request).catch(() => undefined)) !== undefined,
-            ] as const,
+            [request.id, await findInLibrary(request).catch(() => undefined)] as const,
         ),
       );
-      setHave(Object.fromEntries(found));
+      setHave(
+        Object.fromEntries(
+          found.flatMap(([id, song]) => (song === undefined ? [] : [[id, song] as const])),
+        ),
+      );
       // A server too old to list its songs just means nothing is flagged as already there.
       setServerSongs(await loadServerSongs().catch(() => []));
       setError('');
@@ -269,7 +273,7 @@ export function useNode(): Node {
     [refresh],
   );
 
-  const inLibrary = useCallback((request: SongRequest) => have[request.id] === true, [have]);
+  const libraryOf = useCallback((request: SongRequest) => have[request.id], [have]);
 
   const onServer = useCallback(
     (song: { title: string; artist: string; fileHash?: string }) => isOnServer(serverSongs, song),
@@ -283,7 +287,7 @@ export function useNode(): Node {
     onServer,
     working,
     error: failure === '' ? error : failure,
-    inLibrary,
+    libraryOf,
     refresh,
     fulfil,
   };

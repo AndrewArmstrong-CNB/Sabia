@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { connectWithToken, disconnectServer, loginToServer, type SongRequest } from './server';
+import type { Song } from './types';
 import type { Node } from './use-node';
 
 type Way = 'token' | 'login';
@@ -134,6 +135,10 @@ function RequestActions({
   node: Node;
   mine: boolean;
 }) {
+  let label = node.libraryOf(request)?.is_analyzed === true ? 'Enviar ao servidor' : 'Processar';
+  if (mine) {
+    label = 'Processando…';
+  }
   return (
     <div className="actions">
       <button
@@ -143,20 +148,20 @@ function RequestActions({
         title="Usa a música da pasta de músicas, ou a pede ao Alacarte, e processa"
         onClick={() => void node.fulfil(request)}
       >
-        {mine ? 'Processando…' : 'Processar'}
+        {label}
       </button>
     </div>
   );
 }
 
-function LibraryHint({ have }: { have: boolean }) {
-  return (
-    <span className="muted hint">
-      {have
-        ? 'A música já está na pasta de músicas. Pode processar.'
-        : 'Não está na pasta de músicas: será pedida ao Alacarte.'}
-    </span>
-  );
+function LibraryHint({ song }: { song: Song | undefined }) {
+  let text = 'Não está na pasta de músicas: será pedida ao Alacarte.';
+  if (song !== undefined) {
+    text = song.is_analyzed
+      ? 'A música já está processada na pasta de músicas. Será só exportada e enviada ao servidor.'
+      : 'A música já está na pasta de músicas. Pode processar.';
+  }
+  return <span className="muted hint">{text}</span>;
 }
 
 function OnServerHint({ show }: { show: boolean }) {
@@ -171,7 +176,7 @@ function RequestHints({ request, node }: { request: SongRequest; node: Node }) {
   return (
     <>
       <OnServerHint show={node.onServer(request)} />
-      <LibraryHint have={node.inLibrary(request)} />
+      <LibraryHint song={node.libraryOf(request)} />
     </>
   );
 }
