@@ -13,6 +13,12 @@ below.
 
 ## [Unreleased]
 
+## [0.1.19] - 2026-12-14
+
+### Fixed
+
+- Sabiá Studio: a request whose song is already processed in the music folder is only exported and sent to the server, instead of being processed again (the button says "Enviar ao servidor").
+
 ## [0.1.18] - 2026-12-14
 
 ### Changes
