@@ -135,9 +135,13 @@ function RequestActions({
   node: Node;
   mine: boolean;
 }) {
-  let label = node.libraryOf(request)?.is_analyzed === true ? 'Enviar ao servidor' : 'Processar';
+  const song = node.libraryOf(request);
+  let label = 'Baixar';
+  if (song !== undefined) {
+    label = song.is_analyzed ? 'Enviar ao servidor' : 'Processar';
+  }
   if (mine) {
-    label = 'Processando…';
+    label = song === undefined ? 'Baixando…' : 'Processando…';
   }
   return (
     <div className="actions">
@@ -145,7 +149,11 @@ function RequestActions({
         type="button"
         className="primary"
         disabled={mine}
-        title="Usa a música da pasta de músicas, ou a pede ao Alacarte, e processa"
+        title={
+          song === undefined
+            ? 'Pede a música ao Alacarte e espera ela chegar na pasta de músicas'
+            : 'Processa a música da pasta de músicas e a envia ao servidor'
+        }
         onClick={() => void node.fulfil(request)}
       >
         {label}
@@ -155,7 +163,8 @@ function RequestActions({
 }
 
 function LibraryHint({ song }: { song: Song | undefined }) {
-  let text = 'Não está na pasta de músicas: será pedida ao Alacarte.';
+  let text =
+    'Não está na pasta de músicas. Baixe pelo Alacarte; depois de chegar, poderá processar.';
   if (song !== undefined) {
     text = song.is_analyzed
       ? 'A música já está processada na pasta de músicas. Será só exportada e enviada ao servidor.'

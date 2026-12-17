@@ -165,7 +165,7 @@ export type Node = {
   refresh: () => Promise<void>;
   /** Whether the music folder already has the song of this request. */
   libraryOf: (request: SongRequest) => Song | undefined;
-  /** Makes the song: from the music folder when it is there, otherwise asking Alacarte for it. */
+  /** Without the song in the music folder, only downloads it via Alacarte; with it there, processes and sends. */
   fulfil: (request: SongRequest) => Promise<void>;
 };
 
@@ -251,7 +251,10 @@ export function useNode(): Node {
           setFailure(`Não foi possível baixar: ${String(problem)}`);
           return null;
         });
-        if (song !== null) {
+        // A song just downloaded is only checked in the folder: the operator looks, then asks to process.
+        if (song !== null && ready.song === undefined) {
+          say('Baixada. Confira e processe');
+        } else if (song !== null) {
           await produce(request, song, ready.exportDir, say);
           setSent((before) => {
             const after = [
