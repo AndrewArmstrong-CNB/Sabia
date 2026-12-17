@@ -13,6 +13,12 @@ below.
 
 ## [Unreleased]
 
+## [0.1.23] - 2026-12-17
+
+### Changed
+
+- Sabiá Studio: a request whose song is not in the music folder is first downloaded ("Baixar"); once it is checked in the folder, "Processar" is offered. A downloaded song is no longer processed and sent to the server on its own.
+
 ## [0.1.22] - 2026-12-14
 
 ### Fixed
