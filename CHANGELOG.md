@@ -13,6 +13,10 @@ below.
 
 ## [Unreleased]
 
+### Fixed
+
+- Lyrics: a duet line longer than eight words was cut in pieces for the screen and the pieces lost their singer, so the end of the line came out in the lead singer's color (in "Shallow", at 1:32, the last word of "In all the good times, I find myself longing"). Every piece keeps the singer of its line.
+
 ## [0.1.19] - 2026-12-18
 
 ### Fixed

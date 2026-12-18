@@ -31,6 +31,8 @@ export function splitLongSegments(
         start: chunk[0].start,
         end: chunk[chunk.length - 1].end,
         words: chunk,
+        // Every piece of a duet line is still sung by the same singer.
+        ...(seg.voice === undefined ? {} : { voice: seg.voice }),
       });
     }
   }
