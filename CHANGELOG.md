@@ -17,6 +17,11 @@ below.
 
 - Queue: the countdown before a queued song now runs on the loading screen, over the song's cover, while the song loads. When it ends, the loading screen fades into the song instead of cutting to it.
 
+### Fixed
+
+- Screen: the 3-2-1 before the lyrics return is back beside the lyrics, as before, instead of a large number in the middle of the screen. The middle only shows a short "Wait" message during longer pauses.
+- Lyrics: at the start of a line that follows a pause, a "Wait" or "Next lyrics in" message with a large number no longer flashes for a moment.
+
 ## [0.1.23] - 2026-12-18
 
 ### Added

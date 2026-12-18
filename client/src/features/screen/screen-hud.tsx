@@ -8,7 +8,7 @@ import {
   usePlaybackTransportActions,
   usePlaybackTransportState,
 } from '@/features/playback/providers';
-import { secondsUntilLyrics } from '@/features/playback/utils/lyrics-gap';
+import { BUBBLE_COUNTDOWN_SEC, secondsUntilLyrics } from '@/features/playback/utils/lyrics-gap';
 import { isScoringEnabled } from '@/features/screen/screen-mode';
 import { t, useTranslation } from '@/i18n';
 
@@ -43,15 +43,16 @@ const ScreenTimeline = ({ countdownSec }: { countdownSec: number }) => {
   }, [subscribe, getCurrentTime, segments]);
 
   const counting = until !== null && countdownSec > 0 && until <= countdownSec;
+  // The last seconds are counted beside the lyrics, so the message steps aside for them.
+  const waiting = until !== null && until > BUBBLE_COUNTDOWN_SEC;
 
   return (
     <>
-      {until !== null && (
-        <output className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 text-white">
+      {waiting && (
+        <output className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center text-white">
           <span className="text-3xl font-medium text-white/80">
             {counting ? t('screen.getReady') : t('screen.wait')}
           </span>
-          {counting && <span className="text-9xl font-bold tabular-nums">{until}</span>}
         </output>
       )}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-center gap-4 bg-gradient-to-t from-black/60 to-transparent px-10 pb-6 pt-12 pr-44 text-white/80">

@@ -56,7 +56,7 @@ export function computeLyricGapCaption(
 
   const gapBefore = seg.start - segments[segIdx - 1].end;
   const timeUntil = seg.start - time;
-  const inGap = gapBefore >= GAP_THRESHOLD_SEC && timeUntil > 0;
+  const inGap = gapBefore >= GAP_THRESHOLD_SEC && timeUntil > LYRICS_LEAD;
   if (!inGap) {
     return null;
   }
@@ -73,7 +73,8 @@ export function secondsUntilLyrics(segments: Segment[], time: number): number | 
   if (next === undefined) {
     return null;
   }
-  const before = segments.filter((segment) => segment.start <= time);
+  // A line counts as begun from its lead-in on, as it does for `next`, so no instant sits between them.
+  const before = segments.filter((segment) => segment.start - LYRICS_LEAD <= time);
   const lastEnd = before.reduce((latest, segment) => Math.max(latest, segment.end), 0);
   if (time < lastEnd + SEGMENT_LINGER || next.start - lastEnd < GAP_THRESHOLD_SEC) {
     return null;

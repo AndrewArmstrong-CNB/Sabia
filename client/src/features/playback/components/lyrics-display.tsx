@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { clampPlaybackScale } from '@/features/playback/lib/display-scale';
 import {
@@ -21,7 +21,6 @@ import {
   WORD_HIGHLIGHT_LEAD,
 } from '@/features/playback/utils/lyrics-gap';
 import { splitVoices, type BackingSegment } from '@/features/playback/utils/lyrics-voice';
-import { isScreenMode } from '@/features/screen/screen-mode';
 import { cn } from '@/shared/utils/cn';
 import type { AppConfig } from '@/types/AppConfig';
 import type { LyricsStyle } from '@/types/LyricsStyle';
@@ -362,15 +361,6 @@ function paintLines(input: PaintInput, targets: PaintTargets) {
   }
 }
 
-/** A screen shows its own large countdown, so the bubble would only repeat it. */
-function CountdownBubble({ countdownRef }: { countdownRef: RefObject<HTMLSpanElement | null> }) {
-  if (isScreenMode()) {
-    return null;
-  }
-
-  return <span ref={countdownRef} className={COUNTDOWN_CLASS} style={{ display: 'none' }} />;
-}
-
 function LyricsDisplayImpl(props: StyledLyricsProps) {
   const { segments, backing, romanizationMode, look, styles, duetStyles, bothStyles } = props;
   const voices = useMemo(
@@ -540,7 +530,7 @@ function LyricsDisplayImpl(props: StyledLyricsProps) {
           )}
           style={{ display: 'none' }}
         >
-          <CountdownBubble countdownRef={countdownRef} />
+          <span ref={countdownRef} className={COUNTDOWN_CLASS} style={{ display: 'none' }} />
           {rows.map(({ key: rowKey, rowStyles, segment }) => {
             const lineHasReading = !readingDisabled && segment.words.some(hasReading);
 
