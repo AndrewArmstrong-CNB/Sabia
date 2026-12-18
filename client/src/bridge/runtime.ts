@@ -122,6 +122,8 @@ type WsListener = (payload: unknown) => void;
 let socket: WebSocket | null = null;
 let connecting: Promise<WebSocket> | null = null;
 const wsListeners = new Map<string, Set<WsListener>>();
+const WS_RETRY_MS = 2000;
+const WS_KEEPALIVE_MS = 25_000;
 
 const wsUrl = (): string => {
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -175,6 +177,16 @@ function dispatchWsMessage(message: MessageEvent<unknown>): void {
   }
 }
 
+// A screen waits for play requests over this socket, so a dropped one must come back by itself.
+const reconnectWhileListening = (): void => {
+  if (wsListeners.size === 0) {
+    return;
+  }
+  window.setTimeout(() => {
+    ensureSocket().catch(reconnectWhileListening);
+  }, WS_RETRY_MS);
+};
+
 const ensureSocket = (): Promise<WebSocket> => {
   if (socket && socket.readyState === WebSocket.OPEN) {
     return Promise.resolve(socket);
@@ -191,6 +203,13 @@ const ensureSocket = (): Promise<WebSocket> => {
       socket = next;
       connecting = null;
       resolve(next);
+      // Idle sockets are dropped by proxies, so a quiet screen keeps this one warm.
+      const keepalive = window.setInterval(() => {
+        if (next.readyState === WebSocket.OPEN) {
+          next.send(JSON.stringify({ type: 'ping' }));
+        }
+      }, WS_KEEPALIVE_MS);
+      next.addEventListener('close', () => window.clearInterval(keepalive), { once: true });
     });
 
     next.addEventListener('error', (error) => {
@@ -201,6 +220,7 @@ const ensureSocket = (): Promise<WebSocket> => {
     next.addEventListener('close', () => {
       if (socket === next) {
         socket = null;
+        reconnectWhileListening();
       }
     });
 

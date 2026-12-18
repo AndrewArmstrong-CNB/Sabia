@@ -13,6 +13,10 @@ below.
 
 ## [Unreleased]
 
+### Fixed
+
+- Screen: a screen left idle no longer stops answering. After a while it could lose its connection to the server and ignore "play" until the page was reloaded; it now reconnects by itself and starts the queue.
+
 ## [0.1.22] - 2026-12-18
 
 ### Fixed
