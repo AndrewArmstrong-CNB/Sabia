@@ -3,6 +3,7 @@ import { FlagIcon, ImageIcon, PackageIcon, ScrollTextIcon, Trash2Icon } from 'lu
 import { t } from '@/i18n';
 import type { Song } from '@/types/Song';
 
+import { isBundlePath } from '../../utils/bundle-path';
 import type { ActionItemProps } from './action-item';
 
 type BuildActionGroupsParams = {
@@ -32,7 +33,7 @@ export function buildActionGroups({
   run,
 }: BuildActionGroupsParams): ActionItemProps[][] {
   const groups: ActionItemProps[][] = [];
-  const isNge = song.path.toLowerCase().endsWith('.nge');
+  const isNge = isBundlePath(song.path);
 
   if (isNge) {
     groups.push([

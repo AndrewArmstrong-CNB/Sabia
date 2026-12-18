@@ -100,6 +100,7 @@
   "library.quickActions.playLabel": "播放{{title}}。右键选择单人模式或多人模式。",
   "library.quickActions.queueLabel": "将{{title}}加入队列。右键选择加入顶部或底部。",
   "library.song.languageBadge.sabiaBundleFile": "Sabiá 打包文件",
+  "library.song.languageBadge.sabiaProject": "Sabiá 项目 (.sabia)",
   "library.song.languageBadge.sabiaBundleNge": "Sabiá 打包文件（.nge）",
   "library.song.languageLabel": "语言：{{language}}",
   "library.song.songQuickActions.actionsForValue1": "{{value1}}的操作",

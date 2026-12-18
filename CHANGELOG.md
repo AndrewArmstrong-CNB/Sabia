@@ -13,6 +13,14 @@ below.
 
 ## [Unreleased]
 
+### Changed
+
+- The Studio's whole project is saved and sent as a `.sabia` file (the same container as a `.nge` export, version 2), and the library shows it with a PROJETO badge instead of NGE. The server reads both extensions and stores an upload under the extension that matches what it holds.
+
+### Fixed
+
+- Changing the key a second time shifted the stems of the key chosen before, so the sound ended up higher than the key shown. The shift now always starts from the original key's stems.
+
 ## [0.1.15] - 2026-12-18
 
 ### Added

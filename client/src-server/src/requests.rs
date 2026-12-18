@@ -627,11 +627,7 @@ fn library_folder() -> Result<PathBuf, Fail> {
 
 /// Writes an uploaded `.nge` into the library after checking it opens as one.
 /// Returns where it was stored, relative to the library folder.
-async fn receive_bundle(
-    body: Body,
-    hint: &str,
-    replace: Option<String>,
-) -> Result<String, Fail> {
+async fn receive_bundle(body: Body, hint: &str, replace: Option<String>) -> Result<String, Fail> {
     let folder = library_folder()?;
     let dir = folder.join("Studio");
     tokio::fs::create_dir_all(&dir).await.map_err(|_| {
@@ -650,27 +646,27 @@ async fn receive_bundle(
             // broken upload is refused now instead of failing when the library indexes it.
             tokio::task::spawn_blocking(move || {
                 app_core::nge_format::NgeFile::open(&check)
-                    .and_then(|bundle| bundle.validate())
-                    .is_ok()
+                    .and_then(|bundle| bundle.validate().map(|()| bundle.extension()))
+                    .ok()
             })
             .await
-            .unwrap_or(false)
+            .unwrap_or(None)
         }
         Err(response) => {
             let _ = tokio::fs::remove_file(&temp).await;
             return Err(response);
         }
     };
-    if !valid {
+    let Some(extension) = valid else {
         let _ = tokio::fs::remove_file(&temp).await;
         return Err((
             StatusCode::BAD_REQUEST,
             "the file is not a Sabiá song bundle",
         ));
-    }
+    };
 
     let target = dir.join(format!(
-        "{}-{}.nge",
+        "{}-{}.{extension}",
         slug(hint),
         &Uuid::new_v4().simple().to_string()[..8]
     ));

@@ -4,7 +4,7 @@ use crate::cache::CacheDir;
 use crate::config::AppConfig;
 use crate::error::SabiaError;
 use crate::library_db;
-use crate::nge_format::{NgeFile, write_nge, write_project};
+use crate::nge_format::{NgeFile, PROJECT_EXTENSION, is_bundle, write_nge, write_project};
 use crate::song::{NgeSongMeta, Song, build_nge_song, compute_file_hash};
 
 fn resolve_stem_files(song: &Song, cache: &CacheDir) -> Option<(PathBuf, PathBuf)> {
@@ -173,8 +173,11 @@ pub fn export_song_project(file_hash: &str, dest_dir: &Path) -> Result<PathBuf, 
     metadata["studio"] = studio;
 
     std::fs::create_dir_all(dest_dir)?;
-    let path = dest_dir.join(format!("{}.nge", slug_name(&song.title, &song.artist)));
-    let temporary = path.with_extension("nge.part");
+    let path = dest_dir.join(format!(
+        "{}.{PROJECT_EXTENSION}",
+        slug_name(&song.title, &song.artist)
+    ));
+    let temporary = path.with_extension(format!("{PROJECT_EXTENSION}.part"));
     let result = write_project(&temporary, &source, metadata, &entries)
         .and_then(|()| std::fs::rename(&temporary, &path).map_err(SabiaError::from));
     if result.is_err() {
@@ -183,15 +186,10 @@ pub fn export_song_project(file_hash: &str, dest_dir: &Path) -> Result<PathBuf, 
     result.map(|()| path)
 }
 
-fn is_nge(path: &Path) -> bool {
-    path.extension()
-        .is_some_and(|extension| extension.eq_ignore_ascii_case("nge"))
-}
-
 /// Who a song is across exports: the hash of the audio it was made from. Unlike the hash of
 /// the exported file, it stays the same when the project is edited and sent again.
 fn source_hash_of(song: &Song) -> Result<String, SabiaError> {
-    if is_nge(&song.path) {
+    if is_bundle(&song.path) {
         return Ok(NgeFile::open(&song.path)?.manifest.file_hash);
     }
     Ok(song.file_hash.clone())
@@ -225,7 +223,7 @@ pub fn replace_song_file(old_hash: &str, new_path: &Path) -> Result<(), SabiaErr
     let new = build_nge_song(new_path, &cache)?;
     library_db::rekey_song(old_hash, &new.file_hash, &new)?;
     cache.delete_song_cache(old_hash);
-    if old.path != new_path && is_nge(&old.path) && in_library(&old.path) {
+    if old.path != new_path && is_bundle(&old.path) && in_library(&old.path) {
         let _ = std::fs::remove_file(&old.path);
     }
     Ok(())

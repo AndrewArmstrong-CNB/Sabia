@@ -16,7 +16,7 @@ pnpm tauri build     # installer for the current platform (macOS: .app and .dmg)
 
 ### In a browser (front-end work only)
 
-`pnpm dev` serves the UI at `http://localhost:1420` and proxies `/api` to a Sabiá server started **without** sign-in (`STUDIO_SERVER`, default `http://127.0.0.1:8089`). Folder pickers and `.nge` export need the desktop app.
+`pnpm dev` serves the UI at `http://localhost:1420` and proxies `/api` to a Sabiá server started **without** sign-in (`STUDIO_SERVER`, default `http://127.0.0.1:8089`). Folder pickers and project export need the desktop app.
 
 ## Checks
 
@@ -43,7 +43,7 @@ The gear at the top of the song list opens **Configurações**:
 
 - **Connect** with a token created in the webapp (Request a song → Studio nodes), or with an administrator's account, which makes a token of its own for this computer. Accounts with two-step verification must use a token. The address and token are kept in `server.json` in the app data folder, readable only by you. Disconnecting only forgets them: remove the node in the webapp to revoke the token.
 - **While Studio is open** it reports every 15 seconds that it is online (with its version and whether the AI is installed) and lists the requests an administrator approved. A request left with a Studio that stops answering returns to the queue after five minutes.
-- **Make a request** — press Process on a request. Studio first looks for the song in your music folder (and says so when it is there); when it is not, it asks Alacarte for it and waits for it to reach the folder. It then fills in the title, artist, album, genre and cover from the request, runs the whole processing, saves the project in the output folder set in Settings and uploads that same project to the server. The project is a `.nge` bundle of version 2: the playback files (stems, lyrics, cover) plus everything else the cache holds for the song (as `cache.*` entries) and the Studio's own state (`studio` in the manifest). A server older than this version refuses it and needs updating. The request page shows each step. A YouTube Music or Spotify link on a request is only a reference; Studio never downloads from them.
+- **Make a request** — press Process on a request. Studio first looks for the song in your music folder (and says so when it is there); when it is not, it asks Alacarte for it and waits for it to reach the folder. It then fills in the title, artist, album, genre and cover from the request, runs the whole processing, saves the project in the output folder set in Settings and uploads that same project to the server. The project is a `.sabia` bundle (the same container as a `.nge` export, version 2): the playback files (stems, lyrics, cover) plus everything else the cache holds for the song (as `cache.*` entries) and the Studio's own state (`studio` in the manifest). A server older than this version refuses it and needs updating. The request page shows each step. A YouTube Music or Spotify link on a request is only a reference; Studio never downloads from them.
 - The server must use a music folder (not Plex, Jellyfin or Navidrome) to receive songs.
 
 To publish an update, keep the version equal in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, then publish a release tagged `studio-v<version>` with the installers.
@@ -58,4 +58,4 @@ The **Studio (Windows)** workflow in `.github/workflows/studio-windows.yml` buil
 | -------------------------------------------- | ------------------------------------------------------------------------------- |
 | `src/`                                       | React UI: song list, player and lyrics view, line blocks, side panels, AI panel |
 | `src/lyrics-edit.ts`, `src/lyrics-groups.ts` | Pure lyric editing: words, lines, lanes, syllables, repeated sections           |
-| `src-tauri/src/main.rs`                      | The Rust shell: in-process commands, media reading, `.nge` and lyrics export    |
+| `src-tauri/src/main.rs`                      | The Rust shell: in-process commands, media reading, project (`.sabia`) and lyrics export    |

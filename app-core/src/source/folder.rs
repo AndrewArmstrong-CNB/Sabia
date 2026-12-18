@@ -122,7 +122,7 @@ fn classify_media_file(path: &Path) -> Option<MediaKind> {
 
     let ext_str = ext.as_deref()?;
 
-    if ext_str == "nge" {
+    if ext_str == "nge" || ext_str == "sabia" {
         Some(MediaKind::Nge)
     } else if AUDIO_EXTENSIONS.contains(&ext_str) {
         Some(MediaKind::Audio)

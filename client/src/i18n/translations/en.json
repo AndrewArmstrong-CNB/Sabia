@@ -100,6 +100,7 @@
   "library.quickActions.playLabel": "Play {{title}}. Right-click to choose singleplayer or multiplayer.",
   "library.quickActions.queueLabel": "Add {{title}} to queue. Right-click to choose top or bottom.",
   "library.song.languageBadge.sabiaBundleFile": "Sabiá bundle file",
+  "library.song.languageBadge.sabiaProject": "Sabiá project (.sabia)",
   "library.song.languageBadge.sabiaBundleNge": "Sabiá bundle (.nge)",
   "library.song.languageLabel": "Language: {{language}}",
   "library.song.songQuickActions.actionsForValue1": "Actions for {{value1}}",

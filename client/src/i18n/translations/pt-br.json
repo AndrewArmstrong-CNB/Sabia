@@ -100,6 +100,7 @@
   "library.quickActions.playLabel": "Reproduzir {{title}}. Clique com o botão direito para escolher solo ou multijogador.",
   "library.quickActions.queueLabel": "Adicionar {{title}} à fila. Clique com o botão direito para escolher início ou fim.",
   "library.song.languageBadge.sabiaBundleFile": "Arquivo de pacote Sabiá",
+  "library.song.languageBadge.sabiaProject": "Projeto do Sabiá (.sabia)",
   "library.song.languageBadge.sabiaBundleNge": "Pacote Sabiá (.nge)",
   "library.song.languageLabel": "Idioma: {{language}}",
   "library.song.songQuickActions.actionsForValue1": "Ações para {{value1}}",

@@ -142,10 +142,7 @@ fn resolve_original_media(song: &Song, cache: &CacheDir) -> String {
 }
 
 pub(crate) fn song_is_nge(song: &Song) -> bool {
-    song.path
-        .extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("nge"))
+    crate::nge_format::is_bundle(&song.path)
 }
 
 fn nge_audio_paths(song: &Song, file_hash: &str) -> Option<AudioPaths> {
@@ -805,10 +802,12 @@ pub fn shift_key(
     };
 
     if !canonical_target_exists && !target_is_original_key {
+        // The pitch ratio counts from the original key, so it must be applied to the original
+        // stems; the stems of the key picked before are already shifted.
         let source_key = song
-            .override_key
+            .key
             .clone()
-            .or(song.key.clone())
+            .or(song.override_key.clone())
             .ok_or_else(|| SabiaError::Other("No source key available".into()))?;
         let (source_inst, source_voc) =
             resolve_canonical_stems_for_key(&cache, file_hash, &song, &source_key)?;

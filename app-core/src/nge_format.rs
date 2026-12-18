@@ -18,6 +18,20 @@ const MAX_MANIFEST_BYTES: u64 = 1024 * 1024;
 const MAX_MEMORY_ENTRY_BYTES: u64 = 16 * 1024 * 1024;
 const MAX_ENTRIES: usize = 256;
 
+/// `.nge` holds an export (version 1); `.sabia` holds a whole project (version 2).
+pub const EXPORT_EXTENSION: &str = "nge";
+pub const PROJECT_EXTENSION: &str = "sabia";
+
+/// Whether the file is one of the Sabiá song bundles, by its extension.
+pub fn is_bundle(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| {
+            extension.eq_ignore_ascii_case(EXPORT_EXTENSION)
+                || extension.eq_ignore_ascii_case(PROJECT_EXTENSION)
+        })
+}
+
 fn valid_file_hash(value: &str) -> bool {
     value.len() == 32 && value.chars().all(|character| character.is_ascii_hexdigit())
 }
@@ -183,12 +197,7 @@ pub fn resolve_entry_region(
     let Some(song) = crate::library_db::load_song_by_hash(file_hash)? else {
         return Ok(None);
     };
-    if !song
-        .path
-        .extension()
-        .and_then(|extension| extension.to_str())
-        .is_some_and(|extension| extension.eq_ignore_ascii_case("nge"))
-    {
+    if !is_bundle(&song.path) {
         return Ok(None);
     }
 
@@ -229,6 +238,15 @@ impl NgeFile {
             path: path.to_path_buf(),
             manifest,
         })
+    }
+
+    /// The extension this bundle should be stored under, from what it holds.
+    pub fn extension(&self) -> &'static str {
+        if self.manifest.version == PROJECT_VERSION {
+            PROJECT_EXTENSION
+        } else {
+            EXPORT_EXTENSION
+        }
     }
 
     pub fn validate(&self) -> Result<(), SabiaError> {

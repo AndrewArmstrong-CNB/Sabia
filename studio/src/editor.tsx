@@ -79,7 +79,7 @@ function EditorBar({
           Exportar .ttml
         </button>
         <button type="button" onClick={onExport}>
-          Exportar .nge
+          Salvar projeto (.sabia)
         </button>
         {onSend === null ? null : (
           <button
@@ -189,7 +189,7 @@ export function Editor({
     const folder =
       typeof saved === 'string' && saved !== ''
         ? saved
-        : await pickFolder('Onde salvar o arquivo .nge');
+        : await pickFolder('Onde salvar o projeto (.sabia)');
     if (folder === null || folder === '') {
       return;
     }
