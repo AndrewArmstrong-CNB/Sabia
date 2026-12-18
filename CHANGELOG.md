@@ -13,6 +13,8 @@ below.
 
 ## [Unreleased]
 
+## [0.1.24] - 2026-12-18
+
 ### Added
 
 - Phone: each song in the song list now has an adjust button next to the add button, to pick its key and tempo before it joins the queue.
@@ -24,7 +26,6 @@ below.
 ### Fixed
 
 - Phone: a phone that connects through the QR code is no longer put on the host's profile. It is asked who is singing as soon as it connects, and can only queue songs once it has chosen.
-
 - Screen: the 3-2-1 before the lyrics return is back beside the lyrics, as before, instead of a large number in the middle of the screen. The middle only shows a short "Wait" message during longer pauses.
 - Lyrics: at the start of a line that follows a pause, a "Wait" or "Next lyrics in" message with a large number no longer flashes for a moment.
 
@@ -99,6 +100,7 @@ below.
 - The song list has a Genre column and the song details show the genre.
 
 ## [0.1.24] - 2026-12-18
+
 
 ### Changed
 
