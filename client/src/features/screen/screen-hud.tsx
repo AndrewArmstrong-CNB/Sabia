@@ -9,6 +9,7 @@ import {
   usePlaybackTransportState,
 } from '@/features/playback/providers';
 import { secondsUntilLyrics } from '@/features/playback/utils/lyrics-gap';
+import { isScoringEnabled } from '@/features/screen/screen-mode';
 import { t, useTranslation } from '@/i18n';
 
 /** Seconds before the lyrics resume at which the wait message turns into a countdown. */
@@ -67,6 +68,19 @@ const ScreenTimeline = ({ countdownSec }: { countdownSec: number }) => {
   );
 };
 
+const ScreenScore = () => {
+  const { multiplayer, players, pitchScore } = usePlaybackMicState();
+
+  return multiplayer ? (
+    <MultiplayerScores players={players} />
+  ) : (
+    <div className="flex flex-col items-end gap-1">
+      <LiveStars score={pitchScore} />
+      <span className="text-2xl font-semibold tabular-nums text-white">{pitchScore ?? '--'}</span>
+    </div>
+  );
+};
+
 /** The only things on the screen besides the lyrics: what is playing, how well it is sung, and where it is. */
 export const ScreenHud = memo(
   ({
@@ -78,8 +92,6 @@ export const ScreenHud = memo(
     artist: string;
     gapCountdownSec: number;
   }) => {
-    const { multiplayer, players, pitchScore } = usePlaybackMicState();
-
     return (
       <>
         <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-6 bg-gradient-to-b from-black/60 to-transparent px-10 pb-12 pt-8">
@@ -87,16 +99,7 @@ export const ScreenHud = memo(
             <h1 className="truncate text-3xl font-semibold text-white">{title}</h1>
             <p className="truncate text-xl text-white/60">{artist}</p>
           </div>
-          {multiplayer ? (
-            <MultiplayerScores players={players} />
-          ) : (
-            <div className="flex flex-col items-end gap-1">
-              <LiveStars score={pitchScore} />
-              <span className="text-2xl font-semibold tabular-nums text-white">
-                {pitchScore ?? '--'}
-              </span>
-            </div>
-          )}
+          {isScoringEnabled() && <ScreenScore />}
         </div>
         <ScreenTimeline countdownSec={gapCountdownSec} />
       </>

@@ -17,7 +17,7 @@ import {
   usePlaybackTransportState,
 } from '@/features/playback/providers';
 import { useProfiles } from '@/features/profiles/queries/use-profiles';
-import { isScreenMode } from '@/features/screen/screen-mode';
+import { isScoringEnabled, isScreenMode } from '@/features/screen/screen-mode';
 import { t } from '@/i18n';
 import { useLatestRef } from '@/shared/hooks/use-latest-ref';
 import { defaultPlayerColor, type PlayerColor } from '@/shared/player-colors';
@@ -125,14 +125,17 @@ export function usePlaybackResult(
       return;
     }
 
+    // A screen running without scores keeps nothing on the profiles.
+    const saved = isScoringEnabled() ? finalResults : [];
+
     void (async () => {
       try {
         await Promise.all(
-          finalResults.flatMap((result) =>
+          saved.flatMap((result) =>
             result.profile === null ? [] : [addScore(fileHash, result.score, result.profile)],
           ),
         );
-        if (finalResults.some((result) => result.profile !== null)) {
+        if (saved.some((result) => result.profile !== null)) {
           await queryClient.invalidateQueries({ queryKey: PROFILES });
         }
       } catch (error) {

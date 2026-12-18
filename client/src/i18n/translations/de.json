@@ -932,6 +932,7 @@
   "settings.gapCountdownSeconds.one": "{{count}} Sekunde vorher",
   "settings.gapCountdownSeconds.other": "{{count}} Sekunden vorher",
   "screen.sound": "Ton",
+  "screen.scoring": "Gesang bewerten",
   "duet.singers.title": "Wer singt das Duett?",
   "duet.singers.lead": "Erste Stimme",
   "duet.singers.duet": "Zweite Stimme",

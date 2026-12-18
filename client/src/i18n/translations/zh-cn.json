@@ -932,6 +932,7 @@
   "settings.gapCountdownSeconds.one": "提前 {{count}} 秒",
   "settings.gapCountdownSeconds.other": "提前 {{count}} 秒",
   "screen.sound": "声音",
+  "screen.scoring": "计算得分",
   "duet.singers.title": "谁来唱二重唱?",
   "duet.singers.lead": "第一声部",
   "duet.singers.duet": "第二声部",

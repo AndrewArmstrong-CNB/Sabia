@@ -932,6 +932,7 @@
   "settings.gapCountdownSeconds.one": "{{count}} segundo antes",
   "settings.gapCountdownSeconds.other": "{{count}} segundos antes",
   "screen.sound": "Som",
+  "screen.scoring": "Calcular a pontuação",
   "duet.singers.title": "Quem canta o dueto?",
   "duet.singers.lead": "Primeira voz",
   "duet.singers.duet": "Segunda voz",

@@ -6,6 +6,7 @@
 
 const STORAGE_KEY = 'sabia.screen';
 const TV_KEY = 'sabia.screen-tv';
+const SCORING_OFF_KEY = 'sabia.screen-scoring-off';
 
 /** Per window, so the operator's own window keeps the regular interface. */
 export const isScreenMode = (): boolean => {
@@ -46,3 +47,24 @@ export const screenSessionId = (): string => {
 };
 
 export const screenSessionName = (id: string): string => `Tela ${id.slice(0, 4).toUpperCase()}`;
+
+/** Whether singing is scored in this window. A screen can run without scores; any other window always scores. */
+export const isScoringEnabled = (): boolean => {
+  try {
+    return !isScreenMode() || window.sessionStorage.getItem(SCORING_OFF_KEY) !== '1';
+  } catch {
+    return true;
+  }
+};
+
+export const setScoringEnabled = (enabled: boolean): void => {
+  try {
+    if (enabled) {
+      window.sessionStorage.removeItem(SCORING_OFF_KEY);
+    } else {
+      window.sessionStorage.setItem(SCORING_OFF_KEY, '1');
+    }
+  } catch {
+    // Without storage the choice only lasts until the page reloads.
+  }
+};

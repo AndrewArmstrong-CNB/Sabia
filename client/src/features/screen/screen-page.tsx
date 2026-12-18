@@ -4,9 +4,11 @@ import { useEffect, useState } from 'react';
 import { AlbumArt } from '@/features/library/components/song/album-art';
 import { QueuePlaybackListener } from '@/features/playback-queue/components/queue-playback-listener';
 import { usePlaybackQueueQuery } from '@/features/playback-queue/use-playback-queue';
+import { isScoringEnabled, setScoringEnabled } from '@/features/screen/screen-mode';
 import { AudioOutputField } from '@/features/settings/components/audio-output-field';
 import { t, useTranslation } from '@/i18n';
 import { Button } from '@/shared/components/ui/button';
+import { Checkbox } from '@/shared/components/ui/checkbox';
 
 const LISTED = 5;
 
@@ -26,6 +28,7 @@ export const ScreenPage = () => {
   useTranslation();
   const { data: queue = [] } = usePlaybackQueueQuery();
   const [soundOpen, setSoundOpen] = useState(false);
+  const [scoring, setScoring] = useState(isScoringEnabled);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -72,6 +75,16 @@ export const ScreenPage = () => {
       {soundOpen && (
         <div className="dark absolute top-28 right-16 z-10 w-80 rounded-xl bg-zinc-900 p-4 text-white shadow-2xl">
           <AudioOutputField />
+          <label className="mt-4 flex items-center gap-2 text-sm">
+            <Checkbox
+              checked={scoring}
+              onCheckedChange={(value) => {
+                setScoringEnabled(value === true);
+                setScoring(value === true);
+              }}
+            />
+            {t('screen.scoring')}
+          </label>
         </div>
       )}
 

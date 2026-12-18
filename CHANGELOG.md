@@ -13,6 +13,10 @@ below.
 
 ## [Unreleased]
 
+### Added
+
+- Screen: a "Score the singing" option in the screen's Sound panel. Turned off, the session shows no stars or points, does not listen to the singers and saves no scores.
+
 ### Fixed
 
 - Screen: a screen session stays available for as long as its window is open, even when the browser slows the page down in the background, and closes as soon as its last window is closed.

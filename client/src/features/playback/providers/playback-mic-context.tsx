@@ -22,6 +22,7 @@ import { usePlaybackConfigPersist } from '@/features/playback/hooks/use-playback
 import { DEFAULT_MIC_LATENCY_COMPENSATION_SEC } from '@/features/playback/lib/pitch/constants';
 import { singingWindows } from '@/features/playback/lib/pitch/duet-windows';
 import type { PitchSeries } from '@/features/playback/lib/pitch/state';
+import { isScoringEnabled } from '@/features/screen/screen-mode';
 import { t } from '@/i18n';
 import { defaultPlayerColor, type PlayerColor } from '@/shared/player-colors';
 import type { AppConfig } from '@/types/AppConfig';
@@ -188,6 +189,12 @@ function captureSettings(input: CaptureInput): CaptureSettings {
   };
 }
 
+/** Without scoring the microphone is only opened to hear it back. */
+const forScoring = (settings: CaptureSettings, monitoring: boolean): CaptureSettings =>
+  isScoringEnabled()
+    ? settings
+    : { ...settings, captureEnabled: settings.captureEnabled && monitoring, pitchEnabled: false };
+
 const isMicDisabled = (config: AppConfig | null): boolean => config?.mic_disabled === true;
 
 function usePlayerMic({
@@ -323,13 +330,16 @@ export function PlaybackMicProvider({ config, players, children }: PlaybackMicPr
   const [selectedMicId, setSelectedMicId] = useState<string | null>(config?.preferred_mic ?? null);
   const micDevices = useMicDevices(undefined, combineMultiChannel(config, multiplayer));
   const micDisabled = isMicDisabled(config);
-  const settings = captureSettings({
-    micDisabled,
-    multiplayer,
-    playbackActive: isReady && isPlaying && !paused,
-    micUserEnabled,
+  const settings = forScoring(
+    captureSettings({
+      micDisabled,
+      multiplayer,
+      playbackActive: isReady && isPlaying && !paused,
+      micUserEnabled,
+      micMonitorUserEnabled,
+    }),
     micMonitorUserEnabled,
-  });
+  );
   const source = useMemo<PitchScoringSource>(
     () => ({ isReady, duration, getReferenceBuffer: getScoringBuffer, subscribe }),
     [duration, getScoringBuffer, isReady, subscribe],
