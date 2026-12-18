@@ -13,6 +13,10 @@ below.
 
 ## [Unreleased]
 
+### Changed
+
+- Lyrics: a line both singers sing together ("Juntos") is shown twice, the lead singer's line on top in the lead color and the second singer's line below it in the duet color, each lit word by word. The preview of the next line is doubled the same way.
+
 ## [0.1.20] - 2026-12-18
 
 ### Fixed

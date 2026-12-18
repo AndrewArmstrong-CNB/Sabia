@@ -296,6 +296,17 @@ const stylesFor = (segment: Segment | BackingSegment, voices: VoiceStyles): Styl
   return voice === 'both' ? voices.bothStyles : voices.styles;
 };
 
+type Rendition = { key: string; styles: Styles };
+
+/** A line both singers sing is shown twice: the lead's on top and the second singer's below it. */
+const renditionsOf = (line: number, segment: Segment, voices: VoiceStyles): Rendition[] =>
+  segment.voice === 'both'
+    ? [
+        { key: `${line}:lead`, styles: voices.styles },
+        { key: `${line}:duet`, styles: voices.duetStyles },
+      ]
+    : [{ key: String(line), styles: stylesFor(segment, voices) }];
+
 /** The lines shown now, as the keys React renders them with. */
 const groupKey = (group: readonly number[]): string => group.join(',');
 
@@ -304,8 +315,8 @@ type PaintInput = {
   shown: readonly number[];
   time: number;
   voices: VoiceStyles;
-  words: Record<number, (HTMLSpanElement | null)[]>;
-  lines: Record<number, HTMLParagraphElement | null>;
+  words: Record<string, (HTMLSpanElement | null)[]>;
+  lines: Record<string, HTMLParagraphElement | null>;
 };
 
 type PaintTargets = {
@@ -335,18 +346,18 @@ function paintLines(input: PaintInput, targets: PaintTargets) {
   paintFrame(visibilities, targets);
   for (const [position, line] of shown.entries()) {
     const visibility = visibilities[position];
-    const paragraph = input.lines[line];
-    if (paragraph) {
-      paragraph.style.display = visibility.showCurrent ? '' : 'none';
+    for (const { key, styles } of renditionsOf(line, visibility.segment, voices)) {
+      const paragraph = input.lines[key];
+      if (paragraph) {
+        paragraph.style.display = visibility.showCurrent ? '' : 'none';
+      }
+      // Bridged finished lines are past every word's end, so treating them as
+      // active keeps the already-sung colors instead of dropping to unsung.
+      updateWordSpans(styles, input.words[key] ?? [], visibility.segment.words, {
+        time,
+        isActive: visibility.isActive || visibility.bridgeShortGap,
+      });
     }
-    // Bridged finished lines are past every word's end, so treating them as
-    // active keeps the already-sung colors instead of dropping to unsung.
-    updateWordSpans(
-      stylesFor(visibility.segment, voices),
-      input.words[line] ?? [],
-      visibility.segment.words,
-      { time, isActive: visibility.isActive || visibility.bridgeShortGap },
-    );
   }
 }
 
@@ -378,8 +389,8 @@ function LyricsDisplayImpl(props: StyledLyricsProps) {
   const appliedKeyRef = useRef<string | null>(null);
   const applyRef = useRef<((time: number) => void) | null>(null);
   /** The word spans of each shown line, by the line's index. */
-  const wordRefs = useRef<Record<number, (HTMLSpanElement | null)[]>>({});
-  const lineRefs = useRef<Record<number, HTMLParagraphElement | null>>({});
+  const wordRefs = useRef<Record<string, (HTMLSpanElement | null)[]>>({});
+  const lineRefs = useRef<Record<string, HTMLParagraphElement | null>>({});
   const countdownRef = useRef<HTMLSpanElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const nextContainerRef = useRef<HTMLDivElement>(null);
@@ -467,7 +478,13 @@ function LyricsDisplayImpl(props: StyledLyricsProps) {
     return null;
   }
 
-  const lines = group.map((line) => ({ line, segment: segments[line] }));
+  const rows = group.flatMap((line) =>
+    renditionsOf(line, segments[line], voices).map(({ key: rendition, styles: rowStyles }) => ({
+      key: rendition,
+      rowStyles,
+      segment: segments[line],
+    })),
+  );
   const afterLine = Math.max(...group) + 1;
   const nextSeg = afterLine < segments.length ? segments[afterLine] : null;
 
@@ -514,15 +531,15 @@ function LyricsDisplayImpl(props: StyledLyricsProps) {
           style={{ display: 'none' }}
         >
           <span ref={countdownRef} className={COUNTDOWN_CLASS} style={{ display: 'none' }} />
-          {lines.map(({ line, segment }) => {
+          {rows.map(({ key: rowKey, rowStyles, segment }) => {
             const lineHasReading = !readingDisabled && segment.words.some(hasReading);
 
             return (
               segment.words.length > 0 && (
                 <p
-                  key={line}
+                  key={rowKey}
                   ref={(el) => {
-                    lineRefs.current[line] = el;
+                    lineRefs.current[rowKey] = el;
                   }}
                   className={cn(
                     lineClass(
@@ -543,10 +560,10 @@ function LyricsDisplayImpl(props: StyledLyricsProps) {
                       isLast={wi === segment.words.length - 1}
                       readingClass="text-[0.4em]"
                       refSetter={(el) => {
-                        const spans = (wordRefs.current[line] ??= []);
+                        const spans = (wordRefs.current[rowKey] ??= []);
                         spans[wi] = el;
                       }}
-                      style={stylesFor(segment, voices).unsung}
+                      style={rowStyles.unsung}
                       textShadow={look.textShadow}
                     />
                   ))}
@@ -566,27 +583,32 @@ function LyricsDisplayImpl(props: StyledLyricsProps) {
             )}
             style={{ display: 'none' }}
           >
-            <p
-              className={lineClass(
-                nextHasReading,
-                'leading-tight',
-                'gap-x-2 gap-y-0.5',
-                horizontal,
-              )}
-              style={{ fontSize: nextFontSize, fontFamily: look.fontFamily }}
-            >
-              {nextSeg.words.map((word, wi) => (
-                <WordToken
-                  key={wordKey(word)}
-                  word={word}
-                  hasReading={nextHasReading}
-                  isLast={wi === nextSeg.words.length - 1}
-                  readingClass="text-[0.467em]"
-                  style={nextLineStyle(stylesFor(nextSeg, voices), word)}
-                  textShadow={look.textShadow}
-                />
-              ))}
-            </p>
+            {renditionsOf(afterLine, nextSeg, voices).map(
+              ({ key: rendition, styles: nextStyles }) => (
+                <p
+                  key={rendition}
+                  className={lineClass(
+                    nextHasReading,
+                    'leading-tight',
+                    'gap-x-2 gap-y-0.5',
+                    horizontal,
+                  )}
+                  style={{ fontSize: nextFontSize, fontFamily: look.fontFamily }}
+                >
+                  {nextSeg.words.map((word, wi) => (
+                    <WordToken
+                      key={wordKey(word)}
+                      word={word}
+                      hasReading={nextHasReading}
+                      isLast={wi === nextSeg.words.length - 1}
+                      readingClass="text-[0.467em]"
+                      style={nextLineStyle(nextStyles, word)}
+                      textShadow={look.textShadow}
+                    />
+                  ))}
+                </p>
+              ),
+            )}
           </div>
         )}
       </div>
