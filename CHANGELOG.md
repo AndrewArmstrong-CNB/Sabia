@@ -13,6 +13,8 @@ below.
 
 ## [Unreleased]
 
+## [0.1.22] - 2026-12-18
+
 ### Fixed
 
 - Lyrics: a line no longer leaves the screen before its last word is sung. In songs with backing vocals ("Rolling in the Deep" at 2:00) the next line used to replace it while it was still being sung.
