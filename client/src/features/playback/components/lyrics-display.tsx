@@ -13,6 +13,7 @@ import {
 } from '@/features/playback/providers';
 import {
   BUBBLE_COUNTDOWN_SEC,
+  concurrentLines,
   findCurrentSegment,
   GAP_THRESHOLD_SEC,
   LYRICS_LEAD,
@@ -46,6 +47,17 @@ const unsungStyle = (styles: Styles, word: Word): WordStyle =>
 
 const nextLineStyle = (styles: Styles, word: Word): WordStyle =>
   word.estimated === true ? styles.nextLineEstimated : styles.nextLine;
+
+/** Halfway between two `rgb(r,g,b)` colors: the look of a line both singers sing together. */
+function mixRgb(from: string, to: string): string {
+  const fm = from.match(/\d+/g);
+  const tm = to.match(/\d+/g);
+  if (fm === null || tm === null) {
+    return from;
+  }
+
+  return `rgb(${[0, 1, 2].map((i) => Math.round((+fm[i] + +tm[i]) / 2)).join(',')})`;
+}
 
 function lerp(a: number, b: number, t: number) {
   return a + (b - a) * t;
@@ -269,13 +281,80 @@ type StyledLyricsProps = LyricsDisplayProps & {
   look: ResolvedLyricsStyle;
   styles: Styles;
   duetStyles: Styles;
+  bothStyles: Styles;
 };
 
-const stylesFor = (segment: Segment, styles: Styles, duetStyles: Styles): Styles =>
-  segment.voice === 'duet' ? duetStyles : styles;
+type VoiceStyles = { styles: Styles; duetStyles: Styles; bothStyles: Styles };
+
+/** The colors of whoever sings the line: the lead, the second singer, or both together. */
+const stylesFor = (segment: Segment, voices: VoiceStyles): Styles => {
+  if (segment.voice === 'duet') {
+    return voices.duetStyles;
+  }
+
+  return segment.voice === 'both' ? voices.bothStyles : voices.styles;
+};
+
+/** The lines shown now, as the keys React renders them with. */
+const groupKey = (group: readonly number[]): string => group.join(',');
+
+type PaintInput = {
+  segments: readonly Segment[];
+  shown: readonly number[];
+  time: number;
+  voices: VoiceStyles;
+  words: Record<number, (HTMLSpanElement | null)[]>;
+  lines: Record<number, HTMLParagraphElement | null>;
+};
+
+type PaintTargets = {
+  container: HTMLDivElement | null;
+  next: HTMLDivElement | null;
+  countdown: HTMLSpanElement | null;
+};
+
+/** Shows or hides the frame around the lines, the next line and the countdown bubble. */
+function paintFrame(visibilities: readonly SegmentVisibility[], targets: PaintTargets) {
+  const counting = visibilities.find((visibility) => visibility.showCountdown);
+  if (targets.container) {
+    targets.container.style.display = visibilities.some((visibility) => visibility.showCurrent)
+      ? ''
+      : 'none';
+  }
+  if (targets.next) {
+    targets.next.style.display = visibilities[visibilities.length - 1].showNext ? '' : 'none';
+  }
+  updateCountdown(targets.countdown, counting !== undefined, counting?.timeUntil ?? 0);
+}
+
+/** Shows or hides the lines of the group and lights their words for this instant. */
+function paintLines(input: PaintInput, targets: PaintTargets) {
+  const { segments, shown, time, voices } = input;
+  const visibilities = shown.map((line) => segmentVisibility(segments, line, time));
+  paintFrame(visibilities, targets);
+  for (const [position, line] of shown.entries()) {
+    const visibility = visibilities[position];
+    const paragraph = input.lines[line];
+    if (paragraph) {
+      paragraph.style.display = visibility.showCurrent ? '' : 'none';
+    }
+    // Bridged finished lines are past every word's end, so treating them as
+    // active keeps the already-sung colors instead of dropping to unsung.
+    updateWordSpans(
+      stylesFor(visibility.segment, voices),
+      input.words[line] ?? [],
+      visibility.segment.words,
+      { time, isActive: visibility.isActive || visibility.bridgeShortGap },
+    );
+  }
+}
 
 function LyricsDisplayImpl(props: StyledLyricsProps) {
-  const { segments, backing, romanizationMode, look, styles, duetStyles } = props;
+  const { segments, backing, romanizationMode, look, styles, duetStyles, bothStyles } = props;
+  const voices = useMemo(
+    () => ({ styles, duetStyles, bothStyles }),
+    [styles, duetStyles, bothStyles],
+  );
   const { vertical, horizontal } = lyricPositions(props);
   const scale = clampPlaybackScale(props.scale);
   const currentFontSize = `clamp(${1.35 * scale}rem, ${7 * scale}svh, ${2.5 * scale}rem)`;
@@ -284,15 +363,22 @@ function LyricsDisplayImpl(props: StyledLyricsProps) {
   const { subscribe, getCurrentTime } = usePlaybackTransportActions();
   const animate = isPlaying && !paused;
 
-  const [segIdx, setSegIdx] = useState(() =>
-    segments.length === 0 ? 0 : findCurrentSegment(segments, getCurrentTime(), 0),
-  );
+  const [group, setGroup] = useState<number[]>(() => {
+    if (segments.length === 0) {
+      return [0];
+    }
+    const index = findCurrentSegment(segments, getCurrentTime(), 0);
+
+    return concurrentLines(segments, index, getCurrentTime());
+  });
 
   const hintRef = useRef(0);
-  const renderedIdxRef = useRef(segIdx);
-  const appliedIdxRef = useRef<number | null>(null);
+  const renderedKeyRef = useRef(groupKey(group));
+  const appliedKeyRef = useRef<string | null>(null);
   const applyRef = useRef<((time: number) => void) | null>(null);
-  const wordRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  /** The word spans of each shown line, by the line's index. */
+  const wordRefs = useRef<Record<number, (HTMLSpanElement | null)[]>>({});
+  const lineRefs = useRef<Record<number, HTMLParagraphElement | null>>({});
   const countdownRef = useRef<HTMLSpanElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const nextContainerRef = useRef<HTMLDivElement>(null);
@@ -306,39 +392,32 @@ function LyricsDisplayImpl(props: StyledLyricsProps) {
     let cancelled = false;
 
     const apply = (time: number) => {
-      const idx = findCurrentSegment(segments, time, hintRef.current);
-      if (idx !== hintRef.current) {
-        hintRef.current = idx;
-        setSegIdx(idx);
-      }
-
-      // Wait for React to render the new segment before mutating its visibility.
-      if (idx !== renderedIdxRef.current) {
+      const index = findCurrentSegment(segments, time, hintRef.current);
+      hintRef.current = index;
+      const shown = concurrentLines(segments, index, time);
+      const key = groupKey(shown);
+      if (key !== renderedKeyRef.current) {
+        // Wait for React to render the new lines before mutating their visibility.
+        setGroup((before) => (groupKey(before) === key ? before : shown));
         return;
       }
 
-      const visibility = segmentVisibility(segments, idx, time);
-
-      if (containerRef.current) {
-        containerRef.current.style.display = visibility.showCurrent ? '' : 'none';
-      }
-      if (nextContainerRef.current) {
-        nextContainerRef.current.style.display = visibility.showNext ? '' : 'none';
-      }
-
-      updateCountdown(countdownRef.current, visibility.showCountdown, visibility.timeUntil);
-      // Bridged finished lines are past every word's end, so treating them as
-      // active keeps the already-sung colors instead of dropping to unsung.
-      updateWordSpans(
-        stylesFor(visibility.segment, styles, duetStyles),
-        wordRefs.current,
-        visibility.segment.words,
+      paintLines(
         {
+          segments,
+          shown,
           time,
-          isActive: visibility.isActive || visibility.bridgeShortGap,
+          voices,
+          words: wordRefs.current,
+          lines: lineRefs.current,
+        },
+        {
+          container: containerRef.current,
+          next: nextContainerRef.current,
+          countdown: countdownRef.current,
         },
       );
-      appliedIdxRef.current = idx;
+      appliedKeyRef.current = key;
     };
 
     applyRef.current = apply;
@@ -348,7 +427,7 @@ function LyricsDisplayImpl(props: StyledLyricsProps) {
       cancelAnimationFrame(raf);
       if (applyRef.current === apply) {
         applyRef.current = null;
-        appliedIdxRef.current = null;
+        appliedKeyRef.current = null;
       }
     };
 
@@ -372,25 +451,26 @@ function LyricsDisplayImpl(props: StyledLyricsProps) {
       cleanup();
       unsubscribe();
     };
-  }, [segments, subscribe, getCurrentTime, animate, styles, duetStyles]);
+  }, [segments, subscribe, getCurrentTime, animate, voices]);
 
-  // Synchronize visibility with the committed segment before paint.
+  // Synchronize visibility with the committed lines before paint.
+  const key = groupKey(group);
   useLayoutEffect(() => {
-    renderedIdxRef.current = segIdx;
-    if (appliedIdxRef.current !== segIdx) {
+    renderedKeyRef.current = key;
+    if (appliedKeyRef.current !== key) {
       applyRef.current?.(getCurrentTime());
     }
-  }, [segIdx, getCurrentTime]);
+  }, [key, getCurrentTime]);
 
   if (segments.length === 0) {
     return null;
   }
 
-  const seg = segments[segIdx];
-  const nextSeg = segIdx + 1 < segments.length ? segments[segIdx + 1] : null;
+  const lines = group.map((line) => ({ line, segment: segments[line] }));
+  const afterLine = Math.max(...group) + 1;
+  const nextSeg = afterLine < segments.length ? segments[afterLine] : null;
 
   const readingDisabled = romanizationMode === 'disabled';
-  const segHasReading = !readingDisabled && seg.words.some(hasReading);
   const nextHasReading = !readingDisabled && (nextSeg?.words.some(hasReading) ?? false);
 
   return (
@@ -401,80 +481,114 @@ function LyricsDisplayImpl(props: StyledLyricsProps) {
         horizontalItemsClass[horizontal],
       )}
     >
-      {backing.length > 0 && (
-        <BackingLine
-          segments={backing}
-          look={look}
-          styles={styles}
-          fontSize={nextFontSize}
-          horizontal={horizontal}
-        />
-      )}
-      <div
-        ref={containerRef}
-        className={panelClass(
-          look.backdrop,
-          'relative max-w-full rounded-lg px-3 py-2 sm:px-5 sm:py-2.5',
-          'bg-black/40',
-        )}
-        style={{ display: 'none' }}
-      >
-        <span ref={countdownRef} className={COUNTDOWN_CLASS} style={{ display: 'none' }} />
-        {seg.words.length > 0 && (
-          <p
-            key={segIdx}
+      {/* The backing vocals sit outside the flow, so they never move the lines that are sung. */}
+      <div className={cn('relative flex w-full flex-col gap-2', horizontalItemsClass[horizontal])}>
+        {backing.length > 0 && (
+          <div
             className={cn(
-              lineClass(segHasReading, 'leading-tight font-bold', 'gap-x-3 gap-y-1', horizontal),
-              look.transitionClass,
+              'absolute inset-x-0 flex flex-col',
+              vertical === 'top' ? 'top-full mt-2' : 'bottom-full mb-2',
+              horizontalItemsClass[horizontal],
             )}
-            style={{ fontSize: currentFontSize, fontFamily: look.fontFamily }}
           >
-            {seg.words.map((word, wi) => (
-              <WordToken
-                key={wordKey(word)}
-                word={word}
-                hasReading={segHasReading}
-                isLast={wi === seg.words.length - 1}
-                readingClass="text-[0.4em]"
-                refSetter={(el) => {
-                  wordRefs.current[wi] = el;
-                }}
-                style={stylesFor(seg, styles, duetStyles).unsung}
-                textShadow={look.textShadow}
-              />
-            ))}
-          </p>
+            <BackingLine
+              segments={backing}
+              look={look}
+              voices={voices}
+              fontSize={nextFontSize}
+              horizontal={horizontal}
+            />
+          </div>
         )}
-      </div>
-
-      {nextSeg && (
         <div
-          ref={nextContainerRef}
-          className={panelClass(
-            look.backdrop,
-            'max-w-full rounded-md px-3 py-1.5 sm:px-4',
-            'bg-black/25',
+          ref={containerRef}
+          className={cn(
+            panelClass(
+              look.backdrop,
+              'relative flex max-w-full flex-col gap-1 rounded-lg px-3 py-2 sm:px-5 sm:py-2.5',
+              'bg-black/40',
+            ),
+            horizontalItemsClass[horizontal],
           )}
           style={{ display: 'none' }}
         >
-          <p
-            className={lineClass(nextHasReading, 'leading-tight', 'gap-x-2 gap-y-0.5', horizontal)}
-            style={{ fontSize: nextFontSize, fontFamily: look.fontFamily }}
-          >
-            {nextSeg.words.map((word, wi) => (
-              <WordToken
-                key={wordKey(word)}
-                word={word}
-                hasReading={nextHasReading}
-                isLast={wi === nextSeg.words.length - 1}
-                readingClass="text-[0.467em]"
-                style={nextLineStyle(stylesFor(nextSeg, styles, duetStyles), word)}
-                textShadow={look.textShadow}
-              />
-            ))}
-          </p>
+          <span ref={countdownRef} className={COUNTDOWN_CLASS} style={{ display: 'none' }} />
+          {lines.map(({ line, segment }) => {
+            const lineHasReading = !readingDisabled && segment.words.some(hasReading);
+
+            return (
+              segment.words.length > 0 && (
+                <p
+                  key={line}
+                  ref={(el) => {
+                    lineRefs.current[line] = el;
+                  }}
+                  className={cn(
+                    lineClass(
+                      lineHasReading,
+                      'leading-tight font-bold',
+                      'gap-x-3 gap-y-1',
+                      horizontal,
+                    ),
+                    look.transitionClass,
+                  )}
+                  style={{ fontSize: currentFontSize, fontFamily: look.fontFamily }}
+                >
+                  {segment.words.map((word, wi) => (
+                    <WordToken
+                      key={wordKey(word)}
+                      word={word}
+                      hasReading={lineHasReading}
+                      isLast={wi === segment.words.length - 1}
+                      readingClass="text-[0.4em]"
+                      refSetter={(el) => {
+                        const spans = (wordRefs.current[line] ??= []);
+                        spans[wi] = el;
+                      }}
+                      style={stylesFor(segment, voices).unsung}
+                      textShadow={look.textShadow}
+                    />
+                  ))}
+                </p>
+              )
+            );
+          })}
         </div>
-      )}
+
+        {nextSeg && (
+          <div
+            ref={nextContainerRef}
+            className={panelClass(
+              look.backdrop,
+              'max-w-full rounded-md px-3 py-1.5 sm:px-4',
+              'bg-black/25',
+            )}
+            style={{ display: 'none' }}
+          >
+            <p
+              className={lineClass(
+                nextHasReading,
+                'leading-tight',
+                'gap-x-2 gap-y-0.5',
+                horizontal,
+              )}
+              style={{ fontSize: nextFontSize, fontFamily: look.fontFamily }}
+            >
+              {nextSeg.words.map((word, wi) => (
+                <WordToken
+                  key={wordKey(word)}
+                  word={word}
+                  hasReading={nextHasReading}
+                  isLast={wi === nextSeg.words.length - 1}
+                  readingClass="text-[0.467em]"
+                  style={nextLineStyle(stylesFor(nextSeg, voices), word)}
+                  textShadow={look.textShadow}
+                />
+              ))}
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -482,7 +596,7 @@ function LyricsDisplayImpl(props: StyledLyricsProps) {
 type BackingLineProps = {
   segments: Segment[];
   look: ResolvedLyricsStyle;
-  styles: Styles;
+  voices: VoiceStyles;
   fontSize: string;
   horizontal: LyricsHorizontalPosition;
 };
@@ -493,7 +607,7 @@ const activeBacking = (segments: readonly Segment[], time: number): number =>
   );
 
 /** The backing vocal being sung, small and in italics above the lead line, lit word by word. */
-function BackingLine({ segments, look, styles, fontSize, horizontal }: BackingLineProps) {
+function BackingLine({ segments, look, voices, fontSize, horizontal }: BackingLineProps) {
   const { isPlaying, paused } = usePlaybackTransportState();
   const { subscribe, getCurrentTime } = usePlaybackTransportActions();
   const animate = isPlaying && !paused;
@@ -513,7 +627,10 @@ function BackingLine({ segments, look, styles, fontSize, horizontal }: BackingLi
       }
       const segment = next < 0 ? undefined : segments[next];
       if (segment) {
-        updateWordSpans(styles, wordRefs.current, segment.words, { time, isActive: true });
+        updateWordSpans(stylesFor(segment, voices), wordRefs.current, segment.words, {
+          time,
+          isActive: true,
+        });
       }
     };
     apply(getCurrentTime());
@@ -535,18 +652,18 @@ function BackingLine({ segments, look, styles, fontSize, horizontal }: BackingLi
       cancelAnimationFrame(raf);
       unsubscribe();
     };
-  }, [segments, styles, subscribe, getCurrentTime, animate]);
+  }, [segments, voices, subscribe, getCurrentTime, animate]);
 
   // Light the words of a newly shown line right away, before the next frame.
   useLayoutEffect(() => {
     const segment = index < 0 ? undefined : segments[index];
     if (segment) {
-      updateWordSpans(styles, wordRefs.current, segment.words, {
+      updateWordSpans(stylesFor(segment, voices), wordRefs.current, segment.words, {
         time: getCurrentTime(),
         isActive: true,
       });
     }
-  }, [index, segments, styles, getCurrentTime]);
+  }, [index, segments, voices, getCurrentTime]);
 
   const segment = index < 0 ? undefined : segments[index];
   if (segment === undefined || segment.words.length === 0) {
@@ -580,7 +697,7 @@ function BackingLine({ segments, look, styles, fontSize, horizontal }: BackingLi
             refSetter={(el) => {
               wordRefs.current[wi] = el;
             }}
-            style={styles.unsung}
+            style={stylesFor(segment, voices).unsung}
             textShadow={look.textShadow}
           />
         ))}
@@ -593,6 +710,10 @@ function LyricsDisplayStyled(props: LyricsDisplayProps) {
   const look = resolveLyricsStyle(props.lyricsStyle);
   const styles = buildStyles(look.sungRgb, look.unsungRgb);
   const duetStyles = buildStyles(DUET_SUNG_RGB, DUET_UNSUNG_RGB);
+  const bothStyles = buildStyles(
+    mixRgb(look.sungRgb, DUET_SUNG_RGB),
+    mixRgb(look.unsungRgb, DUET_UNSUNG_RGB),
+  );
   const { main, backing } = useMemo(() => splitVoices(props.segments), [props.segments]);
   return (
     <LyricsDisplayImpl
@@ -602,6 +723,7 @@ function LyricsDisplayStyled(props: LyricsDisplayProps) {
       look={look}
       styles={styles}
       duetStyles={duetStyles}
+      bothStyles={bothStyles}
     />
   );
 }

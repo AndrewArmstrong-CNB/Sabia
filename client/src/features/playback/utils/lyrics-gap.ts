@@ -81,3 +81,29 @@ export function secondsUntilLyrics(segments: Segment[], time: number): number | 
 
   return next.start - time;
 }
+
+const NEIGHBOURS = 3;
+
+/**
+ * The lines to show at once: the current one, plus any other line sung over it (two singers at
+ * the same time, or a duet line over a lead line). Lines that only follow one another are not
+ * grouped, so a plain sequence still shows one line at a time.
+ */
+export function concurrentLines(segments: Segment[], index: number, time: number): number[] {
+  const current = segments[index];
+  const group: number[] = [];
+  for (
+    let i = Math.max(0, index - NEIGHBOURS);
+    i <= Math.min(segments.length - 1, index + NEIGHBOURS);
+    i++
+  ) {
+    const other = segments[i];
+    const overlaps = other.start < current.end && other.end > current.start;
+    const live = time >= other.start - LYRICS_LEAD && time <= other.end + SEGMENT_LINGER;
+    if (i === index || (overlaps && live)) {
+      group.push(i);
+    }
+  }
+
+  return group;
+}
