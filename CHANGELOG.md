@@ -13,6 +13,16 @@ below.
 
 ## [Unreleased]
 
+## [0.1.12] - 2026-12-18
+
+### Changed
+
+- "Abrir tela" opens a screen that is a session of its own: its queue is controlled from the main window's session picker, and its QR code (which pairs a phone with that session) stays at the bottom right, over the idle page and over playback.
+
+### Fixed
+
+- A phone that scanned a screen's QR joined the main window's session, so the song played in the original browser instead of on the screen.
+
 ## [0.1.23] - 2026-12-17
 
 ### Changed

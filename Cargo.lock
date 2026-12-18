@@ -2154,7 +2154,7 @@ dependencies = [
 
 [[package]]
 name = "server"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "app-api",
  "app-core",
