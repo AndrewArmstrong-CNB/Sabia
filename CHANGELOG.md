@@ -13,9 +13,17 @@ below.
 
 ## [Unreleased]
 
+## [0.1.25] - 2026-12-18
+
 ### Changed
 
-- The Studio's whole project is saved and sent as a `.sabia` file (the same container as a `.nge` export, version 2). The server reads both extensions and stores an upload under the extension that matches what it holds.
+- Sabiá Studio saves and sends the whole project as a `.sabia` file (the same container as a `.nge` export, version 2). A server older than 0.1.16 does not index `.sabia` files and needs updating.
+
+## [0.1.16] - 2026-12-18
+
+### Changed
+
+- The server reads the Studio's whole project as a `.sabia` file as well as `.nge` exports, stores an upload under the extension that matches what it holds, and shows no badge on a `.sabia` (only a `.nge` export has the NGE one).
 
 ### Fixed
 
