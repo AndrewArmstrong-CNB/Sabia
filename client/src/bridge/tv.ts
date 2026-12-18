@@ -33,3 +33,15 @@ export const onTvSessionsChanged = async (
       callback(parsed.data);
     }
   });
+
+/** Registers (or keeps alive) a TV session of this browser, such as a screen window. */
+export const sendTvHeartbeat = async (id: string, name: string): Promise<void> => {
+  const response = await fetch('/api/tv/heartbeat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, name, nowPlaying: null }),
+  });
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+};

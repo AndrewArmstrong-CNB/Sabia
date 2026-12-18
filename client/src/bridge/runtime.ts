@@ -12,6 +12,17 @@ type InvokeArgs = Record<string, unknown> | undefined;
 const TV_STORAGE_KEY = 'sabia.tv';
 const TV_HEADER = 'X-Sabia-Tv';
 
+const isScreenWindow = (): boolean => {
+  try {
+    return window.sessionStorage.getItem('sabia.screen') === '1';
+  } catch {
+    return false;
+  }
+};
+
+/** A screen window keeps its TV session to itself, so the operator's own window is not moved onto it. */
+const tvStorage = (): Storage => (isScreenWindow() ? window.sessionStorage : window.localStorage);
+
 /** What this browser publishes as a playback surface of its own; never on behalf of a TV. */
 const OWN_SURFACE_COMMANDS = new Set([
   'set_playback_status',
@@ -21,10 +32,14 @@ const OWN_SURFACE_COMMANDS = new Set([
   'save_playback_session',
 ]);
 
+/** Names the TV session this page acts on, for requests that are not commands. */
+export const tvHeaders = (): Record<string, string> =>
+  activeTv === null ? {} : { [TV_HEADER]: activeTv };
+
 /** Apple TV session this page acts on; `null` is this computer's own playback. */
 let activeTv: string | null = (() => {
   try {
-    return window.localStorage.getItem(TV_STORAGE_KEY);
+    return tvStorage().getItem(TV_STORAGE_KEY);
   } catch {
     return null;
   }
@@ -47,9 +62,9 @@ export const setActiveTv = (id: string | null): void => {
   activeTv = id;
   try {
     if (id === null) {
-      window.localStorage.removeItem(TV_STORAGE_KEY);
+      tvStorage().removeItem(TV_STORAGE_KEY);
     } else {
-      window.localStorage.setItem(TV_STORAGE_KEY, id);
+      tvStorage().setItem(TV_STORAGE_KEY, id);
     }
   } catch {
     // Storage is only a convenience; the choice still applies to this page.
@@ -69,7 +84,8 @@ const apiCall = async (name: string, args: InvokeArgs): Promise<unknown> => {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...(activeTv === null || OWN_SURFACE_COMMANDS.has(name) ? {} : { [TV_HEADER]: activeTv }),
+      // A screen window is the surface of its own session, so what it publishes belongs to that session.
+      ...(OWN_SURFACE_COMMANDS.has(name) && !isScreenWindow() ? {} : tvHeaders()),
     },
     body: JSON.stringify(args ?? {}),
   });

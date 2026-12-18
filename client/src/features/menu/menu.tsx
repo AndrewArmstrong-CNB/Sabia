@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
 
 import { EditMetadataDialog } from '@/features/library/components/edit-metadata-dialog';
@@ -13,7 +12,6 @@ import { PlaylistsDialog } from '@/features/playlists/playlists-dialog';
 import { CreateProfileDialog } from '@/features/profiles/components/create';
 import { LeaderboardsDialog } from '@/features/profiles/components/leaderboards';
 import { SelectProfileDialog } from '@/features/profiles/components/select';
-import { watchScreenWindow } from '@/features/screen/screen-mode';
 import { FlaggedSongsDialog } from '@/features/song-flags/flagged-songs-dialog';
 import { DeleteSongDialog, FlagSongDialog } from '@/features/song-flags/song-flag-dialogs';
 import { SongRequestsDialog } from '@/features/song-requests/song-requests-dialog';
@@ -40,8 +38,6 @@ export const MenuLayout = () => {
   const { mode } = useDialog();
   const location = useLocation();
   const activeTv = useActiveTv();
-  const [screenOpen, setScreenOpen] = useState(false);
-  useEffect(() => watchScreenWindow(setScreenOpen), []);
 
   const isContentPage = location.pathname !== '/';
   const overlayOpen = isContentPage || mode !== null;
@@ -64,7 +60,7 @@ export const MenuLayout = () => {
       <ClearCacheDialog />
       <SourceDialogs mode={mode} />
       {/* While a TV is selected this browser only controls it, so it must not also start the queue. */}
-      {activeTv === null && !screenOpen && <QueuePlaybackListener />}
+      {activeTv === null && <QueuePlaybackListener />}
       <SidebarInset>
         <Outlet />
       </SidebarInset>

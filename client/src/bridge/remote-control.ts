@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { invoke } from './runtime';
+import { invoke, tvHeaders } from './runtime';
 
 const remoteInfoSchema = z.object({
   url: z.string().nullable(),
@@ -20,7 +20,7 @@ export const loadInterfaceLanguage = async (): Promise<string | null> =>
 
 /** Describes the LAN queue link served by the server this page is talking to. */
 export const loadRemoteInfo = async (): Promise<RemoteInfo> => {
-  const response = await fetch('/api/remote');
+  const response = await fetch('/api/remote', { headers: tvHeaders() });
   if (!response.ok) {
     throw new Error(`HTTP ${response.status}`);
   }

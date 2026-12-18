@@ -1,18 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
 import { MaximizeIcon } from 'lucide-react';
 import { useEffect } from 'react';
 
-import { loadRemoteInfo } from '@/bridge/remote-control';
 import { AlbumArt } from '@/features/library/components/song/album-art';
-import { usePlaybackQueueQuery } from '@/features/playback-queue/use-playback-queue';
 import { QueuePlaybackListener } from '@/features/playback-queue/components/queue-playback-listener';
+import { usePlaybackQueueQuery } from '@/features/playback-queue/use-playback-queue';
 import { t, useTranslation } from '@/i18n';
 import { Button } from '@/shared/components/ui/button';
 
-import { enterScreenMode } from './screen-mode';
-
 const LISTED = 5;
-const REMOTE_INFO_REFRESH_MS = 5 * 60 * 1000;
 
 const toggleFullscreen = () => {
   if (document.fullscreenElement === null) {
@@ -22,8 +17,6 @@ const toggleFullscreen = () => {
   }
 };
 
-const qrDataUrl = (svg: string): string => `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-
 /**
  * What the TV shows between songs: how to join from a phone and what plays next.
  * Playback itself takes over the whole window and returns here when it ends.
@@ -31,15 +24,8 @@ const qrDataUrl = (svg: string): string => `data:image/svg+xml;utf8,${encodeURIC
 export const ScreenPage = () => {
   useTranslation();
   const { data: queue = [] } = usePlaybackQueueQuery();
-  const { data: remote } = useQuery({
-    queryKey: ['remote-control'],
-    queryFn: loadRemoteInfo,
-    retry: false,
-    refetchInterval: REMOTE_INFO_REFRESH_MS,
-  });
 
   useEffect(() => {
-    enterScreenMode();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'f' || event.key === 'F') {
         toggleFullscreen();
@@ -69,24 +55,8 @@ export const ScreenPage = () => {
         </Button>
       </header>
 
-      <main className="grid flex-1 grid-cols-2 items-center gap-16 px-16 pb-16">
-        <section className="flex flex-col items-center gap-8">
-          {remote?.url === null || remote === undefined ? null : (
-            <>
-              <div className="rounded-3xl bg-white p-6 shadow-2xl">
-                <img
-                  src={qrDataUrl(remote.qrSvg ?? '')}
-                  alt={t('remote.control.title')}
-                  className="size-72"
-                />
-              </div>
-              <p className="text-3xl font-medium text-white/80">{t('screen.scan')}</p>
-              <p className="font-mono text-lg text-white/40">{remote.url}</p>
-            </>
-          )}
-        </section>
-
-        <section className="flex min-w-0 flex-col gap-6">
+      <main className="flex flex-1 items-center px-16 pb-16">
+        <section className="flex min-w-0 max-w-3xl flex-col gap-6">
           <h2 className="text-3xl font-semibold text-white/80">{t('screen.upNext')}</h2>
           {upNext.length === 0 ? (
             <p className="text-2xl text-white/40">{t('screen.empty')}</p>
