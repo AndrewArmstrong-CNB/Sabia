@@ -63,3 +63,21 @@ export function computeLyricGapCaption(
 
   return t('playback.lyrics.nextIn', { seconds: Math.ceil(timeUntil) });
 }
+
+/**
+ * Seconds until the lyrics resume when the song is in a long instrumental stretch (the intro
+ * included), else null. Lines may overlap, so the last end of any earlier line counts.
+ */
+export function secondsUntilLyrics(segments: Segment[], time: number): number | null {
+  const next = segments.find((segment) => segment.start - LYRICS_LEAD > time);
+  if (next === undefined) {
+    return null;
+  }
+  const before = segments.filter((segment) => segment.start <= time);
+  const lastEnd = before.reduce((latest, segment) => Math.max(latest, segment.end), 0);
+  if (time < lastEnd + SEGMENT_LINGER || next.start - lastEnd < GAP_THRESHOLD_SEC) {
+    return null;
+  }
+
+  return next.start - time;
+}

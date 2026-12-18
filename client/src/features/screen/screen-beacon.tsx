@@ -4,13 +4,12 @@ import { useEffect } from 'react';
 import { getActiveTv, sendTvHeartbeat, setActiveTv } from '@/bridge/tv';
 
 import { enterScreenMode, isScreenMode, screenSessionId, screenSessionName } from './screen-mode';
-import { ScreenQr } from './screen-qr';
 
 const BEAT_MS = 10_000;
 
 /**
  * Lives for the whole life of a screen window, across the idle page and playback: keeps its
- * TV session registered, makes the window act on it, and always shows the session's QR code.
+ * TV session registered and makes the window act on it.
  */
 export const ScreenBeacon = () => {
   const queryClient = useQueryClient();
@@ -39,5 +38,5 @@ export const ScreenBeacon = () => {
     return () => window.clearInterval(timer);
   }, [screen, queryClient]);
 
-  return screen ? <ScreenQr /> : null;
+  return null;
 };

@@ -47,7 +47,7 @@ import {
 } from '@/features/playback/providers';
 import { usePlaybackStartupState } from '@/features/playback/providers/playback-startup-context';
 import { findCurrentSegment } from '@/features/playback/utils/lyrics-gap';
-import { ScreenHud } from '@/features/screen/screen-hud';
+import { DEFAULT_GAP_COUNTDOWN_SEC, ScreenHud } from '@/features/screen/screen-hud';
 import { isScreenMode } from '@/features/screen/screen-mode';
 import { t } from '@/i18n';
 import type { AppConfig } from '@/types/AppConfig';
@@ -257,7 +257,11 @@ function PlaybackLayout({
     <div className="fixed inset-0 overflow-hidden bg-black" style={{ contain: 'strict' }}>
       <Background />
       {screen ? (
-        <ScreenHud title={song.title} artist={song.artist} />
+        <ScreenHud
+          title={song.title}
+          artist={song.artist}
+          gapCountdownSec={config?.gap_countdown_sec ?? DEFAULT_GAP_COUNTDOWN_SEC}
+        />
       ) : (
         <PlaybackHud
           title={song.title}

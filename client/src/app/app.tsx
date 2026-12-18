@@ -6,10 +6,11 @@ import { BrowserRouter, Routes, Route } from 'react-router';
 
 import { loadInterfaceLanguage } from '@/bridge/remote-control';
 import { LibraryPage } from '@/features/library/library-page';
-import { ScreenBeacon } from '@/features/screen/screen-beacon';
 import { MenuLayout } from '@/features/menu/menu';
 import { MenuFocusProvider } from '@/features/menu/providers/menu-focus-context';
 import { RemoteQueuePage } from '@/features/remote/remote-queue';
+import { ScreenBeacon } from '@/features/screen/screen-beacon';
+import { ScreenQr } from '@/features/screen/screen-qr';
 import { syncLanguagePreference, useTranslation } from '@/i18n';
 import { Toaster } from '@/shared/components/ui/sonner';
 import { TooltipProvider } from '@/shared/components/ui/tooltip';
@@ -41,6 +42,7 @@ const InnerWrapper = () => (
     <MenuFocusProvider>
       <ScreenBeacon />
       <BrowserRouter>
+        <ScreenQr />
         <Suspense fallback={null}>
           <Routes>
             <Route path="/" element={<MenuLayout />}>

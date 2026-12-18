@@ -1,9 +1,10 @@
-import { MaximizeIcon } from 'lucide-react';
-import { useEffect } from 'react';
+import { MaximizeIcon, Volume2Icon } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 import { AlbumArt } from '@/features/library/components/song/album-art';
 import { QueuePlaybackListener } from '@/features/playback-queue/components/queue-playback-listener';
 import { usePlaybackQueueQuery } from '@/features/playback-queue/use-playback-queue';
+import { AudioOutputField } from '@/features/settings/components/audio-output-field';
 import { t, useTranslation } from '@/i18n';
 import { Button } from '@/shared/components/ui/button';
 
@@ -24,6 +25,7 @@ const toggleFullscreen = () => {
 export const ScreenPage = () => {
   useTranslation();
   const { data: queue = [] } = usePlaybackQueueQuery();
+  const [soundOpen, setSoundOpen] = useState(false);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -43,17 +45,35 @@ export const ScreenPage = () => {
       <QueuePlaybackListener />
       <header className="flex items-center justify-between px-16 pt-12">
         <h1 className="text-5xl font-semibold tracking-tight">Sabiá</h1>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="text-white/40 hover:text-white"
-          onClick={toggleFullscreen}
-        >
-          <MaximizeIcon />
-          {t('screen.fullscreen')}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="text-white/40 hover:text-white"
+            onClick={() => setSoundOpen((open) => !open)}
+          >
+            <Volume2Icon />
+            {t('screen.sound')}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="text-white/40 hover:text-white"
+            onClick={toggleFullscreen}
+          >
+            <MaximizeIcon />
+            {t('screen.fullscreen')}
+          </Button>
+        </div>
       </header>
+
+      {soundOpen && (
+        <div className="dark absolute top-28 right-16 z-10 w-80 rounded-xl bg-zinc-900 p-4 text-white shadow-2xl">
+          <AudioOutputField />
+        </div>
+      )}
 
       <main className="flex flex-1 items-center px-16 pb-16">
         <section className="flex min-w-0 max-w-3xl flex-col gap-6">

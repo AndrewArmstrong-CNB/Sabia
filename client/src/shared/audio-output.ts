@@ -1,10 +1,21 @@
 /**
  * Which sound output this browser plays through (a TV over HDMI, a mixer, ...).
- * It is kept per browser, because the choice belongs to the computer that is playing.
+ * It is kept per browser, because the choice belongs to the computer that is playing. A screen
+ * window keeps its own, so several screens on one computer can each play through another output.
  */
 
 const STORAGE_KEY = 'sabia.audio-output';
 const CHANGED = 'sabia:audio-output';
+
+const storage = (): Storage => {
+  try {
+    return window.sessionStorage.getItem('sabia.screen') === '1'
+      ? window.sessionStorage
+      : window.localStorage;
+  } catch {
+    return window.localStorage;
+  }
+};
 
 export type AudioOutput = { id: string; label: string };
 
@@ -22,7 +33,7 @@ export const outputSelectionSupported = (): boolean =>
 
 export const getSavedOutput = (): string => {
   try {
-    return window.localStorage.getItem(STORAGE_KEY) ?? '';
+    return storage().getItem(STORAGE_KEY) ?? '';
   } catch {
     return '';
   }
@@ -32,9 +43,9 @@ export const getSavedOutput = (): string => {
 export const saveOutput = (id: string): void => {
   try {
     if (id === '') {
-      window.localStorage.removeItem(STORAGE_KEY);
+      storage().removeItem(STORAGE_KEY);
     } else {
-      window.localStorage.setItem(STORAGE_KEY, id);
+      storage().setItem(STORAGE_KEY, id);
     }
   } catch {
     // The choice still applies to the sound that is playing now.
@@ -54,7 +65,10 @@ export const listOutputs = async (): Promise<AudioOutput[]> => {
   const devices = await available.enumerateDevices();
 
   return devices
-    .filter((device) => device.kind === 'audiooutput' && device.deviceId !== 'default' && device.deviceId !== '')
+    .filter(
+      (device) =>
+        device.kind === 'audiooutput' && device.deviceId !== 'default' && device.deviceId !== '',
+    )
     .map((device, index) => ({
       id: device.deviceId,
       label: device.label === '' ? `Saída ${index + 1}` : device.label,

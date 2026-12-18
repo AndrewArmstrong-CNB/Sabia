@@ -24,7 +24,7 @@ alacarte_url: string | null, alacarte_token: string | null, last_theme: number |
 /**
  * Seconds of countdown before a queued song starts; `None` uses the default.
  */
-queue_countdown_sec: number | null, fullscreen: boolean | null, playback_mode: string | null, dark_mode: boolean | null, mic_active: boolean | null, 
+queue_countdown_sec: number | null, gap_countdown_sec: number | null, fullscreen: boolean | null, playback_mode: string | null, dark_mode: boolean | null, mic_active: boolean | null, 
 /**
  * The microphone is switched off for good: nothing listens, whatever the player asks.
  */

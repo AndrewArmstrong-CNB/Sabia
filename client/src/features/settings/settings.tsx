@@ -6,6 +6,7 @@ import { openUrl } from '@/bridge/opener';
 import { AccountSettings } from '@/features/auth/account-settings';
 import { clampPlaybackScale, DEFAULT_PLAYBACK_SCALE } from '@/features/playback/lib/display-scale';
 import { normalizeLyricsStyle } from '@/features/playback/lib/lyrics-style';
+import { DEFAULT_GAP_COUNTDOWN_SEC } from '@/features/screen/screen-hud';
 import { AudioOutputField } from '@/features/settings/components/audio-output-field';
 import { BackgroundSettings } from '@/features/settings/components/background-settings';
 import {
@@ -21,6 +22,7 @@ import {
   SETTINGS_TABS,
   type SettingsTab,
 } from '@/features/settings/components/constants';
+import { GapCountdownField } from '@/features/settings/components/gap-countdown-field';
 import { LyricsStyleSettings } from '@/features/settings/components/lyrics-style-settings';
 import { MicrophoneSettings } from '@/features/settings/components/microphone-settings';
 import { PlaybackPreview } from '@/features/settings/components/playback-preview';
@@ -124,6 +126,9 @@ export const SettingsPage = () => {
   const [masterVolumeInput, setMasterVolume] = useState<number | null>(null);
   const masterVolume = masterVolumeInput ?? playback.masterVolume;
   const [queueCountdown, setQueueCountdown] = useQueueCountdown(playback.queueCountdown);
+  const [gapCountdown, setGapCountdown] = useQueueCountdown(
+    config?.gap_countdown_sec ?? DEFAULT_GAP_COUNTDOWN_SEC,
+  );
   const [lyricsVerticalInput, setLyricsVertical] = useState<string | null>(null);
   const lyricsVertical = pendingValue(lyricsVerticalInput, playback.lyricsVertical);
   const [lyricsHorizontalInput, setLyricsHorizontal] = useState<string | null>(null);
@@ -174,6 +179,11 @@ export const SettingsPage = () => {
   const updateQueueCountdown = (seconds: number) => {
     setQueueCountdown(seconds);
     mutate({ queue_countdown_sec: seconds });
+  };
+
+  const updateGapCountdown = (seconds: number) => {
+    setGapCountdown(seconds);
+    mutate({ gap_countdown_sec: seconds });
   };
 
   const updateLanguage = (language: string) => {
@@ -393,6 +403,8 @@ export const SettingsPage = () => {
                   onChange={updateQueueCountdown}
                   focusClassName={getFocusClassName(NAV.playback.queueCountdown)}
                 />
+
+                <GapCountdownField value={gapCountdown} onChange={updateGapCountdown} />
 
                 <Field>
                   <Label htmlFor="lyrics-vertical-position-1">

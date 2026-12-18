@@ -143,6 +143,7 @@ export const appConfigSchema: z.ZodType<AppConfig> = z.object({
   guide_volume: nullableNumber,
   master_volume: nullableNumber,
   queue_countdown_sec: nullableNumber,
+  gap_countdown_sec: nullableNumber,
   fullscreen: nullableBoolean,
   playback_mode: nullableString,
   dark_mode: nullableBoolean,

@@ -17,6 +17,7 @@ import {
   usePlaybackTransportState,
 } from '@/features/playback/providers';
 import { useProfiles } from '@/features/profiles/queries/use-profiles';
+import { isScreenMode } from '@/features/screen/screen-mode';
 import { t } from '@/i18n';
 import { useLatestRef } from '@/shared/hooks/use-latest-ref';
 import { defaultPlayerColor, type PlayerColor } from '@/shared/player-colors';
@@ -98,6 +99,9 @@ export function usePlaybackResult(
   const scoreRef = useLatestRef(rawScore);
   const masterVolumeRef = useLatestRef(masterVolume);
   const finishHandledRef = useRef(false);
+  const entriesRef = useLatestRef(entries);
+  const playNextRef = useLatestRef(playNext);
+  const playersRef = useLatestRef(players);
 
   useEffect(() => {
     if (!finishReady(isFinished, skipOutroPending, profilesLoading, finishHandledRef.current)) {
@@ -138,16 +142,28 @@ export function usePlaybackResult(
           }),
         );
       }
+      // A screen has nobody at the keyboard: it goes on to the next song by itself, or back to the idle page.
+      if (isScreenMode()) {
+        if (entriesRef.current.length > 0) {
+          playNextRef.current([...playersRef.current]);
+        } else {
+          handleExit();
+        }
+        return;
+      }
       setResults(finalResults.toSorted((left, right) => right.score - left.score));
       setShowResult(true);
     })();
   }, [
     clearSkipOutroPending,
+    entriesRef,
     fileHash,
     handleExit,
     isFinished,
     micPlayersRef,
     multiplayer,
+    playersRef,
+    playNextRef,
     profileData?.active,
     profilesLoading,
     queryClient,

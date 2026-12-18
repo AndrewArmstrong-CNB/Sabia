@@ -230,6 +230,9 @@ pub struct AppConfig {
     /// Seconds of countdown before a queued song starts; `None` uses the default.
     #[serde(default)]
     pub queue_countdown_sec: Option<u8>,
+    /// Seconds before the lyrics resume at which a screen turns its wait message into a countdown; `None` uses the default, 0 turns it off.
+    #[serde(default)]
+    pub gap_countdown_sec: Option<u8>,
     pub fullscreen: Option<bool>,
     pub playback_mode: Option<String>,
     pub dark_mode: Option<bool>,
@@ -321,6 +324,7 @@ impl Default for AppConfig {
             guide_volume: None,
             master_volume: None,
             queue_countdown_sec: None,
+            gap_countdown_sec: None,
             fullscreen: None,
             playback_mode: None,
             dark_mode: None,
