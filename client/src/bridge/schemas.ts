@@ -131,6 +131,9 @@ export type RemoteMicrophone = z.infer<typeof remoteMicrophoneSchema>;
 
 export const appConfigSchema: z.ZodType<AppConfig> = z.object({
   data_path: nullableString,
+  export_dir: nullableString,
+  alacarte_url: nullableString,
+  alacarte_token: nullableString,
   cache_paths: cachePathsSchema.nullable(),
   last_folder: nullableString,
   library_source: librarySourceSchema.nullable(),

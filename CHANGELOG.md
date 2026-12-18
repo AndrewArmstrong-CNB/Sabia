@@ -13,6 +13,12 @@ below.
 
 ## [Unreleased]
 
+## [0.1.13] - 2026-12-18
+
+### Fixed
+
+- The server image failed to build in 0.1.12 because the settings schema in the client was missing `export_dir`, `alacarte_url` and `alacarte_token`.
+
 ## [0.1.12] - 2026-12-18
 
 ### Changed
