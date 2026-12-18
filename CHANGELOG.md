@@ -13,6 +13,8 @@ below.
 
 ## [Unreleased]
 
+## [0.1.19] - 2026-12-18
+
 ### Fixed
 
 - Lyrics: a bracketed piece of a duet line, such as "(shallow)" in "In the (shallow)", was shown in the lead singer's color. It now takes the color of the line it belongs to.
