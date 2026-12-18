@@ -13,6 +13,8 @@ below.
 
 ## [Unreleased]
 
+## [0.1.23] - 2026-12-18
+
 ### Added
 
 - Screen: a "Score the singing" option in the screen's Sound panel. Turned off, the session shows no stars or points, does not listen to the singers and saves no scores.
