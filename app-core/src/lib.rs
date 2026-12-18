@@ -125,7 +125,7 @@ pub fn startup() -> Result<(), String> {
 
     if AppConfig::load().auto_analyze() {
         let _ = enqueue(SongTarget::Filter {
-            filters: LibraryMenuFilters::default(),
+            filters: Box::default(),
         });
     }
 

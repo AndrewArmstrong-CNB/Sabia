@@ -27,6 +27,7 @@ pub struct LibraryMenuItems {
     pub artists: Vec<LibraryMenuItem>,
     pub albums: Vec<LibraryMenuItem>,
     pub genres: Vec<LibraryMenuItem>,
+    pub languages: Vec<LibraryMenuItem>,
     pub playlists: Vec<LibraryMenuItem>,
     pub folders: Vec<LibraryMenuItem>,
 }

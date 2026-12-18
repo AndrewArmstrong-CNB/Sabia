@@ -1057,7 +1057,7 @@ fn save_config_cmd(payload: Value) -> CmdResult {
     config.save();
     if config.auto_analyze() && !was_auto_analyze {
         let _ = app_core::enqueue(SongTarget::Filter {
-            filters: app_core::LibraryMenuFilters::default(),
+            filters: Box::default(),
         });
     }
     serde_json::to_value(config).map_err(serde_err)

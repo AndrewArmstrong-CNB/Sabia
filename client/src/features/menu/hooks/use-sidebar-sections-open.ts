@@ -8,6 +8,7 @@ const INITIAL_SECTIONS_OPEN: Record<LibraryMenuSection, boolean> = {
   artists: false,
   albums: false,
   genres: false,
+  languages: false,
   playlists: false,
   folders: false,
 };

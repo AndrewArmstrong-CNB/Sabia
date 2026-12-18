@@ -15,13 +15,14 @@ const DEFAULT_REFETCH_INTERVAL = 2500;
 
 type RawLibraryFilter = Pick<
   ReturnType<typeof useLibraryFilter>,
-  'artist' | 'album' | 'genre' | 'playlist' | 'folder' | 'query'
+  'artist' | 'album' | 'genre' | 'language' | 'playlist' | 'folder' | 'query'
 >;
 
 const buildLibraryMenuFilters = (filter: RawLibraryFilter): LibraryMenuFilters => ({
   artist: filter.artist ?? null,
   album: filter.album ?? null,
   genre: filter.genre ?? null,
+  language: filter.language ?? null,
   playlist: filter.playlist ?? null,
   folder: filter.folder,
   query: filter.query ?? null,
@@ -61,11 +62,11 @@ export const useSongs = () => {
   const { data: config } = useConfig();
   const { search } = useSearch();
   const filter = useLibraryFilter();
-  const { artist, album, genre, playlist, folder, query } = filter;
+  const { artist, album, genre, language, playlist, folder, query } = filter;
   const sort = config?.song_list_sort ?? [];
 
   return useInfiniteQuery({
-    queryKey: [...SONGS, search, artist, album, genre, playlist, folder, query, sort],
+    queryKey: [...SONGS, search, artist, album, genre, language, playlist, folder, query, sort],
     queryFn: ({ pageParam = 0 }: { pageParam?: number }) => {
       const params: LoadSongsParams = {
         search: search || null,

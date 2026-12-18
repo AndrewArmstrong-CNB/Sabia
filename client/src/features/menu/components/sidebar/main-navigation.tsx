@@ -4,6 +4,7 @@ import {
   Flame,
   FileQuestionMark,
   FolderIcon,
+  LanguagesIcon,
   ListMusicIcon,
   TagIcon,
   UserIcon,
@@ -20,6 +21,7 @@ import {
   type LibraryMenuSection,
 } from '@/features/library/lib/library-menu-filter';
 import { useLibraryMenuItems } from '@/features/library/queries/use-library-menu-items';
+import { getLanguageName } from '@/features/lyrics/lib/languages';
 import { useLibraryFilter } from '@/features/menu/hooks/use-library-filter';
 import { useSidebarArtistsExpanded } from '@/features/menu/hooks/use-sidebar-artists-expanded';
 import { useSidebarFoldersExpanded } from '@/features/menu/hooks/use-sidebar-folders-expanded';
@@ -72,6 +74,7 @@ const NAV_SECTIONS: NavSectionConfig[] = [
   },
   { section: 'artists', label: 'menu.sidebar.mainNavigation.artists', icon: UserIcon },
   { section: 'genres', label: 'menu.sidebar.mainNavigation.genres', icon: TagIcon },
+  { section: 'languages', label: 'menu.sidebar.mainNavigation.languages', icon: LanguagesIcon },
   { section: 'playlists', label: 'menu.sidebar.mainNavigation.playlists', icon: ListMusicIcon },
   { section: 'folders', label: 'menu.sidebar.mainNavigation.folders', icon: FolderIcon },
 ];
@@ -87,7 +90,15 @@ const MENU_ITEM_LABEL_KEYS: Partial<Record<string, TranslationKey>> = {
 };
 
 // Artists, albums, folders, and playlists carry their own data label from the backend.
-const menuItemLabel = (item: LibraryMenuItem): string => {
+const languageItemLabel = (item: LibraryMenuItem): string =>
+  item.value === 'unknown_language'
+    ? t('menu.sidebar.mainNavigation.unknownLanguage')
+    : getLanguageName(item.value);
+
+const menuItemLabel = (section: LibraryMenuSection, item: LibraryMenuItem): string => {
+  if (section === 'languages') {
+    return languageItemLabel(item);
+  }
   const key = MENU_ITEM_LABEL_KEYS[item.value];
   return key === undefined ? item.label : t(key);
 };
@@ -178,7 +189,7 @@ function LibraryNavSubItem({
       className={cn(treeNode && 'flex items-center gap-0.5')}
       style={depth > 0 ? { paddingInlineStart: `${depth * 0.75}rem` } : undefined}
     >
-      {treeNode && <TreeToggle node={treeNode} label={menuItemLabel(item)} />}
+      {treeNode && <TreeToggle node={treeNode} label={menuItemLabel(section, item)} />}
       <SidebarMenuButton
         data-sidebar-nav-index={itemIndex}
         isActive={isLibraryMenuItemActive(section, item, filter)}
@@ -189,7 +200,7 @@ function LibraryNavSubItem({
         )}
         onClick={() => onSelectItem(section, item)}
       >
-        {menuItemLabel(item)}
+        {menuItemLabel(section, item)}
         <MenuItemCounts item={item} />
       </SidebarMenuButton>
     </SidebarMenuSubItem>

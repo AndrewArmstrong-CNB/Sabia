@@ -12,6 +12,7 @@ export const useLibraryFilter = () => {
     artist: filter.artist,
     album: filter.album,
     genre: filter.genre,
+    language: filter.language,
     playlist: filter.playlist,
     folder: filter.folder,
     query: filter.query,

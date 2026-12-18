@@ -13,6 +13,12 @@ below.
 
 ## [Unreleased]
 
+## [0.1.29] - 2026-12-18
+
+### Added
+
+- Library: a new "Languages" section in the sidebar filters songs by language, with how many songs each one has. Songs without a known language are grouped under "Unknown language".
+
 ## [0.1.28] - 2026-12-18
 
 ### Added

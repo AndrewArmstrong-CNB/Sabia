@@ -10,13 +10,14 @@ import type { LibraryMenuFilters } from '@/types/LibraryMenuFilters';
 
 export const useRefreshMetadata = () => {
   const queryClient = useQueryClient();
-  const { artist, album, genre, playlist, folder, query } = useLibraryFilter();
+  const { artist, album, genre, language, playlist, folder, query } = useLibraryFilter();
   const { search } = useSearch();
 
   const currentFilters = (): LibraryMenuFilters => ({
     artist,
     album,
     genre,
+    language,
     playlist,
     folder,
     query,

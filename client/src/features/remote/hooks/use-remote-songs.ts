@@ -15,6 +15,7 @@ const buildFilters = (filter: RemoteSongFilter): LibraryMenuFilters => ({
   artist: filter.artist ?? null,
   album: null,
   genre: filter.genre ?? null,
+  language: null,
   playlist: filter.playlist ?? null,
   query: null,
   // Only analyzed songs can be queued, so don't offer the rest.

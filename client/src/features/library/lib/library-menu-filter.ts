@@ -7,6 +7,7 @@ export type LibraryMenuSection =
   | 'artists'
   | 'albums'
   | 'genres'
+  | 'languages'
   | 'playlists'
   | 'folders';
 
@@ -14,6 +15,7 @@ export const EMPTY_LIBRARY_FILTER: LibraryMenuFilters = {
   artist: null,
   album: null,
   genre: null,
+  language: null,
   playlist: null,
   query: null,
   status: null,
@@ -33,28 +35,29 @@ const NO_METADATA_FILTERS: Record<string, LibraryMenuFilters> = {
   unknown_album: { ...EMPTY_LIBRARY_FILTER, album: 'unknown_album' },
 };
 
+const FILTER_FIELD_BY_SECTION = {
+  artists: 'artist',
+  albums: 'album',
+  genres: 'genre',
+  languages: 'language',
+  playlists: 'playlist',
+  folders: 'folder',
+} as const satisfies Record<
+  Exclude<LibraryMenuSection, 'hot' | 'no_metadata'>,
+  keyof LibraryMenuFilters
+>;
+
 export function libraryFilterFromMenuSelection(
   section: LibraryMenuSection,
   item: LibraryMenuItem,
 ): LibraryMenuFilters {
-  switch (section) {
-    case 'hot':
-      return HOT_FILTERS[item.value] ?? EMPTY_LIBRARY_FILTER;
-    case 'no_metadata':
-      return NO_METADATA_FILTERS[item.value] ?? EMPTY_LIBRARY_FILTER;
-    case 'artists':
-      return { ...EMPTY_LIBRARY_FILTER, artist: item.value };
-    case 'albums':
-      return { ...EMPTY_LIBRARY_FILTER, album: item.value };
-    case 'genres':
-      return { ...EMPTY_LIBRARY_FILTER, genre: item.value };
-    case 'playlists':
-      return { ...EMPTY_LIBRARY_FILTER, playlist: item.value };
-    case 'folders':
-      return { ...EMPTY_LIBRARY_FILTER, folder: item.value };
+  if (section === 'hot') {
+    return HOT_FILTERS[item.value] ?? EMPTY_LIBRARY_FILTER;
   }
-  section satisfies never;
-  return EMPTY_LIBRARY_FILTER;
+  if (section === 'no_metadata') {
+    return NO_METADATA_FILTERS[item.value] ?? EMPTY_LIBRARY_FILTER;
+  }
+  return { ...EMPTY_LIBRARY_FILTER, [FILTER_FIELD_BY_SECTION[section]]: item.value };
 }
 
 export function libraryFiltersEqual(a: LibraryMenuFilters, b: LibraryMenuFilters): boolean {
@@ -62,6 +65,7 @@ export function libraryFiltersEqual(a: LibraryMenuFilters, b: LibraryMenuFilters
     a.artist === b.artist &&
     a.album === b.album &&
     a.genre === b.genre &&
+    a.language === b.language &&
     a.playlist === b.playlist &&
     a.folder === b.folder &&
     a.query === b.query

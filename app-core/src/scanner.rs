@@ -17,7 +17,7 @@ use crate::{
     cache::CacheDir,
     config::AppConfig,
     library_db,
-    library_model::{LibraryMenuFilters, LoadSongsParams, SongTarget, SongsMeta, SongsStore},
+    library_model::{LoadSongsParams, SongTarget, SongsMeta, SongsStore},
     song::try_read_transcript_meta,
     source::{ScanContext, active_source_from_config},
 };
@@ -113,7 +113,7 @@ pub fn start_scan() {
             && AppConfig::load().auto_analyze()
         {
             let _ = analyzer::enqueue(SongTarget::Filter {
-                filters: LibraryMenuFilters::default(),
+                filters: Box::default(),
             });
         }
     });

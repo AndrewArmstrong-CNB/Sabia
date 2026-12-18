@@ -36,6 +36,9 @@ pub struct LibraryMenuFilters {
     pub album: Option<String>,
     #[serde(default)]
     pub genre: Option<String>,
+    /// Language code of the songs, or `unknown_language` for songs without one.
+    #[serde(default)]
+    pub language: Option<String>,
     pub playlist: Option<String>,
     pub query: Option<String>,
     #[serde(default)]
@@ -54,7 +57,7 @@ pub struct LibraryMenuFilters {
 #[ts(export)]
 pub enum SongTarget {
     Hashes { hashes: Vec<String> },
-    Filter { filters: LibraryMenuFilters },
+    Filter { filters: Box<LibraryMenuFilters> },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]

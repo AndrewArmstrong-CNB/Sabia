@@ -23,6 +23,9 @@ use super::sql_functions::{
 type SongQuery = songs::BoxedQuery<'static, Sqlite>;
 
 const UNKNOWN_GENRE: &str = "unknown_genre";
+const UNKNOWN_LANGUAGE: &str = "unknown_language";
+/// Stored values that mean the language is not known (see `is_real_language`).
+const UNKNOWN_LANGUAGE_CODES: [&str; 2] = ["unknown", "und"];
 
 #[derive(Clone, Copy)]
 enum ExtraFilter {
@@ -174,6 +177,22 @@ fn filtered_songs(
     }
     if let Some(folder) = filters.folder.as_deref().filter(|value| !value.is_empty()) {
         query = query.filter(instr(songs::path, folder.to_string()).eq(1));
+    }
+    if let Some(language) = filters
+        .language
+        .as_deref()
+        .filter(|value| !value.is_empty())
+    {
+        if language == UNKNOWN_LANGUAGE {
+            query = query.filter(
+                songs::language
+                    .is_null()
+                    .or(songs::language.eq("".to_string()))
+                    .or(songs::language.eq_any(UNKNOWN_LANGUAGE_CODES)),
+            );
+        } else {
+            query = query.filter(songs::language.eq(language.to_string()));
+        }
     }
     if let Some(genre) = filters.genre.as_deref().filter(|value| !value.is_empty()) {
         if genre == UNKNOWN_GENRE {
@@ -560,6 +579,7 @@ pub(crate) fn query_library_menu_items() -> Result<LibraryMenuItems, SabiaError>
                 songs::artist,
                 songs::album,
                 songs::genre,
+                songs::language,
                 songs::is_analyzed,
                 songs::is_video,
                 songs::transcript_source,
@@ -570,6 +590,7 @@ pub(crate) fn query_library_menu_items() -> Result<LibraryMenuItems, SabiaError>
                 String,
                 String,
                 String,
+                Option<String>,
                 Option<String>,
                 bool,
                 bool,
@@ -597,11 +618,23 @@ pub(crate) fn query_library_menu_items() -> Result<LibraryMenuItems, SabiaError>
         let mut album_counts = HashMap::<(String, String), MenuCounts>::new();
         let mut genre_order = Vec::new();
         let mut genre_counts = HashMap::<String, MenuCounts>::new();
+        let mut language_counts = HashMap::<String, MenuCounts>::new();
         let mut folder_counts = BTreeMap::<Vec<(String, String)>, FolderEntry>::new();
 
-        for (path, artist, album, genre, analyzed, is_video, transcript_source, status) in song_rows
+        for (path, artist, album, genre, language, analyzed, is_video, transcript_source, status) in
+            song_rows
         {
             all.add(analyzed, status.as_deref());
+            let language_key = language
+                .map(|value| value.trim().to_ascii_lowercase())
+                .filter(|value| {
+                    !value.is_empty() && !UNKNOWN_LANGUAGE_CODES.contains(&value.as_str())
+                })
+                .unwrap_or_else(|| UNKNOWN_LANGUAGE.to_string());
+            language_counts
+                .entry(language_key)
+                .or_default()
+                .add(analyzed, status.as_deref());
             let genre_key = genre
                 .filter(|value| !value.is_empty())
                 .unwrap_or_else(|| UNKNOWN_GENRE.to_string());
@@ -737,6 +770,22 @@ pub(crate) fn query_library_menu_items() -> Result<LibraryMenuItems, SabiaError>
             })
             .collect();
 
+        let mut language_entries: Vec<_> = language_counts.into_iter().collect();
+        language_entries.sort_by(|(a_key, a), (b_key, b)| {
+            (a_key == UNKNOWN_LANGUAGE, b.count, a_key).cmp(&(
+                b_key == UNKNOWN_LANGUAGE,
+                a.count,
+                b_key,
+            ))
+        });
+        let languages = language_entries
+            .into_iter()
+            .map(|(key, counts)| {
+                let label = key.to_uppercase();
+                counts.item(key, label)
+            })
+            .collect();
+
         let playlist_rows = playlists::table
             .inner_join(playlist_songs::table.on(playlist_songs::playlist_id.eq(playlists::id)))
             .inner_join(songs::table.on(songs::id.eq(playlist_songs::song_id)))
@@ -784,6 +833,7 @@ pub(crate) fn query_library_menu_items() -> Result<LibraryMenuItems, SabiaError>
             artists,
             albums,
             genres,
+            languages,
             playlists,
             folders,
         })
