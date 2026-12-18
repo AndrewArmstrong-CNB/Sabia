@@ -20,7 +20,7 @@ import {
   SEGMENT_LINGER,
   WORD_HIGHLIGHT_LEAD,
 } from '@/features/playback/utils/lyrics-gap';
-import { splitVoices } from '@/features/playback/utils/lyrics-voice';
+import { splitVoices, type BackingSegment } from '@/features/playback/utils/lyrics-voice';
 import { cn } from '@/shared/utils/cn';
 import type { AppConfig } from '@/types/AppConfig';
 import type { LyricsStyle } from '@/types/LyricsStyle';
@@ -277,7 +277,7 @@ const lyricPositions = (props: LyricsDisplayProps) => ({
 
 type StyledLyricsProps = LyricsDisplayProps & {
   /** Backing vocal lines, shown on a line of their own above the lead line. */
-  backing: Segment[];
+  backing: BackingSegment[];
   look: ResolvedLyricsStyle;
   styles: Styles;
   duetStyles: Styles;
@@ -287,12 +287,13 @@ type StyledLyricsProps = LyricsDisplayProps & {
 type VoiceStyles = { styles: Styles; duetStyles: Styles; bothStyles: Styles };
 
 /** The colors of whoever sings the line: the lead, the second singer, or both together. */
-const stylesFor = (segment: Segment, voices: VoiceStyles): Styles => {
-  if (segment.voice === 'duet') {
+const stylesFor = (segment: Segment | BackingSegment, voices: VoiceStyles): Styles => {
+  const voice = 'singer' in segment ? segment.singer : segment.voice;
+  if (voice === 'duet') {
     return voices.duetStyles;
   }
 
-  return segment.voice === 'both' ? voices.bothStyles : voices.styles;
+  return voice === 'both' ? voices.bothStyles : voices.styles;
 };
 
 /** The lines shown now, as the keys React renders them with. */
@@ -594,7 +595,7 @@ function LyricsDisplayImpl(props: StyledLyricsProps) {
 }
 
 type BackingLineProps = {
-  segments: Segment[];
+  segments: BackingSegment[];
   look: ResolvedLyricsStyle;
   voices: VoiceStyles;
   fontSize: string;
