@@ -796,9 +796,11 @@ fn refresh_metadata_one(
         library_db::update_song_fields(file_hash, &song).map_err(|e| e.to_string())?;
         return Ok(true);
     }
+    let before = song.clone();
     source
         .refresh_metadata(&mut song, cache)
         .map_err(|e| e.to_string())?;
+    crate::metadata_lookup::sync_with_catalogue(&mut song, &before);
     library_db::update_song_fields(file_hash, &song).map_err(|e| e.to_string())?;
     Ok(true)
 }

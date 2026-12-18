@@ -13,6 +13,12 @@ below.
 
 ## [Unreleased]
 
+## [0.1.28] - 2026-12-18
+
+### Added
+
+- Library: "Refresh metadata" now also looks songs up in the iTunes catalogue and fills in what is missing (artist, album, genre and cover) when the match is certain. Anything already set, or edited by you, stays as it is. Songs from Sabiá Studio are left out.
+
 ## [0.1.27] - 2026-12-18
 
 ### Fixed

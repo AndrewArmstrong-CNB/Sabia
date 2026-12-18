@@ -1,11 +1,13 @@
 //! Looks a song up in the iTunes Search catalogue to suggest its album, genre,
-//! release year and cover. Suggestions only: nothing is written to the library
-//! until the user applies and saves them.
+//! release year and cover. A lookup only suggests: nothing is written until the
+//! user applies and saves it. Refreshing metadata also fills what a song lacks
+//! from a confident match (`sync_with_catalogue`).
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 use tracing::warn;
 
+use crate::cache::CacheDir;
 use crate::library_db;
 use crate::lyrics::{LyricsAvailability, lyrics_availability};
 use crate::song::Song;
@@ -160,7 +162,11 @@ pub fn lookup_metadata(file_hash: &str) -> Result<Vec<MetadataCandidate>, String
         .ok()
         .flatten()
         .ok_or("Song not found")?;
-    let who = identity(&song);
+    search(&song)
+}
+
+fn search(song: &Song) -> Result<Vec<MetadataCandidate>, String> {
+    let who = identity(song);
     if who.1.is_empty() {
         return Ok(Vec::new());
     }
@@ -187,7 +193,7 @@ pub fn lookup_metadata(file_hash: &str) -> Result<Vec<MetadataCandidate>, String
     let mut ranked: Vec<_> = parsed
         .results
         .into_iter()
-        .filter_map(|track| candidate_from(&song, &who, track))
+        .filter_map(|track| candidate_from(song, &who, track))
         .collect();
     ranked.sort_by_key(|(penalty, _)| *penalty);
     Ok(ranked
@@ -199,6 +205,10 @@ pub fn lookup_metadata(file_hash: &str) -> Result<Vec<MetadataCandidate>, String
 
 /// A cover from a lookup result as base64 JPEG, ready for the metadata edit. Only the catalogue's own image host is fetched.
 pub fn fetch_cover_jpeg(url: &str) -> Result<String, String> {
+    Ok(STANDARD.encode(download_cover(url)?))
+}
+
+fn download_cover(url: &str) -> Result<Vec<u8>, String> {
     let parsed = url
         .strip_prefix("https://")
         .ok_or("Cover address must use https")?;
@@ -222,7 +232,84 @@ pub fn fetch_cover_jpeg(url: &str) -> Result<String, String> {
     if !bytes.starts_with(&[0xff, 0xd8, 0xff]) {
         return Err("The cover is not a JPEG".to_string());
     }
-    Ok(STANDARD.encode(bytes))
+    Ok(bytes)
+}
+
+fn artist_unknown(song: &Song) -> bool {
+    song.artist.trim().is_empty() || song.artist == "Unknown Artist"
+}
+
+fn album_unknown(song: &Song) -> bool {
+    song.album.trim().is_empty() || song.album == "Unknown Album"
+}
+
+/// A refresh from the file can only empty a field; one the library already had
+/// from an earlier sync comes back, so a refresh without a connection loses nothing.
+fn restore_previous(song: &mut Song, before: &Song) {
+    let locks = song.metadata_locks;
+    if artist_unknown(song) && !artist_unknown(before) && !locks.artist {
+        song.artist = before.artist.clone();
+        if !locks.title {
+            song.title = before.title.clone();
+        }
+    }
+    if album_unknown(song) && !album_unknown(before) && !locks.album {
+        song.album = before.album.clone();
+    }
+    if song.genre.is_none() && !locks.genre {
+        song.genre = before.genre.clone();
+    }
+    if song.album_art_path.is_none() && !locks.cover {
+        song.album_art_path = before.album_art_path.clone().filter(|path| path.exists());
+    }
+}
+
+/// Fills what the song still lacks (artist, album, genre, cover) from its
+/// catalogue match, when that match is confident. Nothing set is replaced and
+/// fields edited by hand stay as they are. The title changes only together with
+/// an unknown artist, when it was just the file's "Artist - Title" name.
+pub(crate) fn sync_with_catalogue(song: &mut Song, before: &Song) {
+    restore_previous(song, before);
+    let locks = song.metadata_locks;
+    let wants_artist = artist_unknown(song) && !locks.artist;
+    let wants_album = album_unknown(song) && !locks.album;
+    let wants_genre = song.genre.is_none() && !locks.genre;
+    let wants_cover = song.album_art_path.is_none() && !locks.cover;
+    if !(wants_artist || wants_album || wants_genre || wants_cover) {
+        return;
+    }
+
+    let Ok(candidates) = search(song) else {
+        return;
+    };
+    let Some(found) = candidates.into_iter().next().filter(|c| c.confident) else {
+        return;
+    };
+
+    if wants_artist {
+        song.artist = found.artist;
+        if !locks.title {
+            song.title = found.title;
+        }
+    }
+    if wants_album && !found.album.is_empty() {
+        song.album = found.album;
+    }
+    if wants_genre {
+        song.genre = found.genre;
+    }
+    if wants_cover
+        && let Some(bytes) = found
+            .cover_url
+            .as_deref()
+            .and_then(|url| download_cover(url).ok())
+    {
+        let cover_hash = blake3::hash(&bytes).to_hex()[..32].to_string();
+        let path = CacheDir::new().cover_path(&cover_hash);
+        if path.exists() || std::fs::write(&path, &bytes).is_ok() {
+            song.album_art_path = Some(path);
+        }
+    }
 }
 
 const MAX_TERM_CHARS: usize = 100;
