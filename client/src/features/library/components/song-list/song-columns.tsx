@@ -71,6 +71,13 @@ export const SONG_COLUMNS: SongColumn[] = [
     cell: (song) => <span className="block truncate">{song.album || '—'}</span>,
   },
   {
+    id: 'genre',
+    header: 'library.columns.genre',
+    thClassName: 'song-table-genre px-2 py-2 font-medium',
+    tdClassName: 'song-table-genre px-2 py-2 text-muted-foreground',
+    cell: (song) => <span className="block truncate">{song.genre ?? '—'}</span>,
+  },
+  {
     id: 'duration',
     header: 'library.columns.duration',
     sortColumn: 'duration',

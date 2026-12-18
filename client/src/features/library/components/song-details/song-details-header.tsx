@@ -45,6 +45,9 @@ export const SongDetailsHeader = ({ song, bestScore, onClose }: SongDetailsHeade
         <p className="mt-0.5 truncate text-xs text-muted-foreground">
           {song.album || t('library.songDetails.unknownAlbum')}
         </p>
+        {song.genre === null || song.genre === '' ? null : (
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">{song.genre}</p>
+        )}
         {bestScore === undefined ? null : <Stars score={bestScore} size="sm" className="mt-1" />}
       </div>
     </div>

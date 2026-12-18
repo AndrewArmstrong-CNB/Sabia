@@ -63,6 +63,7 @@
   "library.bulkActionsMenu.realign": "Neu ausrichten",
   "library.bulkActionsMenu.refetchLyricsAlign": "Songtext neu laden & ausrichten",
   "library.bulkActionsMenu.refreshMetadata": "Metadaten aktualisieren",
+  "library.columns.genre": "Genre",
   "library.columns.album": "Album",
   "library.columns.analysisStatus": "Analysestatus",
   "library.columns.artist": "Interpret",

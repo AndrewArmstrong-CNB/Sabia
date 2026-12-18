@@ -221,6 +221,10 @@
     width: auto;
   }
 
+  .song-table-genre {
+    width: 9rem;
+  }
+
   .song-table-duration {
     width: 5rem;
   }
@@ -252,7 +256,8 @@
   }
 
   @container (max-width: 1100px) {
-    .song-table-album {
+    .song-table-album,
+    .song-table-genre {
       display: none;
     }
 

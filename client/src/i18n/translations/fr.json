@@ -63,6 +63,7 @@
   "library.bulkActionsMenu.realign": "Réaligner",
   "library.bulkActionsMenu.refetchLyricsAlign": "Récupérer et aligner les paroles",
   "library.bulkActionsMenu.refreshMetadata": "Actualiser les métadonnées",
+  "library.columns.genre": "Genre",
   "library.columns.album": "Album",
   "library.columns.analysisStatus": "État de l’analyse",
   "library.columns.artist": "Artiste",

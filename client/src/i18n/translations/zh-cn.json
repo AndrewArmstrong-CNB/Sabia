@@ -63,6 +63,7 @@
   "library.bulkActionsMenu.realign": "重新对齐",
   "library.bulkActionsMenu.refetchLyricsAlign": "重新获取歌词并重新对齐",
   "library.bulkActionsMenu.refreshMetadata": "刷新元数据",
+  "library.columns.genre": "流派",
   "library.columns.album": "专辑",
   "library.columns.analysisStatus": "分析状态",
   "library.columns.artist": "歌手",
