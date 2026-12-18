@@ -13,6 +13,10 @@ below.
 
 ## [Unreleased]
 
+### Added
+
+- Phone: each song in the song list now has an adjust button next to the add button, to pick its key and tempo before it joins the queue.
+
 ### Changed
 
 - Queue: the countdown before a queued song now runs on the loading screen, over the song's cover, while the song loads. When it ends, the loading screen fades into the song instead of cutting to it.

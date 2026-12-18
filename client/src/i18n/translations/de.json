@@ -470,6 +470,8 @@
   "remote.discover.back": "Zurück",
   "remote.search.title": "Suche",
   "remote.queue.added": "{{value1}} zur Warteschlange hinzugefügt",
+  "remote.queue.adjustLabel": "Tonart und Tempo von {{value1}} anpassen",
+  "remote.queue.addToQueue": "Zur Warteschlange hinzufügen",
   "remote.player.open": "Wiedergabesteuerung",
   "remote.player.active": "Läuft gerade",
   "settings.alignLyricsLeftCenterOrDescription": "Songtext während der Wiedergabe links, zentriert oder rechts ausrichten",

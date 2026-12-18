@@ -4,6 +4,8 @@ import { toast } from 'sonner';
 import { AlbumArt } from '@/features/library/components/song/album-art';
 import { useAddPlaybackQueueEntry } from '@/features/playback-queue/use-playback-queue';
 import { useCurrentProfile } from '@/features/profiles/hooks/use-current-profile';
+import { canAdjust } from '@/features/remote/can-adjust';
+import { RemoteSongAdjust } from '@/features/remote/remote-song-adjust';
 import { t } from '@/i18n';
 import { Button } from '@/shared/components/ui/button';
 import type { Song } from '@/types/Song';
@@ -20,6 +22,7 @@ export function RemoteSongRow({ song }: { song: Song }) {
         <p className="truncate text-base">{song.title}</p>
         <p className="truncate text-sm text-muted-foreground">{song.artist}</p>
       </div>
+      {canAdjust(song) && <RemoteSongAdjust song={song} profileReady={profile !== undefined} />}
       <Button
         variant="ghost"
         size="icon-lg"

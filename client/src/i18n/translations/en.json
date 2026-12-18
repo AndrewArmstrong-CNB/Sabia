@@ -470,6 +470,8 @@
   "remote.discover.back": "Back",
   "remote.search.title": "Search",
   "remote.queue.added": "Added {{value1}} to the queue",
+  "remote.queue.adjustLabel": "Adjust key and tempo of {{value1}}",
+  "remote.queue.addToQueue": "Add to queue",
   "remote.player.open": "Playback controls",
   "remote.player.active": "Playing now",
   "settings.alignLyricsLeftCenterOrDescription": "Align lyrics left, center, or right during playback",

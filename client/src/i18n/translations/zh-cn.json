@@ -470,6 +470,8 @@
   "remote.discover.back": "返回",
   "remote.search.title": "搜索",
   "remote.queue.added": "已将 {{value1}} 加入队列",
+  "remote.queue.adjustLabel": "调整 {{value1}} 的调和速度",
+  "remote.queue.addToQueue": "加入队列",
   "remote.player.open": "播放控制",
   "remote.player.active": "正在播放",
   "settings.alignLyricsLeftCenterOrDescription": "播放时将歌词左对齐、居中或右对齐",

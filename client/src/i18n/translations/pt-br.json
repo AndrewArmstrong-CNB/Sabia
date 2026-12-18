@@ -470,6 +470,8 @@
   "remote.discover.back": "Voltar",
   "remote.search.title": "Buscar",
   "remote.queue.added": "{{value1}} entrou na fila",
+  "remote.queue.adjustLabel": "Ajustar tom e andamento de {{value1}}",
+  "remote.queue.addToQueue": "Adicionar à fila",
   "remote.player.open": "Controles da reprodução",
   "remote.player.active": "Tocando agora",
   "settings.alignLyricsLeftCenterOrDescription": "Alinha a letra à esquerda, ao centro ou à direita durante a reprodução",

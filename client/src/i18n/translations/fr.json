@@ -470,6 +470,8 @@
   "remote.discover.back": "Retour",
   "remote.search.title": "Recherche",
   "remote.queue.added": "{{value1}} ajouté à la file",
+  "remote.queue.adjustLabel": "Régler la tonalité et le tempo de {{value1}}",
+  "remote.queue.addToQueue": "Ajouter à la file",
   "remote.player.open": "Contrôles de lecture",
   "remote.player.active": "En cours de lecture",
   "settings.alignLyricsLeftCenterOrDescription": "Alignez les paroles à gauche, au centre ou à droite pendant la lecture",
