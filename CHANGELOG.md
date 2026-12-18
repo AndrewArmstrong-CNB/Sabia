@@ -13,6 +13,12 @@ below.
 
 ## [Unreleased]
 
+## [0.1.30] - 2026-12-18
+
+### Added
+
+- Library: you can now set a song's language by hand, in "Edit song info", or for many songs at once with "Set language" when selecting songs. A language you set stays as it is: analysis and "Refresh metadata" do not change it, and choosing "Automatic" hands it back to detection.
+
 ## [0.1.29] - 2026-12-18
 
 ### Added

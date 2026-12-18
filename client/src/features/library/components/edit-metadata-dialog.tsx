@@ -21,13 +21,23 @@ import { Input } from '@/shared/components/ui/input';
 import { Label } from '@/shared/components/ui/label';
 import { MENU, SONGS, SONGS_META } from '@/shared/query-keys';
 import type { CoverEdit } from '@/types/CoverEdit';
+import type { LanguageEdit } from '@/types/LanguageEdit';
 import type { Song } from '@/types/Song';
 
+import { AUTO_LANGUAGE, LanguageSelect } from './language-select';
 import { AlbumArt } from './song/album-art';
+import { isDisplayableLanguage } from './song/language-badge';
 
 type PendingCover = { edit: CoverEdit; label: string | null };
 
 const KEEP_COVER: PendingCover = { edit: { kind: 'keep' }, label: null };
+
+const languageEdit = (initial: string, chosen: string): LanguageEdit => {
+  if (chosen === initial) {
+    return { kind: 'keep' };
+  }
+  return chosen === AUTO_LANGUAGE ? { kind: 'auto' } : { kind: 'set', code: chosen };
+};
 
 function isEditMetadataDialogMode(mode: DialogMode): mode is { mode: 'edit-metadata'; song: Song } {
   return mode !== null && typeof mode === 'object' && mode.mode === 'edit-metadata';
@@ -44,6 +54,8 @@ const EditMetadataForm = ({ song, onClose }: EditMetadataFormProps) => {
   const [artist, setArtist] = useState(song.artist);
   const [album, setAlbum] = useState(song.album);
   const [genre, setGenre] = useState(song.genre ?? '');
+  const initialLanguage = isDisplayableLanguage(song.language) ? song.language : AUTO_LANGUAGE;
+  const [language, setLanguage] = useState(initialLanguage);
   const [cover, setCover] = useState<PendingCover>(KEEP_COVER);
   const [saving, setSaving] = useState(false);
 
@@ -67,6 +79,7 @@ const EditMetadataForm = ({ song, onClose }: EditMetadataFormProps) => {
         artist,
         album,
         genre: genre === '' ? null : genre,
+        language: languageEdit(initialLanguage, language),
         cover: cover.edit,
       });
       void queryClient.invalidateQueries({ queryKey: MENU });
@@ -133,6 +146,15 @@ const EditMetadataForm = ({ song, onClose }: EditMetadataFormProps) => {
             value={genre}
             onChange={(event) => setGenre(event.target.value)}
             maxLength={500}
+          />
+        </Field>
+        <Field>
+          <Label htmlFor="edit-metadata-language">{t('library.editMetadata.language')}</Label>
+          <LanguageSelect
+            id="edit-metadata-language"
+            value={language}
+            onChange={setLanguage}
+            currentCode={isDisplayableLanguage(song.language) ? song.language : null}
           />
         </Field>
         <Field>

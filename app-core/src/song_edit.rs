@@ -19,6 +19,18 @@ pub enum CoverEdit {
     },
 }
 
+#[derive(Debug, Clone, Default, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[ts(export)]
+pub enum LanguageEdit {
+    #[default]
+    Keep,
+    /// Unlocks the language and finds it again from the file's tag or lyrics.
+    Auto,
+    /// A language code from the app's list, such as `pt` or `en`.
+    Set { code: String },
+}
+
 #[derive(Debug, Deserialize, TS)]
 #[ts(export)]
 pub struct SongMetadataEdit {
@@ -26,6 +38,8 @@ pub struct SongMetadataEdit {
     pub artist: String,
     pub album: String,
     pub genre: Option<String>,
+    #[serde(default)]
+    pub language: LanguageEdit,
     pub cover: CoverEdit,
 }
 
@@ -50,6 +64,32 @@ fn decode_cover(jpeg_base64: &str) -> Result<Vec<u8>, String> {
         return Err("cover image must be a JPEG".into());
     }
     Ok(bytes)
+}
+
+pub(crate) fn check_language(edit: &LanguageEdit) -> Result<(), String> {
+    match edit {
+        LanguageEdit::Set { code } if crate::language::canonical(code).is_none() => {
+            Err("unknown language".into())
+        }
+        _ => Ok(()),
+    }
+}
+
+/// A language the user picked is locked, so analysis and refreshes keep it.
+pub(crate) fn apply_language(song: &mut Song, edit: &LanguageEdit) -> Result<(), String> {
+    check_language(edit)?;
+    match edit {
+        LanguageEdit::Keep => {}
+        LanguageEdit::Auto => {
+            song.metadata_locks.language = false;
+            song.detect_language_again();
+        }
+        LanguageEdit::Set { code } => {
+            song.language = crate::language::canonical(code).map(str::to_string);
+            song.metadata_locks.language = true;
+        }
+    }
+    Ok(())
 }
 
 /// Stores user edits in the library database only; the media file and its
@@ -87,6 +127,8 @@ pub fn update_song_metadata(file_hash: &str, edit: SongMetadataEdit) -> Result<S
         song.genre = genre;
         song.metadata_locks.genre = true;
     }
+
+    apply_language(&mut song, &edit.language)?;
 
     match edit.cover {
         CoverEdit::Keep => {}

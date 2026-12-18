@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Trash2Icon, XIcon } from 'lucide-react';
+import { LanguagesIcon, Trash2Icon, XIcon } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
@@ -20,6 +20,8 @@ import {
 import { Button } from '@/shared/components/ui/button';
 import { MENU, SONG_FLAGS, SONGS, SONGS_META } from '@/shared/query-keys';
 import type { Song } from '@/types/Song';
+
+import { SetLanguageDialog } from './set-language-dialog';
 
 /** Deletes one song after another, so a failure in the middle still reports what was removed. */
 const deleteAll = async (
@@ -43,6 +45,7 @@ export const SelectionBar = ({ songs }: { songs: readonly Song[] }) => {
   const { picked, pickAll, clear, stop } = useSongSelection();
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
+  const [settingLanguage, setSettingLanguage] = useState(false);
   const [working, setWorking] = useState(false);
 
   const remove = async () => {
@@ -74,6 +77,15 @@ export const SelectionBar = ({ songs }: { songs: readonly Song[] }) => {
       <div className="ml-auto flex flex-wrap items-center gap-2">
         <PlaylistActions picked={picked} onDone={clear} />
         <Button
+          variant="outline"
+          size="sm"
+          disabled={picked.size === 0 || working}
+          onClick={() => setSettingLanguage(true)}
+        >
+          <LanguagesIcon />
+          {t('library.selection.setLanguage')}
+        </Button>
+        <Button
           variant="destructive"
           size="sm"
           disabled={picked.size === 0 || working}
@@ -87,6 +99,17 @@ export const SelectionBar = ({ songs }: { songs: readonly Song[] }) => {
           {t('library.selection.done')}
         </Button>
       </div>
+
+      {settingLanguage ? (
+        <SetLanguageDialog
+          hashes={[...picked]}
+          onClose={() => setSettingLanguage(false)}
+          onDone={() => {
+            setSettingLanguage(false);
+            clear();
+          }}
+        />
+      ) : null}
 
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>

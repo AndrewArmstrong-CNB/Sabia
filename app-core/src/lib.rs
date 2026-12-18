@@ -31,7 +31,8 @@ mod vendor_scripts;
 
 pub use analyzer::{
     AnalysisQueue, cancel_analysis, delete_cache, enqueue, realign, reanalyze_force_transcribe,
-    reanalyze_full, reanalyze_transcript, refresh_metadata, separate_stems, shutdown_server,
+    reanalyze_full, reanalyze_transcript, refresh_metadata, separate_stems, set_language,
+    shutdown_server,
 };
 pub use backgrounds::{
     BackgroundSelection, CustomBackground, CustomBackgroundKind, CustomBackgroundSource,
@@ -79,7 +80,7 @@ pub use profile::ProfileStore;
 pub use remote_control::{RemoteInfo, lan_ip};
 pub use scanner::{CacheReconcileSummary, reconcile_cache, start_scan};
 pub use song::{Song, SongOrigin};
-pub use song_edit::{CoverEdit, SongMetadataEdit, update_song_metadata};
+pub use song_edit::{CoverEdit, LanguageEdit, SongMetadataEdit, update_song_metadata};
 pub use song_export::{
     delete_song, export_song_nge, export_song_project, exports_dir, find_song, nge_identity,
     replace_song_file, song_has_separated_voice, song_source_hash,

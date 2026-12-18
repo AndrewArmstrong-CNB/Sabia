@@ -103,6 +103,8 @@ pub struct MetadataLocks {
     pub genre: bool,
     #[serde(default)]
     pub cover: bool,
+    #[serde(default)]
+    pub language: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -259,10 +261,11 @@ impl Song {
 
         self.apply_source_metadata(title, artist, album, genre, album_art_path);
         self.duration_secs = duration_secs;
-        if self
-            .language
-            .as_deref()
-            .is_none_or(|l| !is_real_language(l))
+        if !self.metadata_locks.language
+            && self
+                .language
+                .as_deref()
+                .is_none_or(|l| !is_real_language(l))
         {
             self.language = crate::language::guess(&self.path, self.is_video, &self.file_hash);
         }
@@ -275,7 +278,7 @@ impl Song {
     /// declares or its lines are written in. The bundle itself is not changed.
     /// Returns whether the language changed.
     pub(crate) fn fill_bundle_language(&mut self) -> bool {
-        if self.language.as_deref().is_some_and(is_real_language) {
+        if self.metadata_locks.language || self.language.as_deref().is_some_and(is_real_language) {
             return false;
         }
         let guess = crate::nge_format::NgeFile::open(&self.path)
@@ -285,6 +288,19 @@ impl Song {
             self.language = Some(language);
             true
         })
+    }
+}
+
+impl Song {
+    /// Drops the language and finds it again, from the bundle's transcript or
+    /// from the file's tag and lyrics.
+    pub(crate) fn detect_language_again(&mut self) {
+        self.language = None;
+        if crate::nge_format::is_bundle(&self.path) {
+            self.fill_bundle_language();
+        } else {
+            self.language = crate::language::guess(&self.path, self.is_video, &self.file_hash);
+        }
     }
 }
 

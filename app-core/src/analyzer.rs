@@ -17,6 +17,7 @@ use crate::library_db;
 use crate::library_model::{LibraryMenuFilters, SongTarget};
 use crate::lyrics::{fetch_lrclib_lyrics, write_lyrics_file};
 use crate::song::{Song, SongOrigin, TranscriptSource, compute_file_hash, read_transcript_meta};
+use crate::song_edit::{self, LanguageEdit};
 use crate::source::{MediaSource, active_source};
 
 // ─── Analysis queue (persisted to disk) ──────────────────────────────
@@ -447,7 +448,9 @@ pub(crate) fn update_song_analyzed(
         return false;
     };
     song.is_analyzed = is_analyzed;
-    song.language = language;
+    if !song.metadata_locks.language {
+        song.language = language;
+    }
     song.transcript_source = transcript_source;
     if is_analyzed {
         song.key = key;
@@ -814,6 +817,28 @@ pub fn refresh_metadata(target: SongTarget) -> Result<usize, String> {
         target,
         library_db::iter_file_hashes_filtered_refreshable,
         |hash| refresh_metadata_one(hash, source.as_ref(), &cache),
+    )
+}
+
+fn set_language_one(file_hash: &str, edit: &LanguageEdit) -> Result<bool, String> {
+    let Some(mut song) = library_db::load_song_by_hash(file_hash).map_err(|e| e.to_string())?
+    else {
+        return Ok(false);
+    };
+    song_edit::apply_language(&mut song, edit)?;
+    library_db::update_song_fields(file_hash, &song).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+/// Sets, or hands back to detection, the language of the given songs.
+pub fn set_language(file_hashes: Vec<String>, edit: LanguageEdit) -> Result<usize, String> {
+    song_edit::check_language(&edit)?;
+    run_for_target(
+        SongTarget::Hashes {
+            hashes: file_hashes,
+        },
+        |_| Ok(Vec::new()),
+        |hash| set_language_one(hash, &edit),
     )
 }
 

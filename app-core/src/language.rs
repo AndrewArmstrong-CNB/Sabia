@@ -30,7 +30,7 @@ const LANGUAGES: &[(&str, &[&str])] = &[
     ("hu", &["hun"]),
 ];
 
-fn canonical(raw: &str) -> Option<&'static str> {
+pub(crate) fn canonical(raw: &str) -> Option<&'static str> {
     let code = raw
         .split(['-', '_', ';', ',', '/'])
         .next()?

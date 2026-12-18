@@ -842,6 +842,16 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
                     .map_err(ApiError::internal)?;
             Ok(Value::from(count))
         }
+        "set_song_language" => {
+            let args: SetSongLanguageArgs = deserialize(payload)?;
+            let count = tokio::task::spawn_blocking(move || {
+                app_core::set_language(args.file_hashes, args.language)
+            })
+            .await
+            .map_err(|e| ApiError::internal(e.to_string()))?
+            .map_err(ApiError::bad_request)?;
+            Ok(Value::from(count))
+        }
         "update_song_metadata" => {
             let args: UpdateSongMetadataArgs = deserialize(payload)?;
             let song = app_core::update_song_metadata(&args.file_hash, args.edit)
@@ -1023,6 +1033,13 @@ struct FileHashArgs {
 struct UpdateSongMetadataArgs {
     file_hash: String,
     edit: app_core::SongMetadataEdit,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SetSongLanguageArgs {
+    file_hashes: Vec<String>,
+    language: app_core::LanguageEdit,
 }
 
 #[derive(Deserialize)]

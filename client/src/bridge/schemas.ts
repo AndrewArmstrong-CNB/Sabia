@@ -271,6 +271,7 @@ export const songSchema: z.ZodType<Song> = z.object({
     album: z.boolean(),
     genre: z.boolean(),
     cover: z.boolean(),
+    language: z.boolean(),
   }),
 });
 

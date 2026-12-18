@@ -1,3 +1,4 @@
+import type { LanguageEdit } from '@/types/LanguageEdit';
 import type { LoadSongsParams } from '@/types/LoadSongsParams';
 import type { Song } from '@/types/Song';
 import type { SongMetadataEdit } from '@/types/SongMetadataEdit';
@@ -23,6 +24,13 @@ export const loadSongsByHashes = async (fileHashes: string[]): Promise<Song[]> =
 
 export const loadSongsMeta = async (): Promise<SongsMeta> => {
   return await invoke<SongsMeta>('load_songs_meta');
+};
+
+export const setSongLanguage = async (
+  fileHashes: string[],
+  language: LanguageEdit,
+): Promise<number> => {
+  return await invoke<number>('set_song_language', { fileHashes, language });
 };
 
 export const updateSongMetadata = async (
