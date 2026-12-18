@@ -13,6 +13,12 @@ below.
 
 ## [Unreleased]
 
+## [0.1.15] - 2026-12-18
+
+### Added
+
+- The song list has a Genre column and the song details show the genre.
+
 ## [0.1.24] - 2026-12-18
 
 ### Changed
