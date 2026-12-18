@@ -13,6 +13,12 @@ below.
 
 ## [Unreleased]
 
+## [0.1.27] - 2026-12-18
+
+### Fixed
+
+- Library: songs from Sabiá Studio projects and exports now get their language too, from their lyrics, and "Refresh metadata" fills it in for the ones already in your library.
+
 ## [0.1.26] - 2026-12-18
 
 ### Fixed

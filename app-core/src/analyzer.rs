@@ -786,8 +786,15 @@ fn refresh_metadata_one(
     else {
         return Ok(false);
     };
-    if song.usdx.is_some() || crate::playback::song_is_nge(&song) {
+    if song.usdx.is_some() {
         return Ok(false);
+    }
+    if crate::playback::song_is_nge(&song) {
+        if !song.fill_bundle_language() {
+            return Ok(false);
+        }
+        library_db::update_song_fields(file_hash, &song).map_err(|e| e.to_string())?;
+        return Ok(true);
     }
     source
         .refresh_metadata(&mut song, cache)

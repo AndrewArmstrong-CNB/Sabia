@@ -271,6 +271,24 @@ impl Song {
 }
 
 impl Song {
+    /// Gives a bundle song without a real language the one its transcript
+    /// declares or its lines are written in. The bundle itself is not changed.
+    /// Returns whether the language changed.
+    pub(crate) fn fill_bundle_language(&mut self) -> bool {
+        if self.language.as_deref().is_some_and(is_real_language) {
+            return false;
+        }
+        let guess = crate::nge_format::NgeFile::open(&self.path)
+            .ok()
+            .and_then(|nge| crate::language::guess_bundle(&nge));
+        guess.is_some_and(|language| {
+            self.language = Some(language);
+            true
+        })
+    }
+}
+
+impl Song {
     /// Overwrites the source-owned display fields, skipping any the user edited.
     pub(crate) fn apply_source_metadata(
         &mut self,
@@ -467,6 +485,11 @@ pub(crate) fn build_nge_song(path: &Path, cache: &CacheDir) -> Result<Song, Sabi
         serde_json::from_slice::<serde_json::Value>(&transcript)?;
     }
 
+    let language = meta
+        .language
+        .filter(|language| is_real_language(language))
+        .or_else(|| crate::language::guess_bundle(&nge));
+
     Ok(Song {
         path: path.to_path_buf(),
         file_hash: compute_file_hash(path)?,
@@ -477,7 +500,7 @@ pub(crate) fn build_nge_song(path: &Path, cache: &CacheDir) -> Result<Song, Sabi
         duration_secs: meta.duration_secs,
         album_art_path: extract_nge_cover(&nge, cache),
         is_analyzed: meta.is_analyzed,
-        language: meta.language,
+        language,
         transcript_source: meta.transcript_source,
         key: meta.key,
         override_key: meta.override_key,

@@ -2,7 +2,7 @@ use std::path::Path;
 
 use lofty::{file::TaggedFileExt, tag::ItemKey};
 
-use crate::lyrics;
+use crate::{lyrics, nge_format::NgeFile};
 
 /// App language code, then the other codes it is known by: ISO 639-2/T and /B
 /// (file tags) and ISO 639-3 (the detector).
@@ -87,4 +87,26 @@ pub(crate) fn guess(path: &Path, is_video: bool, file_hash: &str) -> Option<Stri
 
 fn cache_lyrics(file_hash: &str) -> Option<String> {
     Some(lyrics::load_lyrics_file(file_hash)?.lines.join("\n"))
+}
+
+/// Language of a song bundle: the one its transcript declares, else the one its
+/// sung lines are written in.
+pub(crate) fn guess_bundle(nge: &NgeFile) -> Option<String> {
+    let transcript: serde_json::Value =
+        serde_json::from_slice(&nge.read_entry("transcript.json").ok()?).ok()?;
+    let declared = transcript
+        .get("language")
+        .and_then(serde_json::Value::as_str)
+        .and_then(canonical);
+    declared
+        .or_else(|| {
+            let lines = transcript
+                .get("segments")?
+                .as_array()?
+                .iter()
+                .filter_map(|segment| segment.get("text")?.as_str())
+                .collect::<Vec<_>>();
+            detect(&lines.join("\n"))
+        })
+        .map(str::to_string)
 }
