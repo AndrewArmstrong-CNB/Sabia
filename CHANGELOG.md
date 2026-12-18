@@ -13,6 +13,12 @@ below.
 
 ## [Unreleased]
 
+## [0.1.26] - 2026-12-18
+
+### Fixed
+
+- Library: "Refresh metadata" on all songs now includes songs that have not been analyzed yet, not only analyzed ones.
+
 ## [0.1.25] - 2026-12-18
 
 ### Added

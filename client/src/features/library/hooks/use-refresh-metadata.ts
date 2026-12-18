@@ -20,7 +20,7 @@ export const useRefreshMetadata = () => {
     playlist,
     folder,
     query,
-    status: 'analyzed',
+    status: null,
     transcript_source: null,
     search: search || null,
   });
