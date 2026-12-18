@@ -6,7 +6,7 @@ import { Button } from '@/shared/components/ui/button';
 import { formatSeconds } from '@/shared/utils/format-duration';
 import type { Song } from '@/types/Song';
 
-import { isBundlePath } from '../../utils/bundle-path';
+import { isExportPath } from '../../utils/bundle-path';
 import { AlbumArt } from '../song/album-art';
 import { LanguageBadge, NgeBadge, isDisplayableLanguage } from '../song/language-badge';
 
@@ -60,7 +60,7 @@ export const SongDetailsHeader = ({ song, bestScore, onClose }: SongDetailsHeade
           <span aria-hidden="true">·</span>
         </>
       ) : null}
-      {isBundlePath(song.path) ? (
+      {isExportPath(song.path) ? (
         <>
           <NgeBadge song={song} />
           <span aria-hidden="true">·</span>

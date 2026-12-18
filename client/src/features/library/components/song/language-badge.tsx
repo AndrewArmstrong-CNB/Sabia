@@ -2,27 +2,22 @@ import { getLanguageName } from '@/features/lyrics/lib/languages';
 import { t } from '@/i18n';
 import type { Song } from '@/types/Song';
 
-import { isBundlePath, isProjectPath } from '../../utils/bundle-path';
+import { isExportPath } from '../../utils/bundle-path';
 
 const UNKNOWN_LANGUAGE_CODES = new Set(['un', 'und', 'unk', 'unknown']);
 
 export function NgeBadge({ song }: { song: Song }) {
-  if (!isBundlePath(song.path)) {
+  if (!isExportPath(song.path)) {
     return null;
   }
-  const project = isProjectPath(song.path);
 
   return (
     <span
       className="inline-grid h-5 min-w-5 shrink-0 place-items-center rounded-sm bg-blue-500/12 px-1 text-center font-mono text-[0.5625rem] leading-none font-semibold tracking-tight text-blue-600 ring-1 ring-blue-500/30 ring-inset dark:text-blue-400 dark:ring-blue-400/30"
-      title={
-        project
-          ? t('library.song.languageBadge.sabiaProject')
-          : t('library.song.languageBadge.sabiaBundleNge')
-      }
+      title={t('library.song.languageBadge.sabiaBundleNge')}
       aria-label={t('library.song.languageBadge.sabiaBundleFile')}
     >
-      {project ? 'PROJETO' : 'NGE'}
+      NGE
     </span>
   );
 }

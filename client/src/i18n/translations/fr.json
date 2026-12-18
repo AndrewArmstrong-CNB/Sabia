@@ -100,7 +100,6 @@
   "library.quickActions.playLabel": "Lire {{title}}. Faites un clic droit pour choisir le mode solo ou multijoueur.",
   "library.quickActions.queueLabel": "Ajouter {{title}} à la file. Faites un clic droit pour choisir le début ou la fin.",
   "library.song.languageBadge.sabiaBundleFile": "Fichier d’archive Sabiá",
-  "library.song.languageBadge.sabiaProject": "Projet Sabiá (.sabia)",
   "library.song.languageBadge.sabiaBundleNge": "Archive Sabiá (.nge)",
   "library.song.languageLabel": "Langue : {{language}}",
   "library.song.songQuickActions.actionsForValue1": "Actions pour {{value1}}",

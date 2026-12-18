@@ -15,7 +15,7 @@ below.
 
 ### Changed
 
-- The Studio's whole project is saved and sent as a `.sabia` file (the same container as a `.nge` export, version 2), and the library shows it with a PROJETO badge instead of NGE. The server reads both extensions and stores an upload under the extension that matches what it holds.
+- The Studio's whole project is saved and sent as a `.sabia` file (the same container as a `.nge` export, version 2). The server reads both extensions and stores an upload under the extension that matches what it holds.
 
 ### Fixed
 
