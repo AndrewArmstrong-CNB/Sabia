@@ -13,6 +13,8 @@ below.
 
 ## [Unreleased]
 
+## [0.1.25] - 2026-12-18
+
 ### Added
 
 - Library: you can now search songs by language code, like `pt` or `en`.
