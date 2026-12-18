@@ -13,19 +13,24 @@ below.
 
 ## [Unreleased]
 
+## [0.1.24] - 2026-12-18
+
+### Changed
+
+- Sabiá Studio sends the whole project to the server, not an export: the playback files plus the rest of the song's cache (`cache.*` entries) and the Studio's state (key, tempo, metadata locks under `studio`). It is a `.nge` of version 2; the server reads both versions, but a server older than 0.1.14 refuses version 2. The file saved in the output folder is the same project.
+
+## [0.1.14] - 2026-12-18
+
 ### Added
 
 - Duets: queuing a song with a second voice asks who sings each part (from the saved profiles). With two microphones the song starts with both singers, each scored only on their own lines (a line sung together counts for both), and the lyrics screen names them in the color of their part.
 - Lyrics: a line sung over another (two singers at once) is shown together with it, and a line sung by both has a color of its own.
+- The server accepts the Studio's whole project (a `.nge` of version 2) and still reads exports (version 1).
 
 ### Fixed
 
 - Lyrics: backing vocals sit above the lead line without pushing it down, and a duet backing line keeps the second singer's color instead of the lead's.
 - Screens (sessions) continue on their own to the next song, show the song's timeline, a wait message with a countdown before the lyrics return (configurable), and keep their own sound output.
-
-### Changed
-
-- Sabiá Studio sends the whole project to the server, not an export: the playback files plus the rest of the song's cache (`cache.*` entries) and the Studio's state (key, tempo, metadata locks under `studio`). It is a `.nge` of version 2; the server reads both versions, but a server older than this refuses version 2. The file saved in the output folder is the same project.
 
 ## [0.1.13] - 2026-12-18
 
