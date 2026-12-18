@@ -1102,7 +1102,7 @@ fn process_song(initial_hash: &str, cache: &CacheDir) {
 
 /// "unknown"/empty is not a real language: passing it as a forced alignment
 /// language crashes whisperx, so the worker detects it instead.
-fn is_real_language(lang: &str) -> bool {
+pub(crate) fn is_real_language(lang: &str) -> bool {
     let normalized = lang.trim().to_ascii_lowercase();
     !normalized.is_empty() && normalized != "unknown" && normalized != "und"
 }

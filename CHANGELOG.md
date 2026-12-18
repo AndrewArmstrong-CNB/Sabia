@@ -13,6 +13,11 @@ below.
 
 ## [Unreleased]
 
+### Added
+
+- Library: you can now search songs by language code, like `pt` or `en`.
+- Library: songs now show their language even before they are analyzed, taken from the file's language tag or from their lyrics. Use "Refresh metadata" to fill it in for songs already in your library.
+
 ## [0.1.24] - 2026-12-18
 
 ### Added

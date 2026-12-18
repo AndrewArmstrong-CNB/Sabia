@@ -129,7 +129,8 @@ fn apply_search(mut query: SongQuery, words: &[String]) -> SongQuery {
                 .or(search_normalize(songs::album)
                     .like(pattern.clone())
                     .escape('\\'))
-                .or(search_normalize(songs::path).like(pattern).escape('\\')),
+                .or(search_normalize(songs::path).like(pattern).escape('\\'))
+                .or(songs::language.eq(word.clone())),
         );
     }
     query

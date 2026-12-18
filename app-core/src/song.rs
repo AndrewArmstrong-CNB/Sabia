@@ -13,7 +13,7 @@ use ts_rs::TS;
 use blake3::Hasher;
 use std::{fs::File, io::Read};
 
-use crate::{cache::CacheDir, error::SabiaError, usdx::UsdxBundle};
+use crate::{analyzer::is_real_language, cache::CacheDir, error::SabiaError, usdx::UsdxBundle};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -259,6 +259,13 @@ impl Song {
 
         self.apply_source_metadata(title, artist, album, genre, album_art_path);
         self.duration_secs = duration_secs;
+        if self
+            .language
+            .as_deref()
+            .is_none_or(|l| !is_real_language(l))
+        {
+            self.language = crate::language::guess(&self.path, self.is_video, &self.file_hash);
+        }
         Ok(())
     }
 }
@@ -339,6 +346,7 @@ pub(crate) fn build_song(
         duration_secs,
         album_art_path,
     } = read_file_derived_fields(path, is_video, cache);
+    let language = language.or_else(|| crate::language::guess(path, is_video, &file_hash));
 
     Ok(Song {
         path: path.to_path_buf(),

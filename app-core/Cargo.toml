@@ -26,6 +26,7 @@ unicode-normalization = "0.1"
 qrcode = { version = "0.14", default-features = false }
 yaml-rust2 = "0.13.2"
 roxmltree = "0.20"
+whatlang = "0.18.0"
 
 [build-dependencies]
 dotenvy = "0.15"

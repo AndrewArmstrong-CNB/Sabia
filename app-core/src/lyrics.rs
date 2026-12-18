@@ -383,9 +383,13 @@ pub fn load_sidecar_lrc(file_hash: &str) -> Option<SidecarLrc> {
     if !matches!(song.origin, SongOrigin::LocalFile) || song.usdx.is_some() {
         return None;
     }
+    read_sidecar_lrc(&song.path)
+}
 
-    let parent = song.path.parent()?;
-    let stem = song.path.file_stem()?.to_str()?;
+/// Reads the sidecar LRC next to the audio file at `audio_path`.
+pub(crate) fn read_sidecar_lrc(audio_path: &Path) -> Option<SidecarLrc> {
+    let parent = audio_path.parent()?;
+    let stem = audio_path.file_stem()?.to_str()?;
     let (path, kind) = find_sidecar(parent, stem)?;
 
     // A symlinked sidecar must not read outside the song's own directory.

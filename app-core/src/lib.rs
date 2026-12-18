@@ -3,6 +3,7 @@ mod backgrounds;
 mod cache;
 mod config;
 mod error;
+mod language;
 mod library_db;
 mod library_menu;
 mod library_model;
