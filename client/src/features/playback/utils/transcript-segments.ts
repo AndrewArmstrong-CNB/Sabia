@@ -21,7 +21,9 @@ export function splitLongSegments(
   const result: Segment[] = [];
   for (const seg of segments) {
     if (seg.words.length <= maxWords) {
-      result.push(seg);
+      // A line cut short by the one after it still lasts until its last word is sung.
+      const lastWordEnd = seg.words.at(-1)?.end ?? seg.end;
+      result.push(lastWordEnd > seg.end ? { ...seg, end: lastWordEnd } : seg);
       continue;
     }
     for (let i = 0; i < seg.words.length; i += maxWords) {
