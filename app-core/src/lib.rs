@@ -71,7 +71,9 @@ pub use playback::{
     shift_tempo_done_payload,
 };
 pub use playback_queue::{PlaybackQueue, PlaybackQueueEntry};
-pub use playback_session::{PlaybackPlayer, PlaybackSession, PlaybackSessionStore};
+pub use playback_session::{
+    DuetPart, DuetSingers, PlaybackPlayer, PlaybackSession, PlaybackSessionStore,
+};
 pub use profile::ProfileStore;
 pub use remote_control::{RemoteInfo, lan_ip};
 pub use scanner::{CacheReconcileSummary, reconcile_cache, start_scan};

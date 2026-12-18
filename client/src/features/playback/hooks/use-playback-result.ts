@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import successSoundUrl from '@/assets/sounds/success.mp3';
@@ -145,7 +145,11 @@ export function usePlaybackResult(
       // A screen has nobody at the keyboard: it goes on to the next song by itself, or back to the idle page.
       if (isScreenMode()) {
         if (entriesRef.current.length > 0) {
-          playNextRef.current([...playersRef.current]);
+          playNextRef.current(
+            playersRef.current.some((player) => player.part !== undefined)
+              ? []
+              : [...playersRef.current],
+          );
         } else {
           handleExit();
         }
@@ -191,9 +195,14 @@ export function usePlaybackResult(
     setShowResult(false);
     handleExit();
   }, [handleExit]);
+  // A duet lineup belongs to its song; the next song picks its own singers.
+  const carried = useMemo(
+    () => (players.some((player) => player.part !== undefined) ? [] : players),
+    [players],
+  );
   const onNext = useCallback(
-    (nextPlayers: readonly PlaybackPlayer[] = players) => playNext([...nextPlayers]),
-    [playNext, players],
+    (nextPlayers: readonly PlaybackPlayer[] = carried) => playNext([...nextPlayers]),
+    [playNext, carried],
   );
   const hasNext = queuePlayback && entries.length > 0;
 

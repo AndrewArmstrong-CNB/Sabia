@@ -12,6 +12,10 @@ import {
   type PlaybackQueueEntry,
 } from '@/bridge/playback-queue';
 import type { PlaybackPlayer, PlaybackTarget } from '@/bridge/playback-session';
+import type { DuetSingers } from '@/bridge/schemas';
+import { useMicDevices } from '@/features/microphone/queries/use-mic-devices';
+import { duetLineup } from '@/features/playback-queue/duet-lineup';
+import { askSingers, DuetCancelled } from '@/features/playback-queue/duet-singers-store';
 import { usePlaybackLauncher } from '@/features/playback/hooks/use-playback-launcher';
 import {
   preparePlayback,
@@ -52,6 +56,7 @@ export function usePlaybackQueueQuery() {
 
 type AddPlaybackQueueEntryInput = PreparePlaybackInput & {
   position?: 'top' | 'bottom';
+  singers?: DuetSingers;
 };
 
 export function useAddPlaybackQueueEntry() {
@@ -59,19 +64,24 @@ export function useAddPlaybackQueueEntry() {
   const profile = useCurrentProfile();
 
   return useMutation({
-    mutationFn: ({ song, tempo, keyOffset, position }: AddPlaybackQueueEntryInput) =>
-      addPlaybackQueueEntry({
+    mutationFn: async ({ song, tempo, keyOffset, position, singers }: AddPlaybackQueueEntryInput) =>
+      await addPlaybackQueueEntry({
         fileHash: song.file_hash,
         tempo,
         keyOffset,
         addToFront: position === 'top',
         addedBy: profile,
+        // A duet asks who sings each part; any other song goes straight in.
+        singers: singers ?? (await askSingers(song)),
       }),
     onSuccess: (entries) => queryClient.setQueryData(PLAYBACK_QUEUE, entries),
-    onError: (error: Error) =>
-      toast.error(
-        t('playbackQueue.usePlaybackQueue.couldNotAddSongToQueue', { value1: error.message }),
-      ),
+    onError: (error: Error) => {
+      if (!(error instanceof DuetCancelled)) {
+        toast.error(
+          t('playbackQueue.usePlaybackQueue.couldNotAddSongToQueue', { value1: error.message }),
+        );
+      }
+    },
   });
 }
 
@@ -151,6 +161,7 @@ type StartResult = {
 export function useStartNextPlaybackQueueSong(entries: PlaybackQueueEntry[]) {
   const queryClient = useQueryClient();
   const { launch, reserveTarget } = usePlaybackLauncher();
+  const microphones = useMicDevices();
   const { mutate, isLoading } = useMutation({
     mutationFn: async ({ entry, target, players }: StartInput): Promise<StartResult> => {
       const song = await preparePlayback({
@@ -198,9 +209,11 @@ export function useStartNextPlaybackQueueSong(entries: PlaybackQueueEntry[]) {
       if (target === undefined) {
         return;
       }
-      mutate({ entry: entries[0], target, players });
+      // Players chosen by hand win; a queued duet otherwise gets its two singers.
+      const lineup = players.length > 0 ? players : duetLineup(entries[0].singers, microphones);
+      mutate({ entry: entries[0], target, players: lineup });
     },
-    [entries, isLoading, mutate, reserveTarget],
+    [entries, isLoading, microphones, mutate, reserveTarget],
   );
 
   return { playNext, isPreparing: isLoading };

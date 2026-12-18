@@ -1,6 +1,6 @@
 /**
- * Composite playback provider tree. Order matters: theme/mic/transcript all
- * read from transport, and mic also needs theme indirectly via the song.
+ * Composite playback provider tree. Order matters: theme/transcript/mic all
+ * read from transport, and mic reads the transcript (a duet scores each singer on their own lines).
  */
 
 import type { ReactNode } from 'react';
@@ -37,13 +37,13 @@ export function PlaybackProviders({
       initialMasterVolume={config?.master_volume ?? 1}
     >
       <PlaybackThemeProvider song={song} config={config}>
-        <PlaybackMicProvider config={config} players={players}>
-          <PlaybackTranscriptProvider fileHash={song.file_hash}>
+        <PlaybackTranscriptProvider fileHash={song.file_hash}>
+          <PlaybackMicProvider config={config} players={players}>
             <PlaybackStartupProvider countdownSeconds={startCountdownSeconds}>
               {children}
             </PlaybackStartupProvider>
-          </PlaybackTranscriptProvider>
-        </PlaybackMicProvider>
+          </PlaybackMicProvider>
+        </PlaybackTranscriptProvider>
       </PlaybackThemeProvider>
     </PlaybackTransportProvider>
   );

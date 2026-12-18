@@ -20,11 +20,15 @@ import {
 } from '@/features/playback/hooks/use-pitch-scoring';
 import { usePlaybackConfigPersist } from '@/features/playback/hooks/use-playback-config-persist';
 import { DEFAULT_MIC_LATENCY_COMPENSATION_SEC } from '@/features/playback/lib/pitch/constants';
+import { singingWindows } from '@/features/playback/lib/pitch/duet-windows';
 import type { PitchSeries } from '@/features/playback/lib/pitch/state';
 import { t } from '@/i18n';
 import { defaultPlayerColor, type PlayerColor } from '@/shared/player-colors';
 import type { AppConfig } from '@/types/AppConfig';
+import type { DuetPart } from '@/types/DuetPart';
+import type { Segment } from '@/types/Transcript';
 
+import { usePlaybackTranscriptState } from './playback-transcript-context';
 import {
   usePlaybackTransportActions,
   usePlaybackTransportState,
@@ -35,6 +39,7 @@ export type PlaybackPlayerMicState = {
   profile: string | null;
   microphoneId: string | null;
   color: PlayerColor;
+  part?: DuetPart;
   micName: string;
   pitchScore: number | null;
   rawScore: number;
@@ -85,6 +90,7 @@ type MicPlayerConfig = {
   profile: string | null;
   microphoneId: string | null;
   color: PlayerColor;
+  part?: DuetPart;
 };
 
 type InternalPlayerMicState = PlaybackPlayerMicState & { present: boolean };
@@ -96,6 +102,7 @@ type PlayerMicInput = {
   emitAudio: boolean;
   source: PitchScoringSource;
   latencySec: number;
+  segments: readonly Segment[];
 };
 
 type CaptureSettings = {
@@ -133,6 +140,7 @@ function playerConfigs(
     profile: player.profile,
     microphoneId: player.microphoneId,
     color: player.color,
+    part: player.part,
   }));
 }
 
@@ -189,6 +197,7 @@ function usePlayerMic({
   emitAudio,
   source,
   latencySec,
+  segments,
 }: PlayerMicInput): InternalPlayerMicState {
   const shouldCapture = captureEnabled && player.present;
   const shouldTrackPitch = pitchEnabled && player.present;
@@ -204,10 +213,16 @@ function usePlayerMic({
     active: micPitchActive,
     error: micPitchError,
   } = useMicPitch(player.id, shouldTrackPitch);
+  // In a duet the singer is scored only on their own lines.
+  const windows = useMemo(
+    () => (player.part === undefined ? null : singingWindows(segments, player.part)),
+    [player.part, segments],
+  );
   const { series, score } = usePitchScoring(
     { ...source, isReady: source.isReady && player.present },
     latestPitch,
     latencySec,
+    windows,
   );
   const micReady = micCaptureActive && micPitchActive;
 
@@ -231,6 +246,7 @@ function namePlayer(player: InternalPlayerMicState, devices: readonly MicDevice[
     profile: player.profile,
     microphoneId: player.microphoneId,
     color: player.color,
+    part: player.part,
     micName: device?.label ?? player.microphoneId ?? t('settings.microphone.default'),
     pitchScore: player.pitchScore,
     rawScore: player.rawScore,
@@ -297,6 +313,7 @@ export function PlaybackMicProvider({ config, players, children }: PlaybackMicPr
   const sessionPlayers = players ?? EMPTY_PLAYERS;
   const { isReady, isPlaying, paused, duration } = usePlaybackTransportState();
   const { subscribe, getScoringBuffer } = usePlaybackTransportActions();
+  const { segments } = usePlaybackTranscriptState();
   const persistConfig = usePlaybackConfigPersist(config);
   const multiplayer = sessionPlayers.length > 0;
   const [micUserEnabled, setMicUserEnabled] = useState(config?.mic_active ?? true);
@@ -324,6 +341,7 @@ export function PlaybackMicProvider({ config, players, children }: PlaybackMicPr
     ...settings,
     source,
     latencySec,
+    segments,
   });
   const slotOne = usePlayerMic(playerInput(0));
   const slotTwo = usePlayerMic(playerInput(1));

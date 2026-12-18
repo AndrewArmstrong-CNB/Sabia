@@ -17,6 +17,25 @@ pub enum PlayerColor {
     Emerald,
 }
 
+/// The lines of a duet a player sings, and so the only ones that score for them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum DuetPart {
+    Lead,
+    Duet,
+}
+
+/// Who sings each part of a duet, by profile name.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DuetSingers {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lead: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duet: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -26,6 +45,9 @@ pub struct PlaybackPlayer {
     pub microphone_id: String,
     #[serde(default)]
     pub color: PlayerColor,
+    /// Set in a duet: the player is scored only on their own lines.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part: Option<DuetPart>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

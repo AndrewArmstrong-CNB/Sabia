@@ -441,6 +441,8 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
                 add_to_front: bool,
                 #[serde(default)]
                 added_by: Option<String>,
+                #[serde(default)]
+                singers: Option<app_core::DuetSingers>,
             }
             let args: Args = deserialize(payload)?;
             let entries = state
@@ -451,6 +453,7 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
                     args.key_offset,
                     args.add_to_front,
                     args.added_by,
+                    args.singers,
                 )
                 .map_err(ApiError::bad_request)?;
             events.emit("playback-queue-changed", &entries);

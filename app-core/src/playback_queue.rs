@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::{Deserialize, Serialize};
 
+use crate::playback_session::DuetSingers;
 use crate::{Song, SongsStore};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -16,6 +17,9 @@ pub struct PlaybackQueueEntry {
     /// Profile of the person who queued the song, shown when it starts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub added_by: Option<String>,
+    /// Who sings each part when the song is a duet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub singers: Option<DuetSingers>,
 }
 
 #[derive(Debug, Default)]
@@ -39,6 +43,7 @@ impl PlaybackQueue {
         key_offset: i32,
         add_to_front: bool,
         added_by: Option<String>,
+        singers: Option<DuetSingers>,
     ) -> Result<Vec<PlaybackQueueEntry>, String> {
         let song = SongsStore::load_by_hashes(&[file_hash.to_string()])
             .into_iter()
@@ -59,6 +64,7 @@ impl PlaybackQueue {
             tempo,
             key_offset,
             added_by,
+            singers,
         };
         if add_to_front {
             entries.push_front(entry);

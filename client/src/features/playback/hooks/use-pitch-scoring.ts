@@ -8,6 +8,11 @@ import {
   PITCH_WINDOW_SAMPLES,
 } from '@/features/playback/lib/pitch/constants';
 import { createPitchDetector, detectPitchFromSamples } from '@/features/playback/lib/pitch/detect';
+import {
+  inWindows,
+  singableWithin,
+  type SingingWindow,
+} from '@/features/playback/lib/pitch/duet-windows';
 import type { PitchSeries, ReferencePitchTrack } from '@/features/playback/lib/pitch/state';
 import {
   analyzeReferencePitches,
@@ -29,6 +34,8 @@ export function usePitchScoring(
   { isReady, duration, getReferenceBuffer, subscribe }: PitchScoringSource,
   micPitch: number | null,
   latencyCompensationSec = DEFAULT_MIC_LATENCY_COMPENSATION_SEC,
+  /** In a duet, the only stretches that count for this singer; `null` counts the whole song. */
+  windows: readonly SingingWindow[] | null = null,
 ) {
   const refDetector = useRef(createPitchDetector());
   const scratchRef = useRef(new Float32Array(PITCH_WINDOW_SAMPLES));
@@ -36,6 +43,7 @@ export function usePitchScoring(
   const scoringRef = useRef(new PitchScoring(1));
   const referenceTrackRef = useRef<ReferencePitchTrack | null>(null);
   const micPitchRef = useLatestRef(micPitch);
+  const windowsRef = useLatestRef(windows);
   const latencyRef = useLatestRef(
     Math.min(
       MAX_MIC_LATENCY_COMPENSATION_SEC,
@@ -64,11 +72,14 @@ export function usePitchScoring(
     const track = reference ? analyzeReferencePitches(reference) : null;
     bufferRef.current.setOctaveAnchor(track?.octaveAnchorSemitone ?? null);
     referenceTrackRef.current = track;
-    scoringRef.current = new PitchScoring(track?.singableTime ?? duration);
+    const whole = track?.singableTime ?? duration;
+    scoringRef.current = new PitchScoring(
+      windows !== null && track ? singableWithin(track, windows) : whole,
+    );
 
     setSeries(bufferRef.current.snapshot());
     setScore(0);
-  }, [isReady, duration, getReferenceBuffer]);
+  }, [isReady, duration, getReferenceBuffer, windows]);
 
   useEffect(() => {
     if (!isReady) {
@@ -87,7 +98,9 @@ export function usePitchScoring(
       const sim = refHz !== null && mp !== null ? pitchSimilarity(refHz, mp) : 0;
 
       bufferRef.current.tryPush(refHz, mp, sim, t);
-      scoringRef.current.accumulate(t, refHz, mp, sim);
+      // Outside the singer's own lines nothing is earned, so a duet partner's part costs nothing.
+      const own = windowsRef.current === null || inWindows(windowsRef.current, t);
+      scoringRef.current.accumulate(t, own ? refHz : null, mp, sim);
 
       const snapshot = bufferRef.current.snapshot();
       snapshot.referenceTrack = track;
@@ -98,7 +111,7 @@ export function usePitchScoring(
     };
 
     return subscribe(run);
-  }, [getReferenceBuffer, isReady, latencyRef, micPitchRef, subscribe]);
+  }, [getReferenceBuffer, isReady, latencyRef, micPitchRef, subscribe, windowsRef]);
 
   return { series, score };
 }

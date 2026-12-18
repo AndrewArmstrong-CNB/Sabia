@@ -13,6 +13,7 @@ import type { PlaybackPlayer } from '@/bridge/playback-session';
 import type { PlaybackCommand, PlaybackStatus } from '@/bridge/playback-status';
 import { Background } from '@/features/playback/components/background';
 import { ResultDialog } from '@/features/playback/components/dialogs/result';
+import { DuetLegend } from '@/features/playback/components/duet-legend';
 import { LyricsDisplay } from '@/features/playback/components/lyrics-display';
 import { PauseOverlay } from '@/features/playback/components/pause-overlay';
 import { PitchGraph } from '@/features/playback/components/pitch-graph';
@@ -273,6 +274,7 @@ function PlaybackLayout({
       {!isPitchGuideTheme(theme) && (
         <PitchGraph series={mic.series} position={hudPosition} scale={pitchGraphScale} />
       )}
+      <DuetLegend lyricsStyle={lyricsStyle} />
       <LyricsDisplay
         segments={segments}
         verticalPosition={lyricsVerticalPosition}

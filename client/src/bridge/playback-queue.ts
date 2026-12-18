@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { invoke, listen, type UnlistenFn } from './runtime';
-import { songSchema } from './schemas';
+import { duetSingersSchema, songSchema, type DuetSingers } from './schemas';
 
 const playbackQueueEntrySchema = z.object({
   id: z.string(),
@@ -9,6 +9,7 @@ const playbackQueueEntrySchema = z.object({
   tempo: z.number(),
   keyOffset: z.number(),
   addedBy: z.string().optional(),
+  singers: duetSingersSchema.optional(),
 });
 const playbackQueueSchema = z.array(playbackQueueEntrySchema);
 
@@ -25,6 +26,7 @@ export const addPlaybackQueueEntry = async (input: {
   keyOffset: number;
   addToFront?: boolean;
   addedBy?: string;
+  singers?: DuetSingers;
 }): Promise<PlaybackQueueEntry[]> =>
   parseQueue(await invoke('add_playback_queue_entry', { addToFront: false, ...input }));
 

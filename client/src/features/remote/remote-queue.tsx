@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { setActiveTv } from '@/bridge/tv';
 import { QueueList } from '@/features/playback-queue/components/queue-list';
+import { DuetSingersDialog } from '@/features/playback-queue/duet-singers';
 import {
   useMovePlaybackQueueEntry,
   usePlaybackQueueQuery,
@@ -91,6 +92,7 @@ export const RemoteQueuePage = () => {
 
   return (
     <div className="mx-auto flex h-dvh max-w-xl flex-col overflow-x-hidden">
+      <DuetSingersDialog />
       <header className="flex items-center justify-between gap-3 px-4 pt-4 pb-2">
         <h1 className="text-3xl font-bold">{current?.label()}</h1>
         <ProfileButton />

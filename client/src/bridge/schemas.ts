@@ -72,7 +72,16 @@ export const playbackPlayerSchema = z.object({
   profile: z.string().min(1).nullable(),
   microphoneId: z.string().min(1),
   color: playerColorSchema,
+  part: z.enum(['lead', 'duet']).optional(),
 });
+
+/** Who sings each part of a duet, by profile name. */
+export const duetSingersSchema = z.object({
+  lead: z.string().optional(),
+  duet: z.string().optional(),
+});
+
+export type DuetSingers = z.infer<typeof duetSingersSchema>;
 
 export const playbackPlayersSchema = z
   .array(playbackPlayerSchema)
