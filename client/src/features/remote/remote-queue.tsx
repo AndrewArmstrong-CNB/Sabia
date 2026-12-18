@@ -10,6 +10,7 @@ import {
   useRemovePlaybackQueueEntry,
 } from '@/features/playback-queue/use-playback-queue';
 import { useCurrentProfile } from '@/features/profiles/hooks/use-current-profile';
+import { useProfiles } from '@/features/profiles/queries/use-profiles';
 import { RemoteDiscover } from '@/features/remote/remote-discover';
 import { RemoteMiniPlayer } from '@/features/remote/remote-mini-player';
 import { RemoteProfile } from '@/features/remote/remote-profile';
@@ -32,7 +33,10 @@ const TABS = [
 /** Names the phone's profile and opens the picker; songs can only be added once one is chosen. */
 function ProfileButton() {
   const profile = useCurrentProfile();
+  const { data } = useProfiles();
   const [open, setOpen] = useState(false);
+  // A phone that has just connected is asked who it is before it can queue anything.
+  const mustChoose = data !== undefined && profile === undefined;
 
   return (
     <>
@@ -45,7 +49,7 @@ function ProfileButton() {
         <UserRoundIcon />
         <span className="truncate">{profile ?? t('remote.profile.placeholder')}</span>
       </Button>
-      <Sheet open={open} onOpenChange={setOpen}>
+      <Sheet open={open || mustChoose} onOpenChange={setOpen}>
         <SheetContent
           side="bottom"
           className="rounded-t-2xl pb-[max(1rem,env(safe-area-inset-bottom))]"

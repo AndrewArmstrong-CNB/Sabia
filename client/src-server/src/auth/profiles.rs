@@ -53,14 +53,13 @@ impl Auth {
     }
 
     fn chosen_profile(&self, actor: Actor<'_>) -> Option<String> {
-        let phone = actor.phone.and_then(|token| {
-            lock(&self.sessions)
+        // A paired phone speaks for itself: the owner's own profile is never lent to it.
+        if let Some(token) = actor.phone {
+            return lock(&self.sessions)
                 .get(token)
-                .and_then(|s| s.profile.clone())
-        });
-        phone.or_else(|| {
-            self.read(|store| store.get(actor.user).and_then(|u| u.active_profile.clone()))
-        })
+                .and_then(|s| s.profile.clone());
+        }
+        self.read(|store| store.get(actor.user).and_then(|u| u.active_profile.clone()))
     }
 
     fn active_profile(&self, actor: Actor<'_>, owned: &[String]) -> Option<String> {
