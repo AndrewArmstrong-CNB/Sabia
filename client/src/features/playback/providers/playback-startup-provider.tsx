@@ -16,7 +16,7 @@ import {
 } from './playback-transport-context';
 
 type PlaybackStartupProviderProps = {
-  /** Seconds to wait after loading before the song starts; 0 starts at once. */
+  /** Seconds counted while the song loads; the song starts once both are done. 0 starts at once. */
   countdownSeconds: number;
   children: ReactNode;
 };
@@ -39,7 +39,8 @@ export function PlaybackStartupProvider({
   }, []);
 
   useEffect(() => {
-    if (!audioReady || !transcriptReady || readyBackgroundKey !== activeThemeKey || started) {
+    const ready = audioReady && transcriptReady && readyBackgroundKey === activeThemeKey;
+    if (!ready || remaining > 0 || started) {
       return undefined;
     }
 
@@ -52,16 +53,16 @@ export function PlaybackStartupProvider({
       cancelAnimationFrame(commitFrame);
       cancelAnimationFrame(paintFrame);
     };
-  }, [activeThemeKey, audioReady, readyBackgroundKey, started, transcriptReady]);
+  }, [activeThemeKey, audioReady, readyBackgroundKey, remaining, started, transcriptReady]);
 
   useEffect(() => {
-    if (!started || remaining <= 0) {
+    if (remaining <= 0) {
       return undefined;
     }
 
     const tick = window.setTimeout(() => setRemaining((seconds) => seconds - 1), 1000);
     return () => window.clearTimeout(tick);
-  }, [remaining, started]);
+  }, [remaining]);
 
   useEffect(() => {
     if (!started || remaining > 0) {
@@ -72,7 +73,7 @@ export function PlaybackStartupProvider({
     return () => cancelAnimationFrame(playbackFrame);
   }, [remaining, startPlayback, started]);
 
-  const countdown = started && remaining > 0 ? remaining : null;
+  const countdown = remaining > 0 ? remaining : null;
   const stateValue = useMemo<PlaybackStartupState>(
     () => ({ started, countdown }),
     [started, countdown],

@@ -1,8 +1,9 @@
 import { createContext, useContext } from 'react';
 
 export type PlaybackStartupState = {
+  /** The song is loaded and its countdown is over: the loading screen can give way to it. */
   started: boolean;
-  /** Seconds left before audio starts, or `null` when none is pending. */
+  /** Seconds left of the countdown shown while loading, or `null` when none is pending. */
   countdown: number | null;
 };
 

@@ -1,21 +1,46 @@
-import { memo } from 'react';
+import { memo, useEffect, useState } from 'react';
 
 import { AlbumArt } from '@/features/library/components/song/album-art';
 import { t, useTranslation } from '@/i18n';
 import { Spinner } from '@/shared/components/ui/spinner';
 import type { Song } from '@/types/Song';
 
+const FADE_MS = 700;
+
 type LoadingScreenProps = {
   song: Song;
   queuedBy?: string;
+  /** Seconds left before the song starts, shown in place of the spinner. */
+  countdown: number | null;
+  /** The song is starting: fade out, then leave. */
+  leaving: boolean;
 };
 
-export const LoadingScreen = memo(function LoadingScreen({ song, queuedBy }: LoadingScreenProps) {
+export const LoadingScreen = memo(function LoadingScreen({
+  song,
+  queuedBy,
+  countdown,
+  leaving,
+}: LoadingScreenProps) {
   useTranslation();
+  const [gone, setGone] = useState(false);
+
+  useEffect(() => {
+    if (!leaving) {
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setGone(true), FADE_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [leaving]);
+
+  if (gone) {
+    return null;
+  }
 
   return (
     <div
-      className="fixed inset-0 z-50 overflow-hidden bg-[#05030d]"
+      className={`pointer-events-none fixed inset-0 z-50 overflow-hidden bg-[#05030d] transition-opacity duration-700 ease-out motion-reduce:transition-none ${leaving ? 'opacity-0' : 'opacity-100'}`}
       style={{
         background:
           'radial-gradient(circle at 50% 45%, rgb(126 78 184 / 35%) 0%, transparent 48%), radial-gradient(circle at 25% 30%, rgb(68 102 164 / 18%) 0%, transparent 44%), #05030d',
@@ -46,7 +71,7 @@ export const LoadingScreen = memo(function LoadingScreen({ song, queuedBy }: Loa
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 px-6 text-center">
         <AlbumArt
           song={song}
-          className="size-40 rounded-lg shadow-2xl sm:size-56"
+          className="size-[min(14rem,26svh)] rounded-lg shadow-2xl"
           fallbackIconClassName="size-16 text-white/50"
           lazy={false}
         />
@@ -61,7 +86,16 @@ export const LoadingScreen = memo(function LoadingScreen({ song, queuedBy }: Loa
             </p>
           )}
         </div>
-        <Spinner className="size-6 text-white/70" />
+        {countdown === null ? (
+          <Spinner className="size-6 text-white/70" />
+        ) : (
+          <output className="flex flex-col items-center gap-1 text-white">
+            <span className="text-lg font-medium text-white/80">
+              {t('playback.countdown.getReady')}
+            </span>
+            <span className="text-8xl font-bold tabular-nums">{countdown}</span>
+          </output>
+        )}
       </div>
     </div>
   );

@@ -13,6 +13,10 @@ below.
 
 ## [Unreleased]
 
+### Changed
+
+- Queue: the countdown before a queued song now runs on the loading screen, over the song's cover, while the song loads. When it ends, the loading screen fades into the song instead of cutting to it.
+
 ## [0.1.23] - 2026-12-18
 
 ### Added
