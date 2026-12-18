@@ -10,10 +10,13 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter};
 use crate::error::SabiaError;
 
 const MANIFEST_NAME: &str = "manifest.json";
-const FORMAT_VERSION: u32 = 1;
+/// A song export: only what the server plays.
+const EXPORT_VERSION: u32 = 1;
+/// A whole Studio project: the same entries plus the rest of the song's cache.
+const PROJECT_VERSION: u32 = 2;
 const MAX_MANIFEST_BYTES: u64 = 1024 * 1024;
 const MAX_MEMORY_ENTRY_BYTES: u64 = 16 * 1024 * 1024;
-const MAX_ENTRIES: usize = 32;
+const MAX_ENTRIES: usize = 256;
 
 fn valid_file_hash(value: &str) -> bool {
     value.len() == 32 && value.chars().all(|character| character.is_ascii_hexdigit())
@@ -23,7 +26,7 @@ fn valid_entry_name(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 64
         && value.chars().all(|character| {
-            character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-')
+            character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-' | '#')
         })
 }
 
@@ -76,6 +79,26 @@ pub fn write_nge(
     metadata: serde_json::Value,
     entries: &[(String, PathBuf)],
 ) -> Result<(), SabiaError> {
+    write_bundle(output, EXPORT_VERSION, file_hash, metadata, entries)
+}
+
+/// Writes a whole project: version 2 of the bundle, which servers that only know exports refuse.
+pub fn write_project(
+    output: &Path,
+    file_hash: &str,
+    metadata: serde_json::Value,
+    entries: &[(String, PathBuf)],
+) -> Result<(), SabiaError> {
+    write_bundle(output, PROJECT_VERSION, file_hash, metadata, entries)
+}
+
+fn write_bundle(
+    output: &Path,
+    version: u32,
+    file_hash: &str,
+    metadata: serde_json::Value,
+    entries: &[(String, PathBuf)],
+) -> Result<(), SabiaError> {
     if !valid_file_hash(file_hash) {
         return Err(nge_err("invalid source file hash"));
     }
@@ -84,7 +107,7 @@ pub fn write_nge(
     }
 
     let manifest = Manifest {
-        version: FORMAT_VERSION,
+        version,
         file_hash: file_hash.to_string(),
         metadata,
         entries: entries
@@ -196,7 +219,7 @@ impl NgeFile {
         }
 
         let manifest: Manifest = serde_json::from_slice(&manifest_json)?;
-        if manifest.version != FORMAT_VERSION {
+        if !(EXPORT_VERSION..=PROJECT_VERSION).contains(&manifest.version) {
             return Err(nge_err(format!(
                 "unsupported manifest version {}",
                 manifest.version

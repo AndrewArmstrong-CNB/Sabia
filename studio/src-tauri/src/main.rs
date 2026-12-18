@@ -74,7 +74,7 @@ fn media_bytes(path: &str) -> Result<Vec<u8>, String> {
 #[tauri::command]
 async fn export_song(file_hash: String, folder: String) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        app_core::export_song_nge(&file_hash, Path::new(&folder))
+        app_core::export_song_project(&file_hash, Path::new(&folder))
             .map(|path: PathBuf| path.to_string_lossy().into_owned())
             .map_err(|error| error.to_string())
     })

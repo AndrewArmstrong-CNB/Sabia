@@ -4,7 +4,7 @@ use crate::cache::CacheDir;
 use crate::config::AppConfig;
 use crate::error::SabiaError;
 use crate::library_db;
-use crate::nge_format::{NgeFile, write_nge};
+use crate::nge_format::{NgeFile, write_nge, write_project};
 use crate::song::{NgeSongMeta, Song, build_nge_song, compute_file_hash};
 
 fn resolve_stem_files(song: &Song, cache: &CacheDir) -> Option<(PathBuf, PathBuf)> {
@@ -111,6 +111,71 @@ pub fn export_song_nge(file_hash: &str, dest_dir: &Path) -> Result<PathBuf, Sabi
     let path = dest_dir.join(format!("{}.nge", slug_name(&song.title, &song.artist)));
     let temporary = path.with_extension("nge.part");
     let result = write_nge(&temporary, &source, metadata, &entries)
+        .and_then(|()| std::fs::rename(&temporary, &path).map_err(SabiaError::from));
+    if result.is_err() {
+        let _ = std::fs::remove_file(temporary);
+    }
+    result.map(|()| path)
+}
+
+/// Every other file the cache holds for the song (separation notes, key variants, ...), named
+/// `cache.<what follows the hash>`, so the project keeps all of it.
+fn cache_extras(
+    hash: &str,
+    cache: &CacheDir,
+    taken: &[(String, PathBuf)],
+) -> Vec<(String, PathBuf)> {
+    let prefix = format!("{hash}_");
+    let Ok(files) = std::fs::read_dir(&cache.path) else {
+        return Vec::new();
+    };
+    let mut extras: Vec<_> = files
+        .flatten()
+        .filter(|file| file.path().is_file() && !taken.iter().any(|(_, path)| *path == file.path()))
+        .filter_map(|file| {
+            let name = file
+                .file_name()
+                .to_str()?
+                .strip_prefix(&prefix)?
+                .to_string();
+            Some((format!("cache.{name}"), file.path()))
+        })
+        .collect();
+    extras.sort();
+    extras
+}
+
+/// The whole project of a song for the server: what `export_song_nge` holds, plus the rest of the
+/// song's cache and the Studio's own state (key, tempo and locks as they were edited). The state sits
+/// under `studio` and the playback fields stay neutral, because the server plays the base song and
+/// shifts it itself.
+pub fn export_song_project(file_hash: &str, dest_dir: &Path) -> Result<PathBuf, SabiaError> {
+    let song = library_db::load_song_by_hash(file_hash)?
+        .ok_or_else(|| SabiaError::Other("song not found".into()))?;
+    let cache = CacheDir::new();
+    let mut entries = nge_entries(&song, &cache)?;
+    entries.extend(cache_extras(&song.file_hash, &cache, &entries));
+    let source = source_hash_of(&song)?;
+    let mut metadata = NgeSongMeta::from_song(&song);
+    metadata.revision = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs());
+    let studio = serde_json::json!({
+        "override_key": metadata.override_key,
+        "tempo": metadata.tempo,
+        "key_offset": metadata.key_offset,
+        "metadata_locks": song.metadata_locks,
+    });
+    metadata.override_key = None;
+    metadata.tempo = 1.0;
+    metadata.key_offset = 0;
+    let mut metadata = serde_json::to_value(metadata)?;
+    metadata["studio"] = studio;
+
+    std::fs::create_dir_all(dest_dir)?;
+    let path = dest_dir.join(format!("{}.nge", slug_name(&song.title, &song.artist)));
+    let temporary = path.with_extension("nge.part");
+    let result = write_project(&temporary, &source, metadata, &entries)
         .and_then(|()| std::fs::rename(&temporary, &path).map_err(SabiaError::from));
     if result.is_err() {
         let _ = std::fs::remove_file(temporary);
@@ -263,6 +328,43 @@ mod tests {
         write_nge(&bundle, source, metadata, &[("audio.flac".into(), audio)]).unwrap();
 
         assert_eq!(nge_identity(&bundle), Some((source.to_string(), 42)));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    #[allow(clippy::unwrap_used)]
+    fn a_project_keeps_the_rest_of_the_cache_and_still_opens() {
+        let dir = std::env::temp_dir().join(format!("sabia-project-{}", std::process::id()));
+        let cache = dir.join("cache");
+        std::fs::create_dir_all(&cache).unwrap();
+        let hash = "0123456789abcdef0123456789abcdef";
+        let taken = cache.join(format!("{hash}_transcript.json"));
+        let variant = cache.join(format!("{hash}_vocals_C#m_1.0.mp3"));
+        let other = cache.join("fedcba9876543210fedcba9876543210_transcript.json");
+        for file in [&taken, &variant, &other] {
+            std::fs::write(file, b"x").unwrap();
+        }
+        let cache_dir = CacheDir {
+            path: cache.clone(),
+        };
+        let entries = vec![("transcript.json".to_string(), taken)];
+        let extras = cache_extras(hash, &cache_dir, &entries);
+        assert_eq!(
+            extras,
+            vec![("cache.vocals_C#m_1.0.mp3".to_string(), variant)]
+        );
+
+        let bundle = dir.join("song.nge");
+        write_project(
+            &bundle,
+            hash,
+            serde_json::json!({}),
+            &[entries, extras].concat(),
+        )
+        .unwrap();
+        let opened = NgeFile::open(&bundle).unwrap();
+        opened.validate().unwrap();
+        assert_eq!(opened.manifest.version, 2);
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

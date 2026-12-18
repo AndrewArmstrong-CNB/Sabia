@@ -271,7 +271,7 @@ fn upload(
             "Esta música não tem a voz separada, então não teria pontuação no servidor. Use \"Separar áudio\" antes de enviar".into(),
         );
     }
-    let bundle = app_core::export_song_nge(file_hash, temp).map_err(|error| error.to_string())?;
+    let bundle = app_core::export_song_project(file_hash, temp).map_err(|error| error.to_string())?;
     let mut file = File::open(bundle).map_err(|error| error.to_string())?;
     let mut url = match request_id {
         Some(id) => format!("{server}/api/node/requests/{id}/complete?"),

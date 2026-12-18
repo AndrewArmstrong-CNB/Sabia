@@ -13,6 +13,10 @@ below.
 
 ## [Unreleased]
 
+### Changed
+
+- Sabiá Studio sends the whole project to the server, not an export: the playback files plus the rest of the song's cache (`cache.*` entries) and the Studio's state (key, tempo, metadata locks under `studio`). It is a `.nge` of version 2; the server reads both versions, but a server older than this refuses version 2. The file saved in the output folder is the same project.
+
 ## [0.1.13] - 2026-12-18
 
 ### Fixed
