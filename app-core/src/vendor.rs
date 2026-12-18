@@ -66,6 +66,17 @@ pub(crate) fn ffmpeg_path() -> PathBuf {
     vendor_dir().join(name)
 }
 
+/// The ffmpeg to run: the one the setup downloaded, else the one on the system's path, so a
+/// server whose components were never installed can still shift a key or a tempo.
+pub(crate) fn ffmpeg_command() -> PathBuf {
+    let vendored = ffmpeg_path();
+    if vendored.is_file() {
+        vendored
+    } else {
+        PathBuf::from("ffmpeg")
+    }
+}
+
 pub(crate) fn python_path() -> PathBuf {
     if cfg!(windows) {
         vendor_dir().join("venv").join("Scripts").join("python.exe")

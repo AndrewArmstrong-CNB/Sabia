@@ -12,7 +12,7 @@ use crate::cache::{CacheDir, normalize_tempo, videos_dir};
 use crate::error::SabiaError;
 use crate::library_db;
 use crate::song::{Song, SongOrigin};
-use crate::vendor::{ffmpeg_path, silent_command};
+use crate::vendor::{ffmpeg_command, ffmpeg_path, silent_command};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct AudioPaths {
@@ -423,13 +423,40 @@ fn run_rubberband_filter(
     pitch_ratio: f64,
     tempo_ratio: f64,
 ) -> Result<(), SabiaError> {
-    let filter = format!("rubberband=pitch={pitch_ratio}:tempo={tempo_ratio}");
-    let status = silent_command(ffmpeg_path())
+    let rubberband = format!("rubberband=pitch={pitch_ratio}:tempo={tempo_ratio}");
+    match run_ffmpeg_filter(input, output, &rubberband) {
+        // An ffmpeg built without rubberband can still shift with plain resampling.
+        Err(FilterFailure::NoSuchFilter) => {
+            let filter = resample_filter(input, pitch_ratio, tempo_ratio)?;
+            run_ffmpeg_filter(input, output, &filter).map_err(SabiaError::from)
+        }
+        other => other.map_err(SabiaError::from),
+    }
+}
+
+enum FilterFailure {
+    NoSuchFilter,
+    Failed(String),
+}
+
+impl From<FilterFailure> for SabiaError {
+    fn from(failure: FilterFailure) -> Self {
+        match failure {
+            FilterFailure::NoSuchFilter => SabiaError::Other(
+                "ffmpeg has no such audio filter; install a full build of ffmpeg".into(),
+            ),
+            FilterFailure::Failed(message) => SabiaError::Other(message),
+        }
+    }
+}
+
+fn run_ffmpeg_filter(input: &Path, output: &Path, filter: &str) -> Result<(), FilterFailure> {
+    let result = silent_command(ffmpeg_command())
         .args(["-y", "-i"])
         .arg(input)
         .args([
             "-af",
-            &filter,
+            filter,
             "-c:a",
             "libmp3lame",
             "-q:a",
@@ -438,13 +465,50 @@ fn run_rubberband_filter(
             "error",
         ])
         .arg(output)
-        .status()?;
-    if !status.success() {
-        return Err(SabiaError::Other(format!(
-            "ffmpeg rubberband failed with status {status}"
-        )));
+        .output()
+        .map_err(|error| {
+            FilterFailure::Failed(format!(
+                "could not run ffmpeg ({error}); install the components or put ffmpeg on the path"
+            ))
+        })?;
+    if result.status.success() {
+        return Ok(());
     }
-    Ok(())
+    let message = String::from_utf8_lossy(&result.stderr);
+    if message.contains("No such filter") {
+        return Err(FilterFailure::NoSuchFilter);
+    }
+    Err(FilterFailure::Failed(format!(
+        "ffmpeg failed with status {}: {}",
+        result.status,
+        message.trim()
+    )))
+}
+
+/// Pitch and tempo with plain resampling, for an ffmpeg that has no rubberband: playing the
+/// samples at another rate moves both, so the tempo is corrected afterwards.
+// ponytail: lower quality than rubberband on large shifts; fine for a few semitones.
+fn resample_filter(input: &Path, pitch_ratio: f64, tempo_ratio: f64) -> Result<String, SabiaError> {
+    use lofty::file::AudioFile;
+    let rate = lofty::read_from_path(input)
+        .map_err(|error| SabiaError::Other(format!("failed reading {}: {error}", input.display())))?
+        .properties()
+        .sample_rate()
+        .unwrap_or(44_100);
+    let mut remaining = tempo_ratio / pitch_ratio;
+    let mut filter = format!(
+        "asetrate={:.0},aresample={rate}",
+        f64::from(rate) * pitch_ratio
+    );
+    // atempo only accepts factors between 0.5 and 2, so a larger change is done in steps.
+    while !(0.5..=2.0).contains(&remaining) {
+        let step = if remaining < 0.5 { 0.5 } else { 2.0 };
+        filter.push_str(&format!(",atempo={step}"));
+        remaining /= step;
+    }
+    filter.push_str(&format!(",atempo={remaining}"));
+
+    Ok(filter)
 }
 
 fn run_rubberband_pair_parallel(

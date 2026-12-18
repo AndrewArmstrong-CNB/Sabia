@@ -13,6 +13,10 @@ below.
 
 ## [Unreleased]
 
+### Fixed
+
+- Key and tempo changes no longer fail on a server without the downloaded components or whose ffmpeg has no rubberband filter: it uses the ffmpeg on the system's path when there is none in the components folder, and shifts with plain resampling when the filter is missing. A failure now says what is missing.
+
 ## [0.1.25] - 2026-12-18
 
 ### Changed
