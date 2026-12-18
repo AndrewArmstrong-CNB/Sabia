@@ -18,6 +18,9 @@ use crate::state::AppState;
 #[derive(Deserialize)]
 pub(crate) struct WsQuery {
     tv: Option<String>,
+    /// Set by the window that is the display of the session, which keeps it open.
+    #[serde(default)]
+    screen: bool,
 }
 
 pub(crate) async fn handle_upgrade(
@@ -28,20 +31,31 @@ pub(crate) async fn handle_upgrade(
 ) -> Response {
     // A paired phone is bound to its TV; a browser picks one in the query,
     // because it cannot set headers on a socket.
+    let paired = session
+        .as_ref()
+        .is_some_and(|session| session.0.phone.is_some());
     let scope = match session.as_ref().map(|session| &session.0) {
         Some(session) if session.phone.is_some() => session.tv.clone(),
         _ => query.tv.filter(|id| !id.is_empty()),
+    };
+    let display = if query.screen && !paired {
+        scope.clone()
+    } else {
+        None
     };
     if let Some(id) = &scope {
         if !state.tv_exists(id) {
             return (StatusCode::NOT_FOUND, "unknown tv session").into_response();
         }
     }
-    upgrade.on_upgrade(move |socket| run(state, socket, scope))
+    upgrade.on_upgrade(move |socket| run(state, socket, scope, display))
 }
 
-async fn run(state: AppState, socket: WebSocket, scope: Option<String>) {
+async fn run(state: AppState, socket: WebSocket, scope: Option<String>, display: Option<String>) {
     let client_id = next_client_id();
+    if let Some(id) = &display {
+        state.tv_window_opened(id);
+    }
     tracing::debug!(%client_id, "ws connected");
 
     let (mut sender, mut receiver) = socket.split();
@@ -102,6 +116,10 @@ async fn run(state: AppState, socket: WebSocket, scope: Option<String>) {
     tokio::select! {
         _ = outbound => {},
         _ = inbound => {},
+    }
+
+    if let Some(id) = &display {
+        state.tv_window_closed(id);
     }
 
     // Release any session-scoped state the client owned.

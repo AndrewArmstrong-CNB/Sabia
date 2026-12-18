@@ -128,7 +128,11 @@ const WS_KEEPALIVE_MS = 25_000;
 const wsUrl = (): string => {
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
 
-  const scope = activeTv === null ? '' : `?tv=${encodeURIComponent(activeTv)}`;
+  // A screen window tells the server it is the display, which keeps its session open.
+  const scope =
+    activeTv === null
+      ? ''
+      : `?tv=${encodeURIComponent(activeTv)}${isScreenWindow() ? '&screen=true' : ''}`;
 
   return `${proto}//${window.location.host}/ws${scope}`;
 };

@@ -15,6 +15,7 @@ below.
 
 ### Fixed
 
+- Screen: a screen session stays available for as long as its window is open, even when the browser slows the page down in the background, and closes as soon as its last window is closed.
 - Screen: the countdown between lyrics is shown once, as the large number, instead of twice.
 - Screen: a screen left idle no longer stops answering. After a while it could lose its connection to the server and ignore "play" until the page was reloaded; it now reconnects by itself and starts the queue.
 
