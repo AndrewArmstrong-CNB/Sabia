@@ -66,15 +66,22 @@ pub(crate) fn ffmpeg_path() -> PathBuf {
     vendor_dir().join(name)
 }
 
-/// The ffmpeg to run: the one the setup downloaded, else the one on the system's path, so a
-/// server whose components were never installed can still shift a key or a tempo.
+/// The ffmpeg to run. A server that only receives finished songs never ran the setup, so the
+/// first key or tempo change fetches it (or links the one on the system) instead of failing.
 pub(crate) fn ffmpeg_command() -> PathBuf {
-    let vendored = ffmpeg_path();
-    if vendored.is_file() {
-        vendored
-    } else {
-        PathBuf::from("ffmpeg")
+    // One download at a time: the stems of a song are shifted on two threads.
+    static FETCHING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = FETCHING
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if !ffmpeg_path().is_file()
+        && let Err(error) = step_download_ffmpeg()
+    {
+        tracing::warn!("ffmpeg is not installed and could not be fetched: {error}");
+        return PathBuf::from("ffmpeg");
     }
+
+    ffmpeg_path()
 }
 
 pub(crate) fn python_path() -> PathBuf {

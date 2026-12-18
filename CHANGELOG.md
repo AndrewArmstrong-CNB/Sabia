@@ -13,6 +13,10 @@ below.
 
 ## [Unreleased]
 
+### Fixed
+
+- A server that never ran the components setup (one that only receives finished songs) no longer fails on the first key or tempo change with "could not run ffmpeg": it fetches ffmpeg by itself, or links the one on the system, and then shifts.
+
 ## [0.1.17] - 2026-12-18
 
 ### Fixed

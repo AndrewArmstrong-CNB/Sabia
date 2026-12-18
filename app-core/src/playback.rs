@@ -468,7 +468,7 @@ fn run_ffmpeg_filter(input: &Path, output: &Path, filter: &str) -> Result<(), Fi
         .output()
         .map_err(|error| {
             FilterFailure::Failed(format!(
-                "could not run ffmpeg ({error}); install the components or put ffmpeg on the path"
+                "could not run ffmpeg ({error}); it is not installed and could not be downloaded, so install the components or put ffmpeg on the path"
             ))
         })?;
     if result.status.success() {
