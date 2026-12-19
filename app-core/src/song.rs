@@ -5,7 +5,7 @@ use std::{
 
 use lofty::{
     file::{AudioFile, TaggedFileExt},
-    tag::Accessor,
+    tag::{Accessor, ItemKey},
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -105,6 +105,8 @@ pub struct MetadataLocks {
     pub cover: bool,
     #[serde(default)]
     pub language: bool,
+    #[serde(default)]
+    pub year: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -117,6 +119,9 @@ pub struct Song {
     pub album: String,
     #[serde(default)]
     pub genre: Option<String>,
+    /// Release year, from the file tag or the music catalogue.
+    #[serde(default)]
+    pub year: Option<u16>,
     pub duration_secs: f64,
     pub album_art_path: Option<PathBuf>,
     pub is_analyzed: bool,
@@ -261,6 +266,9 @@ impl Song {
 
         self.apply_source_metadata(title, artist, album, genre, album_art_path);
         self.duration_secs = duration_secs;
+        if !self.metadata_locks.year && self.year.is_none() {
+            self.year = tag_year(&self.path);
+        }
         if !self.metadata_locks.language
             && self
                 .language
@@ -402,6 +410,7 @@ pub(crate) fn build_song(
         usdx: None,
         origin: SongOrigin::LocalFile,
         no_stems,
+        year: tag_year(path),
         metadata_locks: MetadataLocks::default(),
     })
 }
@@ -526,6 +535,7 @@ pub(crate) fn build_nge_song(path: &Path, cache: &CacheDir) -> Result<Song, Sabi
         usdx: None,
         origin: SongOrigin::LocalFile,
         no_stems: meta.no_stems,
+        year: None,
         metadata_locks: MetadataLocks::default(),
     })
 }
@@ -590,6 +600,17 @@ pub(crate) fn try_read_transcript_meta(cache: &CacheDir, hash: &str) -> Option<T
 }
 
 type MediaMetadata = (String, String, String, String, f64, Option<Vec<u8>>);
+
+/// The release year the file's tag carries, when it is a plausible one.
+fn tag_year(path: &Path) -> Option<u16> {
+    let tagged = lofty::read_from_path(path).ok()?;
+    let tag = tagged.primary_tag().or_else(|| tagged.first_tag())?;
+    [ItemKey::RecordingDate, ItemKey::Year]
+        .into_iter()
+        .filter_map(|key| tag.get_string(key))
+        .find_map(|date| date.get(..4)?.parse().ok())
+        .filter(|year| (1900..=2100).contains(year))
+}
 
 fn read_metadata(path: &Path) -> Result<MediaMetadata, SabiaError> {
     let tagged = lofty::read_from_path(path)

@@ -13,6 +13,13 @@ below.
 
 ## [Unreleased]
 
+## [0.1.31] - 2026-12-18
+
+### Added
+
+- Quiz: a new party game for everyone connected by phone. Open "Quiz" in the profile menu, pick the kinds of questions (guess the song from a sample, complete the lyric, who sings it, which decade), scan the QR code and play. Answers are scored by speed, and the scores update on every phone.
+- Library: songs now keep their release year. It is read from the file, filled in from the music catalogue on "Refresh metadata" (including Studio songs, where only the year is added) and can be edited in "Edit song info".
+
 ## [0.1.30] - 2026-12-18
 
 ### Added

@@ -793,7 +793,9 @@ fn refresh_metadata_one(
         return Ok(false);
     }
     if crate::playback::song_is_nge(&song) {
-        if !song.fill_bundle_language() {
+        let language = song.fill_bundle_language();
+        let year = crate::metadata_lookup::sync_year_with_catalogue(&mut song);
+        if !(language || year) {
             return Ok(false);
         }
         library_db::update_song_fields(file_hash, &song).map_err(|e| e.to_string())?;

@@ -26,6 +26,9 @@ const Playback = lazy(() =>
 const ScreenPage = lazy(() =>
   import('@/features/screen/screen-page').then((module) => ({ default: module.ScreenPage })),
 );
+const QuizHost = lazy(() =>
+  import('@/features/quiz/quiz-host').then((module) => ({ default: module.QuizHost })),
+);
 const SettingsPage = lazy(() =>
   import('@/features/settings/settings').then((module) => ({ default: module.SettingsPage })),
 );
@@ -51,6 +54,7 @@ const InnerWrapper = () => (
             </Route>
             <Route path="/playback" element={<Playback />} />
             <Route path="/screen" element={<ScreenPage />} />
+            <Route path="/quiz" element={<QuizHost />} />
           </Routes>
         </Suspense>
       </BrowserRouter>

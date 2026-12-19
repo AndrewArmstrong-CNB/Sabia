@@ -11,6 +11,7 @@ import {
 } from '@/features/playback-queue/use-playback-queue';
 import { useCurrentProfile } from '@/features/profiles/hooks/use-current-profile';
 import { useProfiles } from '@/features/profiles/queries/use-profiles';
+import { QuizPhone } from '@/features/quiz/quiz-phone';
 import { RemoteDiscover } from '@/features/remote/remote-discover';
 import { RemoteMiniPlayer } from '@/features/remote/remote-mini-player';
 import { RemoteProfile } from '@/features/remote/remote-profile';
@@ -97,6 +98,7 @@ export const RemoteQueuePage = () => {
   return (
     <div className="mx-auto flex h-dvh max-w-xl flex-col overflow-x-hidden">
       <DuetSingersDialog />
+      <QuizPhone />
       <header className="flex items-center justify-between gap-3 px-4 pt-4 pb-2">
         <h1 className="text-3xl font-bold">{current?.label()}</h1>
         <ProfileButton />

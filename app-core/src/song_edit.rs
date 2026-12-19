@@ -39,6 +39,8 @@ pub struct SongMetadataEdit {
     pub album: String,
     pub genre: Option<String>,
     #[serde(default)]
+    pub year: Option<u16>,
+    #[serde(default)]
     pub language: LanguageEdit,
     pub cover: CoverEdit,
 }
@@ -126,6 +128,14 @@ pub fn update_song_metadata(file_hash: &str, edit: SongMetadataEdit) -> Result<S
     if song.genre != genre {
         song.genre = genre;
         song.metadata_locks.genre = true;
+    }
+
+    if edit.year.is_some_and(|year| !(1900..=2100).contains(&year)) {
+        return Err("year is out of range".into());
+    }
+    if song.year != edit.year {
+        song.year = edit.year;
+        song.metadata_locks.year = true;
     }
 
     apply_language(&mut song, &edit.language)?;

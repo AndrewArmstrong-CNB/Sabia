@@ -6,6 +6,7 @@ import {
   ListMusicIcon,
   MicVocalIcon,
   MonitorPlayIcon,
+  PartyPopperIcon,
   TrophyIcon,
   UserIcon,
 } from 'lucide-react';
@@ -50,6 +51,25 @@ const profileDialog = (profile: string | null | undefined): 'select-profile' | '
 
 const menuPlacement = (mobile: boolean): { side: 'top' | 'right'; align: 'start' | 'end' } =>
   mobile ? { side: 'top', align: 'start' } : { side: 'right', align: 'end' };
+
+type AdminItemsProps = {
+  openFlags: number;
+  setMode: ReturnType<typeof useDialog>['setMode'];
+};
+
+const AdminItems = ({ openFlags, setMode }: AdminItemsProps) => (
+  <>
+    <DropdownMenuItem onClick={() => setMode('playlists')}>
+      <ListMusicIcon />
+      {t('playlists.title')}
+    </DropdownMenuItem>
+    <DropdownMenuItem onClick={() => setMode('flagged-songs')}>
+      <FlagIcon />
+      {t('songFlags.flaggedTitle')}
+      {openFlags > 0 && <span className="ml-auto text-xs text-muted-foreground">{openFlags}</span>}
+    </DropdownMenuItem>
+  </>
+);
 
 export const Actions = ({ registerCallback, focusedSidebarIndex }: ActionsProps) => {
   const { setMode } = useDialog();
@@ -184,6 +204,18 @@ export const Actions = ({ registerCallback, focusedSidebarIndex }: ActionsProps)
                 <CogIcon />
                 {t('common.settings')}
               </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => {
+                  setDropdownOpen(false);
+                  if (isMobile) {
+                    setOpen(false);
+                  }
+                  void navigate('/quiz');
+                }}
+              >
+                <PartyPopperIcon />
+                {t('quiz.title')}
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={openScreenWindow}>
                 <MonitorPlayIcon />
                 {t('screen.open')}
@@ -192,21 +224,7 @@ export const Actions = ({ registerCallback, focusedSidebarIndex }: ActionsProps)
                 <MicVocalIcon />
                 {t('requests.title')}
               </DropdownMenuItem>
-              {flagData?.admin === true && (
-                <DropdownMenuItem onClick={() => setMode('playlists')}>
-                  <ListMusicIcon />
-                  {t('playlists.title')}
-                </DropdownMenuItem>
-              )}
-              {flagData?.admin === true && (
-                <DropdownMenuItem onClick={() => setMode('flagged-songs')}>
-                  <FlagIcon />
-                  {t('songFlags.flaggedTitle')}
-                  {openFlags > 0 && (
-                    <span className="ml-auto text-xs text-muted-foreground">{openFlags}</span>
-                  )}
-                </DropdownMenuItem>
-              )}
+              {flagData?.admin === true && <AdminItems openFlags={openFlags} setMode={setMode} />}
               <DropdownMenuItem onClick={() => setMode('about')}>
                 <InfoIcon />
                 {t('menu.sidebar.actions.about')}

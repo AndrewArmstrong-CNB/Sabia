@@ -18,4 +18,7 @@ pub(crate) const REMOTE_COMMANDS: &[&str] = &[
     "request_playback_command",
     "request_playback_control",
     "request_queue_playback",
+    "load_quiz",
+    "join_quiz",
+    "answer_quiz",
 ];

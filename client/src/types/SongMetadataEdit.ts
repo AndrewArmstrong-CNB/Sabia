@@ -2,4 +2,4 @@
 import type { CoverEdit } from "./CoverEdit";
 import type { LanguageEdit } from "./LanguageEdit";
 
-export type SongMetadataEdit = { title: string, artist: string, album: string, genre: string | null, language: LanguageEdit, cover: CoverEdit, };
+export type SongMetadataEdit = { title: string, artist: string, album: string, genre: string | null, year: number | null, language: LanguageEdit, cover: CoverEdit, };

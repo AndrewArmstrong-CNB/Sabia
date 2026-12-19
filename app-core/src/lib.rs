@@ -17,6 +17,7 @@ mod playback;
 mod playback_queue;
 mod playback_session;
 mod profile;
+mod quiz;
 mod remote_control;
 mod scanner;
 mod secret;
@@ -77,6 +78,7 @@ pub use playback_session::{
     DuetPart, DuetSingers, PlaybackPlayer, PlaybackSession, PlaybackSessionStore,
 };
 pub use profile::ProfileStore;
+pub use quiz::{Quiz, QuizSample, QuizSettings, QuizView};
 pub use remote_control::{RemoteInfo, lan_ip};
 pub use scanner::{CacheReconcileSummary, reconcile_cache, start_scan};
 pub use song::{Song, SongOrigin};

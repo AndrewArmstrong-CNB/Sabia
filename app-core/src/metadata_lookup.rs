@@ -275,7 +275,8 @@ pub(crate) fn sync_with_catalogue(song: &mut Song, before: &Song) {
     let wants_album = album_unknown(song) && !locks.album;
     let wants_genre = song.genre.is_none() && !locks.genre;
     let wants_cover = song.album_art_path.is_none() && !locks.cover;
-    if !(wants_artist || wants_album || wants_genre || wants_cover) {
+    let wants_year = song.year.is_none() && !locks.year;
+    if !(wants_artist || wants_album || wants_genre || wants_cover || wants_year) {
         return;
     }
 
@@ -298,6 +299,9 @@ pub(crate) fn sync_with_catalogue(song: &mut Song, before: &Song) {
     if wants_genre {
         song.genre = found.genre;
     }
+    if wants_year {
+        song.year = found.year;
+    }
     if wants_cover
         && let Some(bytes) = found
             .cover_url
@@ -310,6 +314,21 @@ pub(crate) fn sync_with_catalogue(song: &mut Song, before: &Song) {
             song.album_art_path = Some(path);
         }
     }
+}
+
+/// Fills only the release year of a song whose identity the library must not
+/// touch (Studio bundles), from a confident catalogue match. Returns whether it changed.
+pub(crate) fn sync_year_with_catalogue(song: &mut Song) -> bool {
+    if song.year.is_some() || song.metadata_locks.year {
+        return false;
+    }
+    let year = search(song)
+        .ok()
+        .and_then(|found| found.into_iter().next())
+        .filter(|found| found.confident)
+        .and_then(|found| found.year);
+    song.year = year;
+    year.is_some()
 }
 
 const MAX_TERM_CHARS: usize = 100;

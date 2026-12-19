@@ -374,6 +374,7 @@ impl JellyfinSource {
                 cover_tag,
             },
             no_stems: false,
+            year: None,
             metadata_locks: Default::default(),
         })
     }

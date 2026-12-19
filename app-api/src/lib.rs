@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex};
 use app_core::{
     AnalysisQueue, AppConfig, CacheStats, LibraryMenuItems, LibrarySource, LoadSongsParams,
     PixabayVideoDownloaded, PlaybackQueue, PlaybackSession, PlaybackSessionStore, ProfileStore,
-    SongTarget, SongsStore, ensure_mp3_stems_ready_payload, load_lyrics_file, load_sidecar_lrc,
-    save_lyrics_and_realign, search_lrclib_for_hash, shift_key_done_payload,
+    Quiz, QuizSettings, SongTarget, SongsStore, ensure_mp3_stems_ready_payload, load_lyrics_file,
+    load_sidecar_lrc, save_lyrics_and_realign, search_lrclib_for_hash, shift_key_done_payload,
     shift_tempo_done_payload,
 };
 use serde::{Deserialize, Serialize};
@@ -20,6 +20,7 @@ pub trait CommandRuntime: Send + Sync + 'static {
 pub struct CommandState {
     runtime: Arc<dyn CommandRuntime>,
     playback_queue: Arc<PlaybackQueue>,
+    quiz: Arc<Quiz>,
     playback_sessions: Arc<PlaybackSessionStore>,
     playback_status: Arc<Mutex<PlaybackStatus>>,
     playback_progress: Arc<Mutex<PlaybackProgress>>,
@@ -32,6 +33,7 @@ impl CommandState {
         Self {
             runtime,
             playback_queue: Arc::new(PlaybackQueue::default()),
+            quiz: Arc::new(Quiz::default()),
             playback_sessions: Arc::new(PlaybackSessionStore::default()),
             playback_status: Arc::new(Mutex::new(PlaybackStatus::default())),
             playback_progress: Arc::new(Mutex::new(PlaybackProgress::default())),
@@ -997,6 +999,12 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
         }
         "trigger_setup" => vendor::trigger_setup(events, payload),
 
+        // ── Quiz ─────────────────────────────────────────────────────────
+        "load_quiz" | "load_quiz_sample" | "open_quiz" | "join_quiz" | "start_quiz"
+        | "answer_quiz" | "reveal_quiz" | "next_quiz" | "close_quiz" => {
+            quiz_cmd(state.quiz.clone(), events, name, payload).await
+        }
+
         _ => Err(CommandError {
             status: 404,
             message: format!("unknown command {name}"),
@@ -1148,6 +1156,46 @@ fn shift_tempo_cmd(events: EventEmitter, payload: Value) -> CmdResult {
         events.emit("shift-tempo-done", &payload);
     });
     Ok(Value::Null)
+}
+
+/// Every quiz change is broadcast, so the host screen and the phones stay on the same question.
+async fn quiz_cmd(quiz: Arc<Quiz>, events: EventEmitter, name: &str, payload: Value) -> CmdResult {
+    #[derive(Deserialize)]
+    struct Join {
+        name: String,
+    }
+    #[derive(Deserialize)]
+    struct Answer {
+        name: String,
+        choice: usize,
+    }
+
+    let view = match name {
+        "load_quiz" => {
+            return serde_json::to_value(quiz.view().map_err(ApiError::bad_request)?)
+                .map_err(serde_err);
+        }
+        "load_quiz_sample" => {
+            let sample = quiz.sample().map_err(ApiError::bad_request)?;
+            return serde_json::to_value(sample).map_err(serde_err);
+        }
+        "open_quiz" => quiz.open(deserialize::<QuizSettings>(payload)?),
+        "join_quiz" => quiz.join(&deserialize::<Join>(payload)?.name),
+        "answer_quiz" => {
+            let answer: Answer = deserialize(payload)?;
+            quiz.answer(&answer.name, answer.choice)
+        }
+        "start_quiz" => tokio::task::spawn_blocking(move || quiz.start())
+            .await
+            .map_err(blocking_task_err)?,
+        "reveal_quiz" => quiz.reveal(),
+        "next_quiz" => quiz.next(),
+        _ => quiz.close(),
+    }
+    .map_err(ApiError::bad_request)?;
+
+    events.emit("quiz-changed", &view);
+    serde_json::to_value(view).map_err(serde_err)
 }
 
 fn ensure_mp3_stems_cmd(events: EventEmitter, payload: Value) -> CmdResult {

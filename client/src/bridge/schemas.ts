@@ -252,6 +252,7 @@ export const songSchema: z.ZodType<Song> = z.object({
   artist: z.string(),
   album: z.string(),
   genre: nullableString,
+  year: z.number().nullable(),
   duration_secs: z.number(),
   album_art_path: nullableString,
   is_analyzed: z.boolean(),
@@ -272,6 +273,7 @@ export const songSchema: z.ZodType<Song> = z.object({
     genre: z.boolean(),
     cover: z.boolean(),
     language: z.boolean(),
+    year: z.boolean(),
   }),
 });
 

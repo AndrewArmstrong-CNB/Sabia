@@ -48,12 +48,17 @@ type EditMetadataFormProps = {
   onClose: () => void;
 };
 
+const yearText = (year: number | null): string => (year === null ? '' : String(year));
+
+const yearValue = (text: string): number | null => (text === '' ? null : Number(text));
+
 const EditMetadataForm = ({ song, onClose }: EditMetadataFormProps) => {
   const queryClient = useQueryClient();
   const [title, setTitle] = useState(song.title);
   const [artist, setArtist] = useState(song.artist);
   const [album, setAlbum] = useState(song.album);
   const [genre, setGenre] = useState(song.genre ?? '');
+  const [year, setYear] = useState(yearText(song.year));
   const initialLanguage = isDisplayableLanguage(song.language) ? song.language : AUTO_LANGUAGE;
   const [language, setLanguage] = useState(initialLanguage);
   const [cover, setCover] = useState<PendingCover>(KEEP_COVER);
@@ -79,6 +84,7 @@ const EditMetadataForm = ({ song, onClose }: EditMetadataFormProps) => {
         artist,
         album,
         genre: genre === '' ? null : genre,
+        year: yearValue(year),
         language: languageEdit(initialLanguage, language),
         cover: cover.edit,
       });
@@ -146,6 +152,18 @@ const EditMetadataForm = ({ song, onClose }: EditMetadataFormProps) => {
             value={genre}
             onChange={(event) => setGenre(event.target.value)}
             maxLength={500}
+          />
+        </Field>
+        <Field>
+          <Label htmlFor="edit-metadata-year">{t('library.editMetadata.year')}</Label>
+          <Input
+            id="edit-metadata-year"
+            type="number"
+            inputMode="numeric"
+            min={1900}
+            max={2100}
+            value={year}
+            onChange={(event) => setYear(event.target.value)}
           />
         </Field>
         <Field>

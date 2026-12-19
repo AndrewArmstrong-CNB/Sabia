@@ -3,4 +3,4 @@
 /**
  * Fields the user edited by hand. Source refreshes leave these untouched.
  */
-export type MetadataLocks = { title: boolean, artist: boolean, album: boolean, genre: boolean, cover: boolean, language: boolean, };
+export type MetadataLocks = { title: boolean, artist: boolean, album: boolean, genre: boolean, cover: boolean, language: boolean, year: boolean, };
