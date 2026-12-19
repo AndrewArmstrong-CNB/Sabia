@@ -38,7 +38,7 @@ const attributions = [
   },
   {
     name: 'menu.info.attributions.forcedAlignment',
-    value: 'WhisperX, torchaudio, Qwen3-ForcedAligner',
+    value: 'WhisperX, torchaudio, Qwen3-ForcedAligner, SOFA',
   },
   {
     name: 'menu.info.attributions.cjkRomanization',

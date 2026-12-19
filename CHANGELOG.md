@@ -13,6 +13,10 @@ below.
 
 ## [Unreleased]
 
+### Added
+
+- Experimental SOFA singing aligner for English lyrics: set `align_backend` to `sofa` for word timings tuned to sung vocals on songs with timed lyrics. Anything it cannot handle falls back to the Qwen aligner. Its model is released for non-commercial use only.
+
 ## [0.1.32] - 2026-12-19
 
 ### Added

@@ -315,7 +315,7 @@ def _align_and_build(raw_segments: list[dict], audio, language: str, device: str
     is_cjk = cjk.is_cjk(language)
 
     import qwen_align
-    if get_align_backend() == "qwen" and qwen_align.is_supported(language):
+    if get_align_backend() in ("qwen", "sofa") and qwen_align.is_supported(language):
         qwen_result = _align_and_build_qwen(raw_segments, audio, language, pre_align_cleanup)
         if qwen_result is not None:
             return qwen_result

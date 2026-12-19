@@ -105,33 +105,43 @@ def align_lyrics(
     progress(80, f"Final alignment from {vocal_start:.1f}s...")
 
     import qwen_align
+    import sofa_align
+    backend = get_align_backend()
     fallback = None
-    if get_align_backend() == "qwen" and not qwen_align.is_supported(language):
+    if backend == "sofa" and line_windows is not None and sofa_align.is_supported(language):
+        sofa_segments, sofa_problem = _align_lyrics_sofa(
+            clean_lines, line_spans, audio, language, line_windows,
+        )
+        if sofa_segments is not None:
+            return _lyrics_result(
+                sofa_segments, "sofa", language, audio, line_windows, skipped,
+                clean_lines, duration_secs,
+            )
+        fallback = f"sofa {sofa_problem}"
+    elif backend == "sofa":
+        fallback = (
+            f"language {language} is not covered by SOFA"
+            if not sofa_align.is_supported(language)
+            else "SOFA needs line timings"
+        )
+    if backend == "sofa":
+        print(f"[sabia:LOG] Falling back to qwen: {fallback}", flush=True)
+
+    use_qwen = backend in ("qwen", "sofa")
+    if use_qwen and not qwen_align.is_supported(language):
         fallback = f"language {language} is not covered by the qwen aligner"
         print(f"[sabia:LOG] Falling back to wav2vec2: {fallback}", flush=True)
-    if get_align_backend() == "qwen" and qwen_align.is_supported(language):
+    if use_qwen and qwen_align.is_supported(language):
         qwen_segments, qwen_problem = _align_lyrics_qwen(
             clean_lines, line_spans, audio, language, vocal_start, vocal_end, pre_align_cleanup,
             line_windows,
         )
         fallback = f"qwen {qwen_problem}"
         if qwen_segments is not None:
-            clamped = _clamp_to_windows(qwen_segments, line_windows, duration_secs)
-            _trim_words_to_vocals(qwen_segments, audio)
-            qwen_segments = _restore_instrumental(qwen_segments, skipped, len(clean_lines))
-            progress(90, f"Alignment complete: {len(qwen_segments)} segments, lang={language}")
-            if qwen_segments:
-                print(f"[sabia:LOG] First segment: '{qwen_segments[0]['text'][:100]}'", flush=True)
-                print(f"[sabia:LOG] Last segment: '{qwen_segments[-1]['text'][:100]}'", flush=True)
-            return {
-                "language": language,
-                "segments": qwen_segments,
-                "source": "lyrics",
-                "quality": check_alignment(
-                    qwen_segments, audio, "qwen",
-                    line_timed=line_windows is not None, clamped=clamped,
-                ),
-            }
+            return _lyrics_result(
+                qwen_segments, "qwen", language, audio, line_windows, skipped,
+                clean_lines, duration_secs,
+            )
         print(
             f"[sabia:LOG] Falling back to wav2vec2 ({fallback})",
             flush=True,
@@ -660,6 +670,67 @@ def _align_lyrics_qwen(
         f"[sabia:LOG] Qwen lyrics alignment: {len(segments)} lines, {total_words} tokens",
         flush=True,
     )
+    return segments, ""
+
+
+def _lyrics_result(
+    segments: list[dict],
+    aligner: str,
+    language: str,
+    audio,
+    line_windows: list[tuple[float, float]] | None,
+    skipped: list,
+    clean_lines: list[str],
+    duration_secs: float,
+) -> dict:
+    """Finish an alignment: clamp to line windows, trim to vocals, restore instrumental lines."""
+    clamped = _clamp_to_windows(segments, line_windows, duration_secs)
+    _trim_words_to_vocals(segments, audio)
+    segments = _restore_instrumental(segments, skipped, len(clean_lines))
+    progress(90, f"Alignment complete: {len(segments)} segments, lang={language}")
+    if segments:
+        print(f"[sabia:LOG] First segment: '{segments[0]['text'][:100]}'", flush=True)
+        print(f"[sabia:LOG] Last segment: '{segments[-1]['text'][:100]}'", flush=True)
+    return {
+        "language": language,
+        "segments": segments,
+        "source": "lyrics",
+        "quality": check_alignment(
+            segments, audio, aligner,
+            line_timed=line_windows is not None, clamped=clamped,
+        ),
+    }
+
+
+def _align_lyrics_sofa(
+    clean_lines: list[str],
+    line_spans: list[list[tuple[int, int, str]]],
+    audio,
+    language: str,
+    line_windows: list[tuple[float, float]],
+) -> tuple[list[dict] | None, str]:
+    """Align each timed lyric line with SOFA and map its words back to the line.
+
+    Returns ``(None, reason)`` on any SOFA failure so the caller falls back to Qwen.
+    """
+    import sofa_align
+
+    raw_segments = _window_segments(clean_lines, line_windows, len(audio) / 16000)
+    try:
+        result = sofa_align.sofa_align(raw_segments, audio, language)
+    except sofa_align.SofaUnsupportedError as e:
+        print(f"[sabia:LOG] SOFA aligner unsupported: {e}", flush=True)
+        return None, f"unsupported: {e}"
+    except Exception as e:
+        print(f"[sabia:LOG] SOFA aligner failed: {e}", flush=True)
+        return None, f"failed: {e}"
+
+    if not result["word_segments"]:
+        return None, "returned no words"
+
+    segments = _map_words_to_lines(result, clean_lines, line_spans, language, line_windows)
+    if not segments:
+        return None, "returned no lines"
     return segments, ""
 
 

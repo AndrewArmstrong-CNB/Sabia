@@ -39,6 +39,8 @@ def set_align_backend(name):
 
     - ``"whisperx"`` (default): pure-Python CTC Viterbi.
     - ``"ctc"``: torchaudio ``forced_align`` C++/CUDA kernel.
+    - ``"sofa"``: SOFA singing aligner for line-timed English lyrics (see
+      ``sofa_align``); anything it cannot do falls back to ``"qwen"``.
     - ``"qwen"``: Qwen3-ForcedAligner token-classification model. Handled
       directly by the transcribe/align callers (see ``qwen_align``); when a song
       falls outside its support (unsupported language, over-length audio, or any
@@ -46,7 +48,7 @@ def set_align_backend(name):
       treats any non-``"ctc"`` backend as ``whisperx``.
     """
     global _align_backend
-    _align_backend = name if name in ("whisperx", "ctc", "qwen") else "whisperx"
+    _align_backend = name if name in ("whisperx", "ctc", "qwen", "sofa") else "whisperx"
 
 
 def get_align_backend() -> str:

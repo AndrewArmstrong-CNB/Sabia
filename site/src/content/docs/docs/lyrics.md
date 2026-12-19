@@ -61,6 +61,17 @@ Notes:
 - **Length** — the model handles up to ~5 minutes of audio per pass. The Whisper path aligns each segment against its own slice, so full songs are fine; a single over-long lyrics pass falls back to wav2vec2.
 - **Safety** — any failure (unsupported language, over-length audio, OOM after a CPU retry, load error) falls back to WhisperX. The model weights (~1.8 GB) download on first use. Does not affect the Parakeet native-timestamp path.
 
+### SOFA aligner (experimental)
+
+Aligns English lyrics with [SOFA](https://github.com/qiuqiao/SOFA) (MIT), a singing-oriented forced aligner, using the [SynthGT checkpoint](https://huggingface.co/Silasimo/SOFA-SynthGT), which is licensed **CC-BY-NC-SA-4.0 (non-commercial)**. Set `align_backend` to `sofa`.
+
+Notes:
+
+- **Requirements** — English lyrics that carry line timings (LRC). Each line is cut from the vocal stem and aligned on its own. Anything else, or any failure, falls back to the Qwen aligner.
+- **First use** — downloads SOFA at a pinned commit, builds a separate Python environment (its dependencies conflict with the main one) and downloads the 1.2 GB checkpoint, verified against a pinned SHA-256. This needs network access and several GB of disk under the models folder.
+- **Words** — each lyric word is looked up in CMUdict, with a neural fallback for unknown words (`g2p_en`).
+- **Devices** — SOFA picks CUDA, MPS or CPU on its own; on Windows the isolated environment installs CPU-only PyTorch.
+
 ## Language Support
 
 The language is auto-detected from the audio. You can override it per song from the song-list controls. Sabiá includes Noto Sans CJK fonts for Chinese, Cantonese, Japanese, and Korean lyrics.

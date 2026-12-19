@@ -518,7 +518,7 @@ impl AppConfig {
     pub fn align_backend(&self) -> &str {
         self.align_backend
             .as_deref()
-            .filter(|backend| matches!(*backend, "qwen" | "whisperx" | "ctc"))
+            .filter(|backend| matches!(*backend, "qwen" | "whisperx" | "ctc" | "sofa"))
             .unwrap_or("qwen")
     }
 
