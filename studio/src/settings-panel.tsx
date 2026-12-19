@@ -73,6 +73,11 @@ const ALIGNERS: Choice[] = [
   { value: 'qwen', label: 'Qwen3 — recomendado; outros idiomas usam o wav2vec2' },
   { value: 'whisperx', label: 'WhisperX (wav2vec2) — o alinhador anterior' },
   { value: 'ctc', label: 'CTC — experimental' },
+  {
+    value: 'sofa',
+    label:
+      'SOFA — voz cantada em inglês com a letra sincronizada (experimental; modelo só para uso não comercial)',
+  },
 ];
 
 function Field({
