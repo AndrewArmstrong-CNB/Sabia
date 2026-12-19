@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react';
 
-import { t } from '@/i18n';
 import { Hint } from '@/features/settings/components/settings-controls';
-import { Button } from '@/shared/components/ui/button';
-import { Field } from '@/shared/components/ui/field';
-import { Label } from '@/shared/components/ui/label';
+import { t } from '@/i18n';
 import {
   allowListingOutputs,
   getSavedOutput,
@@ -14,6 +11,9 @@ import {
   watchDevices,
   type AudioOutput,
 } from '@/shared/audio-output';
+import { Button } from '@/shared/components/ui/button';
+import { Field } from '@/shared/components/ui/field';
+import { Label } from '@/shared/components/ui/label';
 
 export const AudioOutputField = () => {
   const [outputs, setOutputs] = useState<AudioOutput[]>([]);
@@ -45,7 +45,9 @@ export const AudioOutputField = () => {
   return (
     <Field>
       <Label htmlFor="settings-audio-output">{t('settings.audioOutput')}</Label>
-      <Hint>{supported ? t('settings.audioOutputHint') : t('settings.audioOutputUnsupported')}</Hint>
+      <Hint>
+        {supported ? t('settings.audioOutputHint') : t('settings.audioOutputUnsupported')}
+      </Hint>
       <select
         id="settings-audio-output"
         disabled={!supported}

@@ -2,7 +2,13 @@ import { z } from 'zod';
 
 import { invoke, listen, type UnlistenFn } from './runtime';
 
-export const QUESTION_KINDS = ['guess_song', 'complete_lyric', 'artist', 'decade'] as const;
+export const QUESTION_KINDS = [
+  'guess_song',
+  'complete_lyric',
+  'artist',
+  'album',
+  'decade',
+] as const;
 
 export type QuestionKind = (typeof QUESTION_KINDS)[number];
 
@@ -42,7 +48,12 @@ export type QuizSettings = {
 };
 
 const quizSampleSchema = z
-  .object({ fileHash: z.string(), startSecs: z.number(), lengthSecs: z.number() })
+  .object({
+    fileHash: z.string(),
+    startSecs: z.number(),
+    pauseSecs: z.number(),
+    resumeUntilSecs: z.number().nullable(),
+  })
   .nullable();
 
 export type QuizSample = NonNullable<z.infer<typeof quizSampleSchema>>;

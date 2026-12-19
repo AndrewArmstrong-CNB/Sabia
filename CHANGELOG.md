@@ -13,6 +13,16 @@ below.
 
 ## [Unreleased]
 
+## [0.1.32] - 2026-12-19
+
+### Added
+
+- Quiz: pick a game from cards: guess songs from a single era (the 70s, 90s, 2000s…), or choose a mode — complete the lyric, what song is playing, trivia (artist, album and decade) or everything mixed. In "complete the lyric" the music plays and goes silent right at the missing word, then plays the word once the answer is revealed. Trivia gained a "Which album?" question.
+
+### Fixed
+
+- Quiz: question counters and scores showed raw placeholders such as "{value1}" instead of the numbers.
+
 ## [0.1.31] - 2026-12-18
 
 ### Added

@@ -24,6 +24,11 @@ const SPEED_POINTS: u32 = 500;
 /// Network latency allowance after the countdown ends.
 const GRACE_MS: u64 = 500;
 const SNIPPET_SECS: f64 = 15.0;
+/// How much of the music before a lyric line plays, so the singers have a lead-in.
+const LEAD_IN_SECS: f64 = 4.0;
+/// Silence kept before the missing word, so none of it leaks.
+const WORD_GAP_SECS: f64 = 0.05;
+const TAIL_SECS: f64 = 0.6;
 const MIN_LYRIC_WORDS: usize = 4;
 const FIRST_DECADE: u16 = 1950;
 const LAST_DECADE: u16 = 2020;
@@ -39,6 +44,8 @@ pub enum QuestionKind {
     CompleteLyric,
     /// Who sings the song.
     Artist,
+    /// The album the song is on.
+    Album,
     /// The decade the song came out in.
     Decade,
 }
@@ -69,8 +76,7 @@ struct Question {
     prompt: String,
     options: Vec<String>,
     correct: usize,
-    /// The song to sample and where to start, for `GuessSong`.
-    sample: Option<(String, f64)>,
+    sample: Option<QuizSample>,
 }
 
 struct Pick {
@@ -123,13 +129,16 @@ pub struct QuizView {
     pub total_ms: u64,
 }
 
-/// Where the host should start playing a `GuessSong` question.
-#[derive(Debug, Serialize)]
+/// The music of a question, in seconds of the song. The host plays from
+/// `start_secs` and goes silent at `pause_secs`; once the answer is revealed it
+/// plays on from there until `resume_until_secs`, when there is one.
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct QuizSample {
     pub file_hash: String,
     pub start_secs: f64,
-    pub length_secs: f64,
+    pub pause_secs: f64,
+    pub resume_until_secs: Option<f64>,
 }
 
 #[derive(Default)]
@@ -369,12 +378,7 @@ impl Quiz {
                 .as_ref()
                 .filter(|game| matches!(game.phase, QuizPhase::Question | QuizPhase::Reveal))
                 .and_then(|game| game.questions.get(game.round))
-                .and_then(|question| question.sample.clone())
-                .map(|(file_hash, start_secs)| QuizSample {
-                    file_hash,
-                    start_secs,
-                    length_secs: SNIPPET_SECS,
-                }))
+                .and_then(|question| question.sample.clone()))
         })
     }
 }
@@ -454,6 +458,10 @@ fn artist_unknown(song: &Song) -> bool {
     song.artist.trim().is_empty() || song.artist == "Unknown Artist"
 }
 
+fn album_unknown(song: &Song) -> bool {
+    song.album.trim().is_empty() || song.album == "Unknown Album"
+}
+
 fn make_question(
     kind: QuestionKind,
     song: &Song,
@@ -463,8 +471,15 @@ fn make_question(
     match kind {
         QuestionKind::GuessSong => {
             let wrong = distinct(pool.iter().map(label), &label(song), rng)?;
-            let start = (song.duration_secs * 0.3).min(song.duration_secs - SNIPPET_SECS);
-            let sample = Some((song.file_hash.clone(), start.max(0.0)));
+            let start = (song.duration_secs * 0.3)
+                .min(song.duration_secs - SNIPPET_SECS)
+                .max(0.0);
+            let sample = Some(QuizSample {
+                file_hash: song.file_hash.clone(),
+                start_secs: start,
+                pause_secs: start + SNIPPET_SECS,
+                resume_until_secs: None,
+            });
             Some(finish(kind, String::new(), label(song), wrong, sample, rng))
         }
         QuestionKind::Artist => {
@@ -480,6 +495,24 @@ fn make_question(
                 kind,
                 song.title.clone(),
                 song.artist.clone(),
+                wrong,
+                None,
+                rng,
+            ))
+        }
+        QuestionKind::Album => {
+            if album_unknown(song) {
+                return None;
+            }
+            let albums = pool
+                .iter()
+                .filter(|other| !album_unknown(other))
+                .map(|other| other.album.clone());
+            let wrong = distinct(albums, &song.album, rng)?;
+            Some(finish(
+                kind,
+                label(song),
+                song.album.clone(),
                 wrong,
                 None,
                 rng,
@@ -533,7 +566,7 @@ fn finish(
     prompt: String,
     right: String,
     wrong: Vec<String>,
-    sample: Option<(String, f64)>,
+    sample: Option<QuizSample>,
     rng: &mut impl Rng,
 ) -> Question {
     let mut options = vec![right];
@@ -562,38 +595,98 @@ fn last_word(line: &str) -> Option<&str> {
     (word.chars().count() >= 2).then_some(word)
 }
 
-/// A line of the song's own lyrics without its last word; the wrong options are
-/// the last words of its other lines.
-fn complete_lyric(song: &Song, rng: &mut impl Rng) -> Option<Question> {
-    let transcript = load_transcript(&song.file_hash).ok()?;
-    let lines: Vec<&str> = transcript
+struct Line {
+    text: String,
+    start: f64,
+    end: f64,
+    /// Each word with the second it starts at.
+    words: Vec<(String, f64)>,
+}
+
+fn lines_of(transcript: &serde_json::Value) -> Option<Vec<Line>> {
+    let lines = transcript
         .get("segments")?
         .as_array()?
         .iter()
-        .filter_map(|segment| segment.get("text")?.as_str())
-        .map(str::trim)
+        .filter_map(|segment| {
+            let words = segment
+                .get("words")
+                .and_then(|words| words.as_array())
+                .map(|words| {
+                    words
+                        .iter()
+                        .filter_map(|word| {
+                            Some((
+                                word.get("word")?.as_str()?.to_string(),
+                                word.get("start")?.as_f64()?,
+                            ))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            Some(Line {
+                text: segment.get("text")?.as_str()?.trim().to_string(),
+                start: segment.get("start")?.as_f64()?,
+                end: segment.get("end")?.as_f64()?,
+                words,
+            })
+        })
         .collect();
-    let candidates: Vec<&str> = lines
+    Some(lines)
+}
+
+/// Second the missing word starts at: its own timing when the line has word
+/// timing, otherwise its share of the line's text.
+fn word_start(line: &Line, word: &str, at: usize) -> f64 {
+    let timed = (line.words.len() > 1)
+        .then(|| {
+            line.words
+                .iter()
+                .rev()
+                .find(|(text, _)| text.trim_matches(|c: char| !c.is_alphanumeric()) == word)
+                .map(|(_, start)| *start)
+        })
+        .flatten();
+    timed.unwrap_or_else(|| {
+        line.start + (line.end - line.start) * (at as f64 / line.text.len().max(1) as f64)
+    })
+}
+
+/// A line of the song's own lyrics without its last word; the wrong options are
+/// the last words of its other lines. The music plays up to the missing word.
+fn complete_lyric(song: &Song, rng: &mut impl Rng) -> Option<Question> {
+    let lines = lines_of(&load_transcript(&song.file_hash).ok()?)?;
+    let candidates: Vec<&Line> = lines
         .iter()
-        .copied()
-        .filter(|line| line.split_whitespace().count() >= MIN_LYRIC_WORDS)
-        .filter(|line| last_word(line).is_some())
+        .filter(|line| line.text.split_whitespace().count() >= MIN_LYRIC_WORDS)
+        .filter(|line| last_word(&line.text).is_some())
         .collect();
     let line = *candidates.choose(rng)?;
-    let word = last_word(line)?;
+    let word = last_word(&line.text)?;
     let others = lines
         .iter()
-        .filter_map(|other| last_word(other))
+        .filter_map(|other| last_word(&other.text))
         .map(str::to_string);
     let wrong = distinct(others, word, rng)?;
-    let at = line.rfind(word)?;
-    let prompt = format!("{}{BLANK}{}", &line[..at], &line[at + word.len()..]);
+    let at = line.text.rfind(word)?;
+    let prompt = format!(
+        "{}{BLANK}{}",
+        &line.text[..at],
+        &line.text[at + word.len()..]
+    );
+    let pause = (word_start(line, word, at) - WORD_GAP_SECS).max(line.start);
+    let sample = Some(QuizSample {
+        file_hash: song.file_hash.clone(),
+        start_secs: (line.start - LEAD_IN_SECS).max(0.0),
+        pause_secs: pause,
+        resume_until_secs: Some(line.end + TAIL_SECS),
+    });
     Some(finish(
         QuestionKind::CompleteLyric,
         prompt,
         word.to_string(),
         wrong,
-        None,
+        sample,
         rng,
     ))
 }

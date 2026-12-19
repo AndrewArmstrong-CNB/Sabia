@@ -7,7 +7,7 @@ import { KIND_LABELS, OPTION_COLORS, optionLabel } from '@/features/quiz/quiz-la
 import { QuizScores } from '@/features/quiz/quiz-scores';
 import { QuizSetup } from '@/features/quiz/quiz-setup';
 import { useQuiz } from '@/features/quiz/use-quiz';
-import { useQuizSample } from '@/features/quiz/use-quiz-sample';
+import { useQuizSample, type SampleTarget } from '@/features/quiz/use-quiz-sample';
 import { RemoteQr } from '@/features/remote/remote-control-dialog';
 import { t } from '@/i18n';
 import { Button } from '@/shared/components/ui/button';
@@ -94,8 +94,15 @@ const Stage = ({
   );
 };
 
-const sampleRound = (quiz: QuizView): number | null =>
-  quiz.phase === 'question' && quiz.question?.kind === 'guess_song' ? quiz.round : null;
+const sampleTarget = (quiz: QuizView): SampleTarget | null => {
+  const withMusic =
+    quiz.question?.kind === 'guess_song' || quiz.question?.kind === 'complete_lyric';
+  if (!withMusic || (quiz.phase !== 'question' && quiz.phase !== 'reveal')) {
+    return null;
+  }
+
+  return { round: quiz.round, phase: quiz.phase };
+};
 
 /** The host is the quiz's clock: it closes the question when time or answers run out. */
 const useAutoReveal = (quiz: QuizView | undefined, remainingMs: number) => {
@@ -172,7 +179,7 @@ export const QuizHost = () => {
   const { busy, run } = useRun();
 
   useAutoReveal(quiz, remainingMs);
-  useQuizSample(quiz === undefined ? null : sampleRound(quiz));
+  useQuizSample(quiz === undefined ? null : sampleTarget(quiz));
 
   const leave = () => {
     void closeQuiz().catch(() => undefined);
