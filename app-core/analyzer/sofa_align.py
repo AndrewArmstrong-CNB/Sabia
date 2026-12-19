@@ -45,9 +45,11 @@ CKPT_SHA256 = "bcf551ab629e420d1754adc35b51f3039d0e3532ce18c05b1e9819069a2045c5"
 # SOFA's own requirements.txt pins numpy~=1.24 and pandas~=2.0, which have no
 # wheels for the Python 3.12 used on macOS, so the bounds are loosened.
 SOFA_PACKAGES = [
-    "torch", "torchaudio", "lightning>=2.0.0", "einops", "click", "h5py",
+    # torchaudio 2.9+ loads audio through torchcodec, which SOFA does not install.
+    "torch<2.9", "torchaudio<2.9", "soundfile", "lightning>=2.0.0", "einops", "click", "h5py",
     "librosa<0.10", "numpy<2", "pandas<3", "pyyaml", "textgrid", "tqdm",
     "matplotlib", "chardet", "numba", "tensorboard", "tensorboardX", "g2p_en",
+    "setuptools<81",  # librosa<0.10 imports pkg_resources
 ]
 
 SUPPORTED_LANGS = frozenset({"en"})
@@ -56,6 +58,14 @@ SUPPORTED_LANGS = frozenset({"en"})
 MAX_SEGMENT_SECONDS = 60.0
 
 _MIN_SAMPLES = 400
+
+# SOFA's rmvpe front end leaves its mel basis on the CPU while Lightning picks MPS
+# on Apple Silicon, which crashes. infer.py has no device flag, so MPS is hidden
+# from it and it runs on CUDA or CPU.
+_INFER_ON_CUDA_OR_CPU = (
+    "import runpy, sys, torch; torch.backends.mps.is_available = lambda: False; "
+    "sys.argv[0] = 'infer.py'; runpy.run_path('infer.py', run_name='__main__')"
+)
 _HTK_TICKS_PER_SECOND = 1e7
 
 
@@ -185,7 +195,7 @@ def sofa_align(
 
             if prepared:
                 _run(
-                    [python, "infer.py", "--ckpt", ckpt, "--folder", tmp,
+                    [python, "-c", _INFER_ON_CUDA_OR_CPU, "--ckpt", ckpt, "--folder", tmp,
                      "--dictionary", tmp / "dictionary.txt", "--out_formats", "htk"],
                     cwd=repo, env={**os.environ, "PYTHONIOENCODING": "utf-8"},
                 )
@@ -228,14 +238,14 @@ def _build_dictionary(python: Path, tmp: Path, prepared: dict[int, dict]) -> set
 def _read_words(path: Path, prep: dict) -> list[dict]:
     """Read SOFA's word labels (``start end word`` in 100 ns ticks) onto lyric tokens.
 
-    Labels come back in input order, so they are paired with the lyric tokens by
+    Silence labels (SP, AP) are skipped; the rest come back in input order, so they are paired with the lyric tokens by
     position. A count mismatch means SOFA dropped words; the segment is left
     unaligned rather than risk attaching times to the wrong words.
     """
     if not path.is_file():
         return []
-    labels = [line.split() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-    labels = [(int(a), int(b)) for a, b, *_ in labels]
+    rows = [line.split() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    labels = [(int(a), int(b)) for a, b, word in rows if word not in ("SP", "AP")]
     if len(labels) != len(prep["tokens"]):
         print(
             f"[sabia:LOG] SOFA returned {len(labels)} words for "

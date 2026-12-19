@@ -70,7 +70,7 @@ Notes:
 - **Requirements** — English lyrics that carry line timings (LRC). Each line is cut from the vocal stem and aligned on its own. Anything else, or any failure, falls back to the Qwen aligner.
 - **First use** — downloads SOFA at a pinned commit, builds a separate Python environment (its dependencies conflict with the main one) and downloads the 1.2 GB checkpoint, verified against a pinned SHA-256. This needs network access and several GB of disk under the models folder.
 - **Words** — each lyric word is looked up in CMUdict, with a neural fallback for unknown words (`g2p_en`).
-- **Devices** — SOFA picks CUDA, MPS or CPU on its own; on Windows the isolated environment installs CPU-only PyTorch.
+- **Devices** — runs on CUDA when available and on CPU otherwise (SOFA crashes on Apple Silicon MPS, so it is not used); on Windows the isolated environment installs CPU-only PyTorch.
 
 ## Language Support
 
