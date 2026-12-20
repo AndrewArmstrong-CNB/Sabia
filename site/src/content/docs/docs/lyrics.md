@@ -63,13 +63,14 @@ Notes:
 
 ### SOFA aligner (experimental)
 
-Aligns English lyrics with [SOFA](https://github.com/qiuqiao/SOFA) (MIT), a singing-oriented forced aligner, using the [SynthGT checkpoint](https://huggingface.co/Silasimo/SOFA-SynthGT), which is licensed **CC-BY-NC-SA-4.0 (non-commercial)**. Set `align_backend` to `sofa`.
+Aligns English and Japanese lyrics with [SOFA](https://github.com/qiuqiao/SOFA) (MIT), a singing-oriented forced aligner. Set `align_backend` to `sofa`. Both checkpoints are for **non-commercial use only**: English uses the [SynthGT checkpoint](https://huggingface.co/Silasimo/SOFA-SynthGT) (CC-BY-NC-SA-4.0) and Japanese uses [Test2_Plus](https://github.com/Greenleaf2001/SOFA_Models/releases/tag/JPN_Test2_Plus) ("Commercial Use: Not Approved").
 
 Notes:
 
-- **Requirements** — English lyrics that carry line timings (LRC). Each line is cut from the vocal stem and aligned on its own. Anything else, or any failure, falls back to the Qwen aligner.
+- **Requirements** — English or Japanese lyrics that carry line timings (LRC). Each line is cut from the vocal stem and aligned on its own. Anything else, or any failure, falls back to the Qwen aligner.
 - **First use** — downloads SOFA at a pinned commit, builds a separate Python environment (its dependencies conflict with the main one) and downloads the 1.2 GB checkpoint, verified against a pinned SHA-256. This needs network access and several GB of disk under the models folder.
-- **Words** — each lyric word is looked up in CMUdict, with a neural fallback for unknown words (`g2p_en`).
+- **English** — each lyric word is looked up in CMUdict, with a neural fallback for unknown words (`g2p_en`).
+- **Japanese** — each line's hiragana reading is split into morae (か, きゃ, ん, っ…) and aligned mora by mora; a mora's time is shared by the characters that spell it, and the usual token highlighting is built on top. The 53 MB checkpoint downloads on first use, separately from English.
 - **Devices** — runs on CUDA when available and on CPU otherwise (SOFA crashes on Apple Silicon MPS, so it is not used); on Windows the isolated environment installs CPU-only PyTorch.
 
 ## Language Support

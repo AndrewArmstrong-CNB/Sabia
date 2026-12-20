@@ -715,7 +715,16 @@ def _align_lyrics_sofa(
     """
     import sofa_align
 
-    raw_segments = _window_segments(clean_lines, line_windows, len(audio) / 16000)
+    line_token_pairs = None
+    texts = clean_lines
+    if cjk.is_cjk(language):
+        line_token_pairs = [
+            cjk.tokenize_for_alignment(line, language, spans)
+            for line, spans in zip(clean_lines, line_spans)
+        ]
+        texts = ["".join(r for _, r in toks) for toks in line_token_pairs]
+
+    raw_segments = _window_segments(texts, line_windows, len(audio) / 16000)
     try:
         result = sofa_align.sofa_align(raw_segments, audio, language)
     except sofa_align.SofaUnsupportedError as e:
@@ -728,7 +737,12 @@ def _align_lyrics_sofa(
     if not result["word_segments"]:
         return None, "returned no words"
 
-    segments = _map_words_to_lines(result, clean_lines, line_spans, language, line_windows)
+    if line_token_pairs is not None:
+        segments = _map_chars_to_lines_cjk(
+            result, clean_lines, line_token_pairs, line_spans, language, line_windows,
+        )
+    else:
+        segments = _map_words_to_lines(result, clean_lines, line_spans, language, line_windows)
     if not segments:
         return None, "returned no lines"
     return segments, ""

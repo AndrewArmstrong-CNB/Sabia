@@ -76,7 +76,7 @@ const ALIGNERS: Choice[] = [
   {
     value: 'sofa',
     label:
-      'SOFA — voz cantada em inglês com a letra sincronizada (experimental; modelo só para uso não comercial)',
+      'SOFA — voz cantada em inglês e japonês com a letra sincronizada (experimental; modelos só para uso não comercial)',
   },
 ];
 
