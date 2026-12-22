@@ -285,6 +285,16 @@ function Updates() {
   );
 }
 
+/** What the engine uses for whatever is not set. */
+const AUTOMATIC = {
+  whisper_model: 'large-v3',
+  beam_size: 8,
+  batch_size: 8,
+  separator: 'karaoke',
+  asr_engine: 'whisper',
+  align_backend: 'qwen',
+};
+
 function AiSettings({ config, onChange }: { config: Config; onChange: (patch: Config) => void }) {
   const [installing, setInstalling] = useState(false);
   const reinstall = async () => {
@@ -294,73 +304,101 @@ function AiSettings({ config, onChange }: { config: Config; onChange: (patch: Co
       setInstalling(true);
     }
   };
-  const beam = whole(config.beam_size, 8);
+  const beam = whole(config.beam_size, AUTOMATIC.beam_size);
   const preset = EFFORTS.find((effort) => effort.beam === beam);
+  const automatic = Object.entries(AUTOMATIC).every(
+    ([key, value]) => (config[key] ?? value) === value,
+  );
 
   return (
     <section>
       <h4>IA</h4>
       <p className="muted hint">
-        Processador: <Accelerator />. Os ajustes valem para os próximos processamentos.
+        Processador: <Accelerator />
       </p>
-      <Choices
-        label="Modelo de transcrição"
-        hint="Também detecta o idioma. Modelos maiores baixam mais dados na primeira vez."
-        value={text(config.whisper_model, 'large-v3')}
-        options={MODELS}
-        onChange={(value) => onChange({ whisper_model: value })}
-      />
-      <Field label="Esforço da transcrição" hint="Quanto mais esforço, mais preciso e mais lento.">
-        <select
-          value={preset === undefined ? 'custom' : String(preset.beam)}
-          onChange={(event) => onChange({ beam_size: Number(event.target.value) })}
-        >
-          {preset === undefined ? <option value="custom">Personalizado ({beam})</option> : null}
-          {EFFORTS.map((effort) => (
-            <option key={effort.beam} value={effort.beam}>
-              {effort.label} (beam {effort.beam})
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field
-        label="Tamanho do lote"
-        hint="Mais rápido com lotes maiores, mas usa mais memória da GPU (1 a 64)."
-      >
-        <input
-          type="number"
-          min={1}
-          max={64}
-          value={whole(config.batch_size, 8)}
-          onChange={(event) => {
-            const next = Math.round(Number(event.target.value));
-            if (Number.isFinite(next) && next >= 1 && next <= 64) {
-              onChange({ batch_size: next });
+      {automatic ? (
+        <p className="ok-text">Automático: não há nada para configurar.</p>
+      ) : (
+        <>
+          <p>Há ajustes manuais em uso.</p>
+          <button
+            type="button"
+            className="primary"
+            onClick={() =>
+              onChange(Object.fromEntries(Object.keys(AUTOMATIC).map((key) => [key, null])))
             }
-          }}
+          >
+            Voltar ao automático
+          </button>
+        </>
+      )}
+      <details>
+        <summary>Avançado</summary>
+        <p className="muted hint">Os ajustes valem para os próximos processamentos.</p>
+        <Choices
+          label="Separação da voz"
+          hint="Para trocar em uma música só, use os botões de IA dela."
+          value={text(config.separator, AUTOMATIC.separator)}
+          options={SEPARATORS}
+          onChange={(value) => onChange({ separator: value })}
         />
-      </Field>
-      <Choices
-        label="Separação da voz"
-        value={text(config.separator, 'karaoke')}
-        options={SEPARATORS}
-        onChange={(value) => onChange({ separator: value })}
-      />
-      <Choices
-        label="Motor de transcrição"
-        value={text(config.asr_engine, 'whisper')}
-        options={ENGINES}
-        onChange={(value) => onChange({ asr_engine: value })}
-      />
-      <Choices
-        label="Alinhamento das palavras"
-        value={text(config.align_backend, 'qwen')}
-        options={ALIGNERS}
-        onChange={(value) => onChange({ align_backend: value })}
-      />
-      <button type="button" onClick={() => void reinstall()}>
-        Reinstalar componentes de IA…
-      </button>
+        <Choices
+          label="Alinhamento das palavras"
+          value={text(config.align_backend, AUTOMATIC.align_backend)}
+          options={ALIGNERS}
+          onChange={(value) => onChange({ align_backend: value })}
+        />
+        <p className="muted hint">Os próximos só contam para músicas sem letra pronta.</p>
+        <Choices
+          label="Motor de transcrição"
+          value={text(config.asr_engine, AUTOMATIC.asr_engine)}
+          options={ENGINES}
+          onChange={(value) => onChange({ asr_engine: value })}
+        />
+        <Choices
+          label="Modelo de transcrição"
+          hint="Modelos maiores baixam mais dados na primeira vez."
+          value={text(config.whisper_model, AUTOMATIC.whisper_model)}
+          options={MODELS}
+          onChange={(value) => onChange({ whisper_model: value })}
+        />
+        <Field
+          label="Esforço da transcrição"
+          hint="Quanto mais esforço, mais preciso e mais lento."
+        >
+          <select
+            value={preset === undefined ? 'custom' : String(preset.beam)}
+            onChange={(event) => onChange({ beam_size: Number(event.target.value) })}
+          >
+            {preset === undefined ? <option value="custom">Personalizado ({beam})</option> : null}
+            {EFFORTS.map((effort) => (
+              <option key={effort.beam} value={effort.beam}>
+                {effort.label} (beam {effort.beam})
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field
+          label="Tamanho do lote"
+          hint="Mais rápido com lotes maiores, mas usa mais memória da GPU (1 a 64)."
+        >
+          <input
+            type="number"
+            min={1}
+            max={64}
+            value={whole(config.batch_size, AUTOMATIC.batch_size)}
+            onChange={(event) => {
+              const next = Math.round(Number(event.target.value));
+              if (Number.isFinite(next) && next >= 1 && next <= 64) {
+                onChange({ batch_size: next });
+              }
+            }}
+          />
+        </Field>
+        <button type="button" onClick={() => void reinstall()}>
+          Reinstalar componentes de IA…
+        </button>
+      </details>
       {installing ? <SetupLog onClose={() => setInstalling(false)} /> : null}
     </section>
   );

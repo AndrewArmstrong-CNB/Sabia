@@ -155,21 +155,37 @@ type Action = {
   /** Whether the result replaces lyrics that already exist. */
   replacesLyrics: boolean;
   primary?: boolean;
+  /** The separator to redo the voice with, in place of the one the song has. */
+  separator?: string;
 };
 
-const processAction = (song: Song): Action => ({
-  command: song.is_analyzed ? 'reanalyze_full' : 'enqueue',
+const PROCESS: Action = {
+  command: 'enqueue',
   label: 'Processar',
   hint: 'Separa o áudio, busca a letra no LRCLIB e usa a IA para transcrever, alinhar cada palavra e verificar tudo.',
-  replacesLyrics: song.is_analyzed,
+  replacesLyrics: false,
   primary: true,
-});
+};
 
 const SEPARATE: Action = {
   command: 'separate_stems',
   label: 'Separar áudio',
   hint: 'Separa a voz do instrumental, sem mexer na letra.',
   replacesLyrics: false,
+};
+
+const REMOVE_ALL_VOICES: Action = {
+  ...SEPARATE,
+  label: 'Tirar todas as vozes',
+  hint: 'Sobrou voz no instrumental? Separa de novo com o BS-RoFormer, que tira também os backings. A letra não muda.',
+  separator: 'roformer',
+};
+
+const KEEP_BACKINGS: Action = {
+  ...SEPARATE,
+  label: 'Manter os backings',
+  hint: 'Separa de novo com o Mel-Band Karaoke, que tira só a voz principal e deixa os backings no instrumental. A letra não muda.',
+  separator: 'karaoke',
 };
 
 const LYRICS: Action[] = [
@@ -199,22 +215,27 @@ const LYRICS: Action[] = [
   },
 ];
 
-const actionsFor = (song: Song): Action[] => {
+const actionsFor = (song: Song, separator: string | undefined): Action[] => {
   if (!song.is_analyzed) {
-    return [processAction(song), SEPARATE];
+    return [PROCESS, SEPARATE];
   }
   // A song made from lyrics alone still has its original mix and can gain separated stems.
-  return song.no_stems
-    ? [processAction(song), SEPARATE, ...LYRICS]
-    : [processAction(song), ...LYRICS];
+  if (song.no_stems) {
+    return [SEPARATE, ...LYRICS];
+  }
+  // Every separator but the karaoke one takes the backing vocals out too.
+  const onlyLead = separator === undefined || separator.includes('karaoke');
+  return [onlyLead ? REMOVE_ALL_VOICES : KEEP_BACKINGS, ...LYRICS];
 };
 
 export function AiPanel({
   song,
+  separator,
   dirty,
   onChanged,
 }: {
   song: Song;
+  separator: string | undefined;
   dirty: boolean;
   onChanged: (song: Song) => void;
 }) {
@@ -223,6 +244,15 @@ export function AiPanel({
   const [installing, setInstalling] = useState(false);
 
   const refresh = async () => {
+    if (
+      dirty &&
+      !(await confirmAction(
+        'A IA terminou. Recarregar a música descarta as edições não salvas. Recarregar agora?',
+      ))
+    ) {
+      setMessage('Salve a letra e abra a música de novo para ver o resultado da IA.');
+      return;
+    }
     const updated = await loadSong(song.file_hash);
     if (updated !== undefined) {
       onChanged(updated);
@@ -241,7 +271,10 @@ export function AiPanel({
     }
     setMessage('');
     try {
-      await call(action.command, z.number(), target(song.file_hash));
+      await call(action.command, z.number(), {
+        ...target(song.file_hash),
+        separator: action.separator,
+      });
     } catch (failure) {
       setMessage(String(failure));
     }
@@ -271,7 +304,7 @@ export function AiPanel({
     <div className="ai">
       <strong>IA</strong>
       <Accelerator />
-      {actionsFor(song).map((action) => (
+      {actionsFor(song, separator).map((action) => (
         <button
           key={action.command}
           type="button"

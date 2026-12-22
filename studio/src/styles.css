@@ -948,6 +948,15 @@ footer {
   color: var(--accent);
 }
 
+.settings details[open] {
+  display: grid;
+  gap: 10px;
+}
+
+.settings summary {
+  cursor: pointer;
+}
+
 .settings .about {
   margin: 0;
 }

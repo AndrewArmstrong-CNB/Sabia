@@ -106,6 +106,11 @@ impl CacheDir {
         self.path.join(format!("{hash}_lyrics.json"))
     }
 
+    /// Names the model that made the song's stems; the analyzer writes it next to them.
+    pub fn separator_path(&self, hash: &str) -> PathBuf {
+        self.path.join(format!("{hash}_separator.txt"))
+    }
+
     pub fn cover_path(&self, hash: &str) -> PathBuf {
         self.path.join(format!("{hash}_cover.jpg"))
     }

@@ -49,6 +49,7 @@ const qualitySchema = z.object({
 
 export const transcriptSchema = z.object({
   language: z.string().nullish(),
+  separator: z.string().nullish(),
   segments: z.array(segmentSchema),
   quality: qualitySchema.nullish(),
 });
@@ -65,7 +66,12 @@ export type Segment = Omit<z.infer<typeof segmentSchema>, 'words' | 'voice'> & {
 };
 /** What the aligner's own check found; it describes the timing as aligned, not as edited since. */
 export type AlignmentQuality = z.infer<typeof qualitySchema>;
-export type Transcript = { segments: Segment[]; quality?: AlignmentQuality };
+export type Transcript = {
+  segments: Segment[];
+  quality?: AlignmentQuality;
+  /** The model that separated the voice from the music. */
+  separator?: string;
+};
 
 export const parseTranscript = (value: unknown): Transcript => {
   const parsed = transcriptSchema.parse(value);
@@ -91,5 +97,9 @@ export const parseTranscript = (value: unknown): Transcript => {
       voice: segment.voice ?? undefined,
     });
   }
-  return { segments, quality: parsed.quality ?? undefined };
+  return {
+    segments,
+    quality: parsed.quality ?? undefined,
+    separator: parsed.separator ?? undefined,
+  };
 };

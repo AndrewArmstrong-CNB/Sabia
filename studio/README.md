@@ -35,7 +35,9 @@ The gear at the top of the song list opens **Configurações**:
 
 - **Sobre** — the program version and the folder where it keeps its data.
 - **Atualizações** — checks the project's GitHub releases for a newer Studio. It looks for published (not draft, not pre-release) releases tagged `studio-vMAJOR.MINOR.PATCH`, so the server's own `v*` releases are ignored, and it only opens the release page; nothing is installed automatically.
-- **IA** — the transcription model, the effort (the beam search width: Rápido, Equilibrado or Máximo), the batch size, the voice separator, the transcription engine, the aligner, and reinstalling the AI components. They are stored in the engine's configuration and apply to the next processing.
+- **IA** — automatic: there is nothing to set. **Avançado** still holds the voice separator, the aligner, the transcription engine, model, effort and batch size, and reinstalling the AI components; they are stored in the engine's configuration and apply to the next processing. When any of them differs from the automatic choice, **Voltar ao automático** clears them all.
+
+The separator is chosen per song, in its AI bar: **Tirar todas as vozes** separates it again with BS-RoFormer when some voice is left in the instrumental, and **Manter os backings** goes back to Mel-Band Karaoke. Lyrics stay as they are.
 
 ## Server node
 
@@ -54,8 +56,8 @@ The **Studio (Windows)** workflow in `.github/workflows/studio-windows.yml` buil
 
 ## Layout
 
-| Path                                         | What it holds                                                                   |
-| -------------------------------------------- | ------------------------------------------------------------------------------- |
-| `src/`                                       | React UI: song list, player and lyrics view, line blocks, side panels, AI panel |
-| `src/lyrics-edit.ts`, `src/lyrics-groups.ts` | Pure lyric editing: words, lines, lanes, syllables, repeated sections           |
-| `src-tauri/src/main.rs`                      | The Rust shell: in-process commands, media reading, project (`.sabia`) and lyrics export    |
+| Path                                         | What it holds                                                                            |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `src/`                                       | React UI: song list, player and lyrics view, line blocks, side panels, AI panel          |
+| `src/lyrics-edit.ts`, `src/lyrics-groups.ts` | Pure lyric editing: words, lines, lanes, syllables, repeated sections                    |
+| `src-tauri/src/main.rs`                      | The Rust shell: in-process commands, media reading, project (`.sabia`) and lyrics export |

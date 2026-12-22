@@ -812,9 +812,10 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
             Ok(Value::from(cover))
         }
         "separate_stems" => {
-            let args: SongTargetArgs = deserialize(payload)?;
+            let args: SeparateStemsArgs = deserialize(payload)?;
             Ok(Value::from(
-                app_core::separate_stems(args.target).map_err(ApiError::internal)?,
+                app_core::separate_stems(args.target, args.separator)
+                    .map_err(ApiError::internal)?,
             ))
         }
         "reanalyze_full" => {
@@ -1060,6 +1061,13 @@ struct SongTargetLanguageArgs {
     target: SongTarget,
     #[serde(default)]
     language: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct SeparateStemsArgs {
+    target: SongTarget,
+    #[serde(default)]
+    separator: Option<String>,
 }
 
 #[derive(Deserialize)]

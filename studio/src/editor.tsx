@@ -286,7 +286,12 @@ export function Editor({
 
       <AlignmentCheck quality={transcript.quality} dirty={dirty} />
 
-      <AiPanel song={song} dirty={dirty} onChanged={onSongChanged} />
+      <AiPanel
+        song={song}
+        separator={transcript.separator}
+        dirty={dirty}
+        onChanged={onSongChanged}
+      />
 
       <div className="top">
         <SidePanel

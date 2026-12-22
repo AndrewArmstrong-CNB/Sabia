@@ -199,6 +199,11 @@ const WHISPER_MODELS: [&str; 6] = [
     "tiny",
 ];
 
+/// Whether the analyzer has a voice separator by this name.
+pub(crate) fn is_separator(name: &str) -> bool {
+    matches!(name, "karaoke" | "roformer" | "demucs")
+}
+
 pub(crate) const ANALYZER_SETUP_REFRESH_VERSION: u32 = 1;
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -504,7 +509,7 @@ impl AppConfig {
     pub fn separator(&self) -> &str {
         self.separator
             .as_deref()
-            .filter(|separator| matches!(*separator, "karaoke" | "roformer" | "demucs"))
+            .filter(|separator| is_separator(separator))
             .unwrap_or("karaoke")
     }
 

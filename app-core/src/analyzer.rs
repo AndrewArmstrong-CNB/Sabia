@@ -11,7 +11,7 @@ use tracing::{info, warn};
 use ts_rs::TS;
 
 use crate::cache::{CacheDir, models_dir};
-use crate::config::AppConfig;
+use crate::config::{AppConfig, is_separator};
 use crate::error::SabiaError;
 use crate::library_db;
 use crate::library_model::{LibraryMenuFilters, SongTarget};
@@ -409,8 +409,13 @@ pub(crate) fn mark_saved_lyrics(file_hash: &str) {
     lock_unpoisoned(&SAVED_LYRICS).insert(file_hash.to_string());
 }
 
+/// The separator asked for one song's next pass, which replaces the stems it has.
+static RESEPARATE: LazyLock<Mutex<HashMap<String, String>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
 /// Drops what was asked of a hash's next pass, for a job that will not run.
 fn clear_marks(file_hash: &str) {
+    lock_unpoisoned(&RESEPARATE).remove(file_hash);
     for marks in [&FORCE_TRANSCRIBE, &STEMS_ONLY, &SAVED_LYRICS] {
         lock_unpoisoned(marks).remove(file_hash);
     }
@@ -702,27 +707,43 @@ fn reanalyze_full_one(file_hash: &str) -> bool {
     true
 }
 
-fn separate_stems_one(file_hash: &str) -> bool {
+fn separate_stems_one(file_hash: &str, separator: Option<&str>) -> Result<bool, String> {
     if is_usdx_song(file_hash) {
-        return false;
+        return Ok(false);
     }
-    let Some(song) = library_db::load_song_by_hash(file_hash).ok().flatten() else {
-        return false;
+    let Some(mut song) = library_db::load_song_by_hash(file_hash).map_err(|e| e.to_string())?
+    else {
+        return Ok(false);
     };
 
     // Only the voice and the instrumental are made; the song's lyrics, if any, stay as they are.
-    update_song_analyzed(file_hash, false, song.language, None, None, None);
+    if song.is_analyzed {
+        // Still playable as it was, even if this fails: only its key and tempo go back to the original.
+        song.override_key = None;
+        song.key_offset = 0;
+        song.tempo = 1.0;
+        library_db::update_song_fields(file_hash, &song).map_err(|e| e.to_string())?;
+    } else {
+        update_song_analyzed(file_hash, false, song.language, None, None, None);
+    }
+    if let Some(separator) = separator {
+        lock_unpoisoned(&RESEPARATE).insert(file_hash.to_string(), separator.to_string());
+    }
     mark_stems_only(file_hash);
     enqueue_one(file_hash);
-    true
+    Ok(true)
 }
 
 /// Separates the sung voice from the music without transcribing or touching lyrics.
-pub fn separate_stems(target: SongTarget) -> Result<usize, String> {
+/// Naming a separator replaces the stems a song already has.
+pub fn separate_stems(target: SongTarget, separator: Option<String>) -> Result<usize, String> {
+    if let Some(name) = separator.as_deref().filter(|name| !is_separator(name)) {
+        return Err(format!("Unknown separator: {name}"));
+    }
     run_for_target(
         target,
         library_db::iter_file_hashes_filtered_not_analyzed,
-        |hash| Ok(separate_stems_one(hash)),
+        |hash| separate_stems_one(hash, separator.as_deref()),
     )
 }
 
@@ -1021,6 +1042,16 @@ fn process_song(initial_hash: &str, cache: &CacheDir) {
 
     if stems_only || word_timed {
         cmd_json["skip_transcription"] = serde_json::json!(true);
+    }
+    let separator = {
+        let mut asked = lock_unpoisoned(&RESEPARATE);
+        asked
+            .remove(file_hash)
+            .or_else(|| asked.remove(initial_hash))
+    };
+    if let Some(separator) = separator {
+        cmd_json["separator"] = serde_json::json!(separator);
+        cmd_json["reseparate"] = serde_json::json!(true);
     }
 
     if let Some(ref lp) = lyrics_path {

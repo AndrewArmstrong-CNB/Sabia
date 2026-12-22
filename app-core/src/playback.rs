@@ -78,7 +78,13 @@ pub fn load_transcript(file_hash: &str) -> Result<Value, SabiaError> {
     let cache = CacheDir::new();
     let path = resolve_transcript_path(&cache, file_hash);
     let data = std::fs::read_to_string(&path)?;
-    let value = serde_json::from_str(&data)?;
+    let mut value: Value = serde_json::from_str(&data)?;
+    // Lyrics saved by hand do not say which model made the stems.
+    if let Some(transcript) = value.as_object_mut()
+        && let Ok(separator) = std::fs::read_to_string(cache.separator_path(file_hash))
+    {
+        transcript.insert("separator".into(), separator.trim().into());
+    }
     Ok(value)
 }
 

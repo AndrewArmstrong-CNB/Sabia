@@ -75,6 +75,7 @@ def process_song(cmd, device):
             free_gpu_fn=hard_free_gpu,
             skip_transcription=skip_transcription,
             skip_separation=skip_separation,
+            reseparate=bool(cmd.get("reseparate", False)),
         )
     finally:
         end_of_song_cleanup()

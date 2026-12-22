@@ -13,6 +13,19 @@ below.
 
 ## [Unreleased]
 
+### Added
+
+- Sabiá Studio: when some voice is left in the instrumental, "Tirar todas as vozes" separates that song again and keeps its lyrics; "Manter os backings" goes back.
+
+### Changed
+
+- Sabiá Studio: the AI settings are automatic, with the old options under "Avançado" and one button to go back to automatic.
+- Separating a processed song again no longer takes it off the ready songs, and a failed attempt keeps the audio it had.
+
+### Fixed
+
+- Sabiá Studio: unsaved lyric edits are no longer lost without asking when the AI finishes.
+
 ## [0.1.33] - 2026-12-22
 
 ### Added

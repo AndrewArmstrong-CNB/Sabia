@@ -1,7 +1,9 @@
 """Shared analysis pipeline used by both server.py and analyze.py."""
 
+import glob
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 
@@ -69,8 +71,10 @@ def read_separator_name(path):
         return "unknown"
 
 
-def separate_and_cache(audio_path, output_dir, file_hash, separator, device, key, tempo, free_gpu_fn=None):
-    """Run stem separation or reuse cached stems.
+def separate_and_cache(
+    audio_path, output_dir, file_hash, separator, device, key, tempo, free_gpu_fn=None, reseparate=False,
+):
+    """Run stem separation or reuse cached stems (never with ``reseparate``).
 
     Returns (vocals_path, separator_name). The name comes from a sidecar file
     written next to the stems, and is "unknown" for stems that predate it.
@@ -81,13 +85,13 @@ def separate_and_cache(audio_path, output_dir, file_hash, separator, device, key
     final_instrumental = os.path.join(output_dir, f"{file_hash}_instrumental_{key_safe}_{tempo_safe}.mp3")
     model_path = os.path.join(output_dir, f"{file_hash}_separator.txt")
 
-    if os.path.isfile(final_vocals) and os.path.isfile(final_instrumental):
+    if not reseparate and os.path.isfile(final_vocals) and os.path.isfile(final_instrumental):
         progress(50, "Stems already cached, skipping separation")
         return final_vocals, read_separator_name(model_path)
 
     legacy_mp3_v = os.path.join(output_dir, f"{file_hash}_vocals.mp3")
     legacy_mp3_i = os.path.join(output_dir, f"{file_hash}_instrumental.mp3")
-    if os.path.isfile(legacy_mp3_v) and os.path.isfile(legacy_mp3_i):
+    if not reseparate and os.path.isfile(legacy_mp3_v) and os.path.isfile(legacy_mp3_i):
         progress(50, "Copying legacy mp3 stems to key/tempo variant...")
         copy_stem(legacy_mp3_v, final_vocals)
         copy_stem(legacy_mp3_i, final_instrumental)
@@ -96,7 +100,7 @@ def separate_and_cache(audio_path, output_dir, file_hash, separator, device, key
     for ext in (".ogg", ".wav"):
         legacy_v = os.path.join(output_dir, f"{file_hash}_vocals{ext}")
         legacy_i = os.path.join(output_dir, f"{file_hash}_instrumental{ext}")
-        if os.path.isfile(legacy_v) and os.path.isfile(legacy_i):
+        if not reseparate and os.path.isfile(legacy_v) and os.path.isfile(legacy_i):
             progress(50, f"Converting legacy {ext} stems to MP3...")
             convert_to_mp3(legacy_v, final_vocals)
             convert_to_mp3(legacy_i, final_instrumental)
@@ -116,8 +120,17 @@ def separate_and_cache(audio_path, output_dir, file_hash, separator, device, key
             vp, ip = separate_stems(audio_path, work_dir, device)
             used = DEMUCS_NAME
         progress(51, "Saving stems to cache...")
-        convert_to_mp3(vp, final_vocals)
-        convert_to_mp3(ip, final_instrumental)
+        new_vocals = os.path.join(work_dir, "new_vocals.mp3")
+        new_instrumental = os.path.join(work_dir, "new_instrumental.mp3")
+        convert_to_mp3(vp, new_vocals)
+        convert_to_mp3(ip, new_instrumental)
+        if reseparate:
+            # Only now that both exist: a failed or cancelled separation keeps the stems the song had.
+            for stem in ("vocals", "instrumental"):
+                for old in glob.glob(os.path.join(glob.escape(output_dir), f"{file_hash}_{stem}*")):
+                    os.remove(old)
+        shutil.move(new_vocals, final_vocals)
+        shutil.move(new_instrumental, final_instrumental)
 
     with open(model_path, "w", encoding="utf-8") as f:
         f.write(used)
@@ -167,6 +180,7 @@ def run_pipeline(
     whisper_model=None, pre_align_cleanup=None, free_gpu_fn=None,
     skip_transcription=False,
     skip_separation=False,
+    reseparate=False,
 ):
     """Full analysis pipeline: stem separation -> transcription -> save.
 
@@ -199,6 +213,7 @@ def run_pipeline(
                 key=detected_key,
                 tempo=tempo,
                 free_gpu_fn=free_gpu_fn,
+                reseparate=reseparate,
             )
             log_vram("phase:after_separation")
 
