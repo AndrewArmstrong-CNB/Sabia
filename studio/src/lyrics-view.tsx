@@ -50,10 +50,7 @@ export function LyricsView({
   return (
     <div className="lyrics">
       <p className="line backing">{backingText === '' ? ' ' : backingText}</p>
-      <p
-        className={current?.voice === 'duet' ? 'line current duet' : 'line current'}
-        key={Math.max(index, 0)}
-      >
+      <p className={`line current ${current?.voice ?? ''}`} key={Math.max(index, 0)}>
         {current?.words.map((word, at) => (
           <span
             key={`${word.start}-${word.word}`}
@@ -66,7 +63,7 @@ export function LyricsView({
           </span>
         ))}
       </p>
-      <p className={next?.voice === 'duet' ? 'line next duet' : 'line next'}>{next?.text ?? ' '}</p>
+      <p className={`line next ${next?.voice ?? ''}`}>{next?.text ?? ' '}</p>
     </div>
   );
 }

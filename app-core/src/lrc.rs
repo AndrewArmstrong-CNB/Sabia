@@ -73,6 +73,26 @@ fn split_voice(content: &str) -> (Option<String>, String) {
     }
 }
 
+/// The voice a `(男)`, `(女)` or `(男女)` mark names, as Japanese duet lyrics write who sings from there on.
+/// The outer `None` is any other text; the woman is the second voice, `v2:`.
+fn marked_singer(text: &str) -> Option<Option<String>> {
+    match text.trim_matches(|c| OPENING.contains(&c) || CLOSING.contains(&c)) {
+        "男" => Some(None),
+        "女" => Some(Some("duet".to_string())),
+        "男女" => Some(Some("both".to_string())),
+        _ => None,
+    }
+}
+
+/// The usual time from one line to the next, which tells a line from the interlude after it.
+fn usual_gap(starts: &[f64]) -> f64 {
+    let mut gaps: Vec<f64> = starts.windows(2).map(|pair| pair[1] - pair[0]).collect();
+    gaps.sort_by(f64::total_cmp);
+    gaps.get(gaps.len() / 2)
+        .copied()
+        .unwrap_or(LAST_SEGMENT_SECS)
+}
+
 /// Parse a fractional part expressed as decimal digits (e.g. `"45"` -> 0.45).
 fn parse_fraction(frac: &str) -> Option<f64> {
     if frac.is_empty() {
@@ -223,6 +243,10 @@ struct Part {
     text: String,
     tokens: Option<Vec<(f64, String)>>,
     backing: bool,
+    /// The singer named by a mark such as `(女)`, here or on a line before.
+    singer: Option<String>,
+    /// How much of the line, from 0 to 1, comes before a singer who takes over halfway.
+    after: f64,
 }
 
 /// Splits a line into its lead words and its parenthesised runs, in order. A line without parentheses
@@ -235,6 +259,8 @@ fn backing_parts(text: &str, tokens: Option<&[(f64, String)]>) -> Vec<Part> {
                 text: token_text(&tokens),
                 tokens: Some(tokens),
                 backing,
+                singer: None,
+                after: 0.0,
             })
             .collect(),
         None => text_runs(text)
@@ -243,9 +269,34 @@ fn backing_parts(text: &str, tokens: Option<&[(f64, String)]>) -> Vec<Part> {
                 text,
                 tokens: None,
                 backing,
+                singer: None,
+                after: 0.0,
             })
             .collect(),
     }
+}
+
+/// Takes the singer marks out of a line's parts and gives each part its singer. `singer` carries on
+/// from line to line until the next mark.
+fn name_singers(parts: Vec<Part>, singer: &mut Option<String>) -> Vec<Part> {
+    let length = |part: &Part| part.text.chars().count() as f64;
+    let mut named: Vec<Part> = Vec::new();
+    let (mut sung, mut after) = (0.0, 0.0);
+    for mut part in parts {
+        if let Some(marked) = marked_singer(&part.text).filter(|_| part.backing) {
+            *singer = marked;
+            after = sung;
+            continue;
+        }
+        sung += length(&part);
+        part.singer.clone_from(singer);
+        part.after = after;
+        named.push(part);
+    }
+    for part in &mut named {
+        part.after /= sung;
+    }
+    named
 }
 
 /// The line the tokens spell, spaced as written.
@@ -296,7 +347,7 @@ fn is_reading(before: &str, inside: &str) -> bool {
 }
 
 /// Plain text grouped into lead and parenthesised runs; empty parentheses and readings stay where they are.
-fn text_runs(text: &str) -> Vec<(String, bool)> {
+pub(crate) fn text_runs(text: &str) -> Vec<(String, bool)> {
     let mut runs = Vec::new();
     let mut rest = text;
     let mut from = 0;
@@ -341,6 +392,10 @@ pub(crate) fn parse_lrc(text: &str) -> Result<ParsedLrc, String> {
     // segment; they mark where the previous line's highlight should stop.
     let mut breaks: Vec<f64> = Vec::new();
     let mut offset_secs = 0.0;
+    let mut singer = None;
+    let mut starts: Vec<f64> = text.lines().flat_map(|line| split_line(line).0).collect();
+    starts.sort_by(f64::total_cmp);
+    let usual_gap = usual_gap(&starts);
 
     for raw_line in text.lines() {
         let (timestamps, content, offset_ms) = split_line(raw_line);
@@ -378,15 +433,21 @@ pub(crate) fn parse_lrc(text: &str) -> Result<ParsedLrc, String> {
         };
 
         // What is written between parentheses is backing vocals: a line of its own, apart from the lead words.
-        let parts = backing_parts(&display_text, word_tokens.as_deref());
+        let parts = name_singers(
+            backing_parts(&display_text, word_tokens.as_deref()),
+            &mut singer,
+        );
         let single = parts.len() == 1;
         let last = parts.len().saturating_sub(1);
         for ts in timestamps {
+            let next = starts.iter().find(|&&start| start > ts);
+            let length = next.map_or(usual_gap, |next| (next - ts).min(usual_gap));
             for (index, part) in parts.iter().enumerate() {
+                let voice = voice.as_ref().or(part.singer.as_ref()).cloned();
                 let tokens = part.tokens.clone();
                 let start = match (index, &tokens) {
                     (1.., Some(tokens)) => tokens[0].0,
-                    _ => ts,
+                    _ => ts + length * part.after,
                 };
                 entries.push(RawEntry {
                     start: (start + offset_secs).max(0.0),
@@ -394,8 +455,8 @@ pub(crate) fn parse_lrc(text: &str) -> Result<ParsedLrc, String> {
                     word_tokens: tokens,
                     voice: match (part.backing, single) {
                         (true, false) => Some("backing".to_string()),
-                        (true, true) => voice.clone().or_else(|| Some("backing".to_string())),
-                        (false, _) => voice.clone(),
+                        (true, true) => voice.or_else(|| Some("backing".to_string())),
+                        (false, _) => voice,
                     },
                     end: end
                         .filter(|_| index == last)

@@ -86,7 +86,7 @@ function Line({
         }}
       />
       <select
-        className="lane-select"
+        className={`lane-select ${lane}`}
         value={lane}
         aria-label="Voz da linha"
         onChange={(event) =>

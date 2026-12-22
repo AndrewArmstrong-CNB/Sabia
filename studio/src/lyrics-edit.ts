@@ -15,11 +15,13 @@ export type Selection = { segment: number; word: number };
 /** What the word inspector can change; an empty `reading` clears the romanized reading. */
 export type WordChange = { word?: string; start?: number; end?: number; reading?: string };
 
-/** A line's text from its words; a word ending in a hyphen is a syllable that joins the next one. */
-export function lineText(words: Segment['words'], separator: string): string {
+/** A line's new words as text, spaced as the line was; a word ending in a hyphen is a syllable that joins the next one. */
+export function lineText(words: Segment['words'], line: Segment): string {
+  const spaced = line.text.includes(' ');
+  const glued = new Set(gluedWords(line).flatMap((word) => (word.glued ? [word.id] : [])));
   return words.reduce((text, word, index) => {
-    const glue = (words[index - 1]?.word ?? '').endsWith('-') ? '' : separator;
-    return index === 0 ? word.word : `${text}${glue}${word.word}`;
+    const joins = !spaced || glued.has(word.id) || words[index - 1]?.word.endsWith('-') === true;
+    return index === 0 ? word.word : `${text}${joins ? '' : ' '}${word.word}`;
   }, '');
 }
 
@@ -50,8 +52,7 @@ export function editWord(transcript: Transcript, at: Selection, change: WordChan
       const reading = change.reading === undefined ? edited.reading : change.reading;
       return { ...edited, reading: reading === '' ? undefined : reading, start, end };
     });
-    const separator = segment.text.includes(' ') ? ' ' : '';
-    const text = change.word === undefined ? segment.text : lineText(words, separator);
+    const text = change.word === undefined ? segment.text : lineText(words, segment);
     return refit({ ...segment, text, words });
   });
   return { ...transcript, segments };
@@ -66,8 +67,7 @@ export function removeWord(transcript: Transcript, at: Selection): Transcript {
     if (words.length === 0) {
       return [];
     }
-    const separator = segment.text.includes(' ') ? ' ' : '';
-    return [refit({ ...segment, text: lineText(words, separator), words })];
+    return [refit({ ...segment, text: lineText(words, segment), words })];
   });
   return { ...transcript, segments };
 }
@@ -165,8 +165,7 @@ export function addWordAfter(transcript: Transcript, at: Selection, text: string
       added,
       ...segment.words.slice(at.word + 1),
     ];
-    const separator = segment.text.includes(' ') ? ' ' : '';
-    return refit({ ...segment, text: lineText(words, separator), words });
+    return refit({ ...segment, text: lineText(words, segment), words });
   });
   return { ...transcript, segments };
 }
@@ -226,22 +225,26 @@ export function laneOf(segment: Segment): Lane {
   return segment.voice === 'duet' || segment.voice === 'both' ? segment.voice : 'lead';
 }
 
-const wrapWords = (words: Segment['words'], wrap: boolean): Segment['words'] =>
-  words.map((word, index) => {
-    let text = word.word;
-    const last = index === words.length - 1;
-    if (wrap) {
-      text = index === 0 && !text.startsWith('(') ? `(${text}` : text;
-      text = last && !text.endsWith(')') ? `${text})` : text;
-    } else {
-      text = index === 0 && text.startsWith('(') ? text.slice(1) : text;
-      text = last && text.endsWith(')') ? text.slice(0, -1) : text;
-    }
-    return { ...word, word: text };
-  });
-
 const OPENING = /^[(（]/;
 const CLOSING = /[)）]$/;
+
+/** The words with the parentheses around the line added or taken off; the readings only lose theirs. */
+const wrapWords = (words: Segment['words'], wrap: boolean): Segment['words'] =>
+  words.map((word, index) => {
+    const first = index === 0;
+    const last = index === words.length - 1;
+    if (wrap) {
+      const open = first && !OPENING.test(word.word) ? '(' : '';
+      const close = last && !CLOSING.test(word.word) ? ')' : '';
+      return { ...word, word: `${open}${word.word}${close}` };
+    }
+    const bare = (text: string): string => {
+      const opened = first ? text.replace(OPENING, '') : text;
+      return last ? opened.replace(CLOSING, '') : opened;
+    };
+    const reading = typeof word.reading === 'string' ? bare(word.reading) : undefined;
+    return { ...word, word: bare(word.word), reading };
+  });
 
 type Run = { words: Segment['words']; backing: boolean };
 
@@ -267,21 +270,70 @@ function runsOf(words: Segment['words']): Run[] {
   return [...runs, ...(lead.length === 0 ? [] : [{ words: lead, backing: false }])];
 }
 
+/** Kanji with its own reading beside it, 舗道(みち): not a second voice. */
+const READING = /[\u4E00-\u9FFF々][(（][\u3041-\u3096ー]+[)）]/;
+const BRACKET_EDGE = /(?<![(（])(?=[(（])|(?<=[)）])(?=[\s\p{L}\p{N}])/u;
+
+const cutText = (text: string): string[] =>
+  READING.test(text)
+    ? [text]
+    : text
+        .split(BRACKET_EDGE)
+        .map((part) => part.trim())
+        .filter((part) => part !== '');
+
+type Piece = { text: string; start: number; end: number };
+
+/** A timed text may hold a whole phrase with both voices in it; cut at the parentheses, its time shared by length. */
+export function cutAtBrackets({ text, start, end }: Piece): Piece[] {
+  const parts = cutText(text);
+  if (parts.length < 2) {
+    return [{ text, start, end }];
+  }
+  const step = (end - start) / parts.join('').length;
+  let from = start;
+  return parts.map((part) => {
+    const piece = { text: part, start: from, end: from + step * part.length };
+    from = piece.end;
+    return piece;
+  });
+}
+
+function cutWord(word: Word, takeId: () => number): Word[] {
+  const pieces = cutAtBrackets({ text: word.word, start: word.start, end: word.end });
+  if (pieces.length < 2) {
+    return [word];
+  }
+  const readings = cutText(word.reading ?? '');
+  return pieces.map(({ text, start, end }, index) => ({
+    id: index === 0 ? word.id : takeId(),
+    word: text,
+    reading: readings.length === pieces.length ? readings[index] : undefined,
+    start,
+    end,
+  }));
+}
+
 /** Lines that mix lead words with words between parentheses become one line of each, the parenthesised ones as backing vocals. */
 export function splitBacking(transcript: Transcript): Transcript {
+  let id = nextId(transcript);
+  const takeId = () => id++;
   const segments = transcript.segments.flatMap((segment) => {
-    const runs = runsOf(segment.words);
+    const line = {
+      ...segment,
+      words: segment.words.flatMap((word) => cutWord(word, takeId)),
+    };
+    const runs = runsOf(line.words);
     if (runs.length < 2) {
       return [segment];
     }
-    const separator = segment.text.includes(' ') ? ' ' : '';
     return runs.map(({ words, backing }) =>
       Object.assign({}, segment, {
         voice: backing ? ('backing' as const) : segment.voice,
         words,
         start: words[0]?.start ?? segment.start,
         end: words.at(-1)?.end ?? segment.end,
-        text: lineText(words, separator),
+        text: lineText(words, line),
       }),
     );
   });
@@ -299,9 +351,8 @@ export function setLane(transcript: Transcript, index: number, lane: Lane): Tran
       wasBacking === (lane === 'backing')
         ? segment.words
         : wrapWords(segment.words, lane === 'backing');
-    const separator = segment.text.includes(' ') ? ' ' : '';
     const voice = lane === 'lead' ? undefined : lane;
-    return { ...segment, voice, words, text: lineText(words, separator) };
+    return { ...segment, voice, words, text: lineText(words, segment) };
   });
   return { ...transcript, segments };
 }
@@ -328,13 +379,13 @@ export const taggedWords = (words: { start: number; text: string; glued: boolean
     .trimStart();
 
 /** Each word of a line with whether the line writes it right after the one before, with no space. */
-function gluedWords({ text, words }: Segment) {
+export function gluedWords({ text, words }: Segment) {
   let at = 0;
-  return words.map(({ start, word }, index) => {
+  return words.map(({ id, start, word }, index) => {
     const found = text.indexOf(word, at);
     const glued = index > 0 && found === at;
     at = found < 0 ? at : found + word.length;
-    return { start, text: word, glued };
+    return { id, start, text: word, glued };
   });
 }
 

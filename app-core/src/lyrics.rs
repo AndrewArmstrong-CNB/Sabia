@@ -243,12 +243,14 @@ pub(crate) fn lyrics_availability(
 pub(crate) fn lrclib_candidates(song: &Song) -> Vec<LrclibCandidate> {
     // File names often read "Artist - Title", so a song with no artist in its tags is still searched.
     let (artist, title) = crate::metadata_lookup::identity(song);
-    let (artist, title) = (&artist, &title);
-
     if title.is_empty() || artist.is_empty() {
         return Vec::new();
     }
+    search_lrclib(song, &title, &artist)
+}
 
+/// LRCLIB's lyrics for a title, the ones closest to the song; an empty artist takes any.
+fn search_lrclib(song: &Song, title: &str, artist: &str) -> Vec<LrclibCandidate> {
     let agent = ureq::Agent::new_with_defaults();
 
     info!(
@@ -366,7 +368,13 @@ pub fn search_lrclib_for_hash(file_hash: &str) -> Vec<LrclibCandidate> {
     let Some(song) = library_db::load_song_by_hash(file_hash).ok().flatten() else {
         return Vec::new();
     };
-    lrclib_candidates(&song)
+    let found = lrclib_candidates(&song);
+    let (_, title) = crate::metadata_lookup::identity(&song);
+    if !found.is_empty() || title.is_empty() {
+        return found;
+    }
+    // The user picks from these by artist and length, so the same song by other singers is worth showing.
+    search_lrclib(&song, &title, "")
 }
 
 pub fn load_lyrics_file(file_hash: &str) -> Option<LyricsFile> {

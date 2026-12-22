@@ -110,9 +110,36 @@ fn agents_of<'a>(paragraph: Node<'a, '_>) -> Vec<&'a str> {
         .unwrap_or_default()
 }
 
-fn line_of(paragraph: Node<'_, '_>, duet: bool) -> Option<(Line, bool)> {
+/// A span may time a whole phrase with both voices in it, "どこ (ここ)": it is cut at the
+/// parentheses, its time shared by length.
+fn cut_at_parentheses(word: Word) -> Vec<Word> {
+    let parts = crate::lrc::text_runs(&word.text);
+    if parts.len() < 2 || !parts.iter().all(|(t, _)| t.contains(char::is_alphanumeric)) {
+        return vec![word];
+    }
+    let length = |text: &str| text.chars().count() as f64;
+    let step = (word.end - word.start) / parts.iter().map(|(t, _)| length(t)).sum::<f64>();
+    let mut start = word.start;
+    parts
+        .into_iter()
+        .enumerate()
+        .map(|(index, (text, _))| {
+            let end = start + step * length(&text);
+            Word {
+                start: std::mem::replace(&mut start, end),
+                end,
+                text,
+                glued: word.glued && index == 0,
+            }
+        })
+        .collect()
+}
+
+/// `groups` are the agents that stand for everyone singing together.
+fn line_of(paragraph: Node<'_, '_>, duet: bool, groups: &[&str]) -> Option<(Line, bool)> {
     let mut words = Vec::new();
     collect_words(paragraph, &mut words, &mut true);
+    let words: Vec<Word> = words.into_iter().flat_map(cut_at_parentheses).collect();
     let start = to_seconds(attr(paragraph, "begin")).or_else(|| words.first().map(|w| w.start))?;
     let text = paragraph
         .descendants()
@@ -126,7 +153,9 @@ fn line_of(paragraph: Node<'_, '_>, duet: bool) -> Option<(Line, bool)> {
         return None;
     }
     let agents = agents_of(paragraph);
-    let singer = match (duet, agents.contains(&"v1"), agents.contains(&"v2")) {
+    let together = agents.iter().any(|agent| groups.contains(agent));
+    let lead = together || agents.contains(&"v1");
+    let singer = match (duet, lead, together || agents.contains(&"v2")) {
         (false, _, _) => "",
         (true, true, true) => "v12: ",
         (true, _, true) => "v2: ",
@@ -159,9 +188,16 @@ pub(crate) fn ttml_to_lrc(xml: &str) -> Option<TtmlLyrics> {
     let doc = Document::parse(xml).ok()?;
     let paragraphs: Vec<Node<'_, '_>> = doc.descendants().filter(|n| n.has_tag_name("p")).collect();
     let duet = paragraphs.iter().any(|p| agents_of(*p).contains(&"v2"));
+    // Apple Music names both singers as one more agent; `v1` and `v2` are the singers even when each is a group.
+    let groups: Vec<&str> = doc
+        .descendants()
+        .filter(|n| n.has_tag_name("agent") && attr(*n, "type") == Some("group"))
+        .filter_map(|n| attr(n, "id"))
+        .filter(|id| !matches!(*id, "v1" | "v2"))
+        .collect();
     let found: Vec<(Line, bool)> = paragraphs
         .into_iter()
-        .filter_map(|p| line_of(p, duet))
+        .filter_map(|p| line_of(p, duet, &groups))
         .collect();
     if found.is_empty() {
         return None;

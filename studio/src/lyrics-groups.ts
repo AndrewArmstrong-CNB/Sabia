@@ -46,8 +46,7 @@ export function removeWords(transcript: Transcript, ids: number[]): Transcript {
     if (words.length === 0) {
       return [];
     }
-    const separator = segment.text.includes(' ') ? ' ' : '';
-    return [refit({ ...segment, text: lineText(words, separator), words })];
+    return [refit({ ...segment, text: lineText(words, segment), words })];
   });
   return { ...transcript, segments };
 }
@@ -93,9 +92,8 @@ export function splitWord(
     ...pieces,
     ...segment.words.slice(at.word + 1),
   ];
-  const separator = segment.text.includes(' ') ? ' ' : '';
   const segments = transcript.segments.map((line, index) =>
-    index === at.segment ? refit({ ...line, text: lineText(words, separator), words }) : line,
+    index === at.segment ? refit({ ...line, text: lineText(words, segment), words }) : line,
   );
   return { ...transcript, segments };
 }
@@ -115,9 +113,8 @@ export function mergeWithNext(transcript: Transcript, at: Selection): Transcript
     end: second.end,
   };
   const words = [...segment.words.slice(0, at.word), merged, ...segment.words.slice(at.word + 2)];
-  const separator = segment.text.includes(' ') ? ' ' : '';
   const segments = transcript.segments.map((line, index) =>
-    index === at.segment ? refit({ ...line, text: lineText(words, separator), words }) : line,
+    index === at.segment ? refit({ ...line, text: lineText(words, segment), words }) : line,
   );
   return { ...transcript, segments };
 }
@@ -237,8 +234,7 @@ function copyShape(transcript: Transcript, source: number[], targets: number[][]
               end: Math.max(0, base + (origin.end - anchor)),
             };
       });
-      const separator = line.text.includes(' ') ? ' ' : '';
-      replaced.set(lineId(line), refit({ ...line, text: lineText(words, separator), words }));
+      replaced.set(lineId(line), refit({ ...line, text: lineText(words, line), words }));
     });
   }
   return {

@@ -1,4 +1,4 @@
-import { laneOf, stamp, taggedWords, type Lane } from './lyrics-edit';
+import { cutAtBrackets, gluedWords, laneOf, stamp, taggedWords, type Lane } from './lyrics-edit';
 import type { Segment, Transcript } from './types';
 
 const escapeXml = (text: string): string =>
@@ -16,13 +16,16 @@ const clock = (seconds: number): string => {
   return `${minutes}:${String(Math.floor(rest / 1000)).padStart(2, '0')}.${String(rest % 1000).padStart(3, '0')}`;
 };
 
-const spansOf = (segment: Segment, separator: string): string =>
-  segment.words
-    .map(
-      (word) =>
-        `<span begin="${clock(word.start)}" end="${clock(word.end)}">${escapeXml(word.word)}</span>`,
-    )
-    .join(separator);
+/** The words as spans, spaced as the line is. */
+function spansOf(segment: Segment): string {
+  const written = gluedWords(segment);
+  return segment.words
+    .map((word, index) => {
+      const space = index === 0 || written[index]?.glued === true ? '' : ' ';
+      return `${space}<span begin="${clock(word.start)}" end="${clock(word.end)}">${escapeXml(word.word)}</span>`;
+    })
+    .join('');
+}
 
 /** The `ttm:agent` of a line; a list of agents means they sing it together. */
 const AGENT: Record<Lane, string> = { lead: 'v1', duet: 'v2', both: 'v1 v2', backing: 'v1' };
@@ -30,8 +33,7 @@ const AGENT: Record<Lane, string> = { lead: 'v1', duet: 'v2', both: 'v1 v2', bac
 /** One line as a paragraph; backing vocals sit in a background span of their own. */
 function paragraph(segment: Segment, number: number): string {
   const lane = laneOf(segment);
-  const separator = segment.text.includes(' ') ? ' ' : '';
-  const spans = spansOf(segment, separator);
+  const spans = spansOf(segment);
   const body = lane === 'backing' ? `<span ttm:role="x-bg">${spans}</span>` : spans;
   const agent = AGENT[lane];
   return `      <p begin="${clock(segment.start)}" end="${clock(segment.end)}" itunes:key="L${number}" ttm:agent="${agent}">${body}</p>`;
@@ -121,7 +123,9 @@ function wordsOf(root: Element): Token[] {
     }
   };
   root.childNodes.forEach(walk);
-  return words;
+  return words.flatMap((word) =>
+    cutAtBrackets(word).map((piece, at) => Object.assign(piece, { glued: word.glued && at === 0 })),
+  );
 }
 
 type Line = { start: number; end: number | null; text: string };
@@ -129,23 +133,31 @@ type Line = { start: number; end: number | null; text: string };
 const agentsOf = (para: Element): string[] =>
   (para.getAttribute('ttm:agent') ?? '').split(/\s+/).filter(Boolean);
 
-const singerOf = (para: Element): string => {
+/** Apple Music names both singers as one more agent; `v1` and `v2` are the singers even when each is a group. */
+const groupsOf = (doc: Document): string[] =>
+  [...doc.getElementsByTagName('ttm:agent')]
+    .filter((agent) => agent.getAttribute('type') === 'group')
+    .map((agent) => agent.getAttribute('xml:id') ?? '')
+    .filter((id) => id !== 'v1' && id !== 'v2');
+
+const singerOf = (para: Element, groups: string[]): string => {
   const agents = agentsOf(para);
-  if (agents.includes('v2')) {
-    return agents.includes('v1') ? 'v12: ' : 'v2: ';
+  const together = agents.some((agent) => groups.includes(agent));
+  if (together || agents.includes('v2')) {
+    return together || agents.includes('v1') ? 'v12: ' : 'v2: ';
   }
   return 'v1: ';
 };
 
 /** One paragraph as an LRC line, with the time of every word when it has them; `null` when it has no time or no text. */
-function lineOf(para: Element, duet: boolean): Line | null {
+function lineOf(para: Element, duet: boolean, groups: string[]): Line | null {
   const words = wordsOf(para);
   const start = toSeconds(para.getAttribute('begin')) ?? words[0]?.start;
   const text = textOf(para).replace(/\s+/g, ' ').trim();
   if (start === undefined || text === '') {
     return null;
   }
-  const singer = duet ? singerOf(para) : '';
+  const singer = duet ? singerOf(para, groups) : '';
   const body = words.length > 0 ? taggedWords(words) : text;
   return {
     start,
@@ -165,7 +177,8 @@ export function ttmlToLrc(xml: string): string {
   }
   const paragraphs = [...doc.getElementsByTagName('p')];
   const duet = paragraphs.some((p) => agentsOf(p).includes('v2'));
-  const lines = paragraphs.map((p) => lineOf(p, duet)).filter((line) => line !== null);
+  const groups = groupsOf(doc);
+  const lines = paragraphs.map((p) => lineOf(p, duet, groups)).filter((line) => line !== null);
   if (lines.length === 0) {
     throw new Error('O TTML não tem linhas com tempo.');
   }

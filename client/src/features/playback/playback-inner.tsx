@@ -274,7 +274,7 @@ function PlaybackLayout({
       {!isPitchGuideTheme(theme) && (
         <PitchGraph series={mic.series} position={hudPosition} scale={pitchGraphScale} />
       )}
-      <DuetLegend lyricsStyle={lyricsStyle} />
+      <DuetLegend segments={segments} lyricsStyle={lyricsStyle} />
       <LyricsDisplay
         segments={segments}
         verticalPosition={lyricsVerticalPosition}
