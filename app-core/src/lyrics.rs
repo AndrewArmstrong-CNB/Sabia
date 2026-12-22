@@ -631,6 +631,14 @@ pub fn apply_timed_lyrics(file_hash: &str, lrc_text: &str) -> Result<(), String>
 const MAX_EDITED_SEGMENTS: usize = 5_000;
 const MAX_EDITED_WORDS: usize = 100_000;
 
+fn check_size(segments: &[lrc::LrcSegment]) -> Result<(), String> {
+    let words: usize = segments.iter().map(|segment| segment.words.len()).sum();
+    if segments.len() > MAX_EDITED_SEGMENTS || words > MAX_EDITED_WORDS {
+        return Err("Transcript is too large".to_string());
+    }
+    Ok(())
+}
+
 /// Replace an analyzed song's transcript with hand-edited segments, keeping the
 /// stems. Timings are seconds on the song's own timeline; they are validated
 /// but never rounded or reordered here.
@@ -638,10 +646,7 @@ pub fn apply_transcript_segments(
     file_hash: &str,
     segments: Vec<lrc::LrcSegment>,
 ) -> Result<(), String> {
-    let words: usize = segments.iter().map(|segment| segment.words.len()).sum();
-    if segments.len() > MAX_EDITED_SEGMENTS || words > MAX_EDITED_WORDS {
-        return Err("Transcript is too large".to_string());
-    }
+    check_size(&segments)?;
     let valid_span =
         |start: f64, end: f64| start.is_finite() && end.is_finite() && 0.0 <= start && start <= end;
     for segment in &segments {
@@ -671,6 +676,36 @@ const READINGS_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60)
 /// none. A song whose lyrics did not go through the aligner would otherwise never get one.
 /// The lyrics are kept as they are when the analyzer is missing or fails.
 fn fill_readings(segments: &mut [lrc::LrcSegment], language: Option<&str>) {
+    match readings_of(segments, language) {
+        Ok(readings) => {
+            for (segment, line) in segments.iter_mut().zip(readings) {
+                for (word, reading) in segment.words.iter_mut().zip(line) {
+                    if word.reading.is_none() {
+                        word.reading = reading;
+                    }
+                }
+            }
+        }
+        Err(error) => warn!("Could not romanize the lyrics: {error}"),
+    }
+}
+
+/// The romanized reading of every word of a song's lyrics, made anew; nothing is saved.
+pub fn romanize_lyrics(
+    file_hash: &str,
+    segments: &[lrc::LrcSegment],
+) -> Result<Vec<Vec<Option<String>>>, String> {
+    check_size(segments)?;
+    let song = library_db::load_song_by_hash(file_hash)
+        .map_err(|e| e.to_string())?
+        .ok_or("Song not found")?;
+    readings_of(segments, song.language.as_deref())
+}
+
+fn readings_of(
+    segments: &[lrc::LrcSegment],
+    language: Option<&str>,
+) -> Result<Vec<Vec<Option<String>>>, String> {
     let lines: Vec<serde_json::Value> = segments
         .iter()
         .map(|segment| {
@@ -682,21 +717,17 @@ fn fill_readings(segments: &mut [lrc::LrcSegment], language: Option<&str>) {
         .collect();
     let script = crate::vendor::analyzer_dir().join("readings.py");
     let python = crate::vendor::python_path();
-    if !python.is_file() || !script.is_file() || lines.is_empty() {
-        return;
+    if lines.is_empty() {
+        return Ok(Vec::new());
     }
-    match run_readings(&python, &script, language, &lines) {
-        Ok(readings) => {
-            for (segment, line) in segments.iter_mut().zip(readings) {
-                for (word, reading) in segment.words.iter_mut().zip(line) {
-                    if word.reading.is_none() {
-                        word.reading = reading.filter(|reading| !reading.trim().is_empty());
-                    }
-                }
-            }
-        }
-        Err(error) => warn!("Could not romanize the lyrics: {error}"),
+    if !python.is_file() || !script.is_file() {
+        return Err("the AI components are not installed".to_string());
     }
+    let mut readings = run_readings(&python, &script, language, &lines)?;
+    for reading in readings.iter_mut().flatten() {
+        reading.take_if(|reading| reading.trim().is_empty());
+    }
+    Ok(readings)
 }
 
 fn run_readings(

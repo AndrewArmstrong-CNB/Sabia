@@ -383,6 +383,20 @@ export function readingsText(transcript: Transcript): string {
     .join('\n');
 }
 
+/** Replaces the reading of the words in the map, by word id; the other words keep theirs. */
+export const withReadings = (
+  transcript: Transcript,
+  readings: ReadonlyMap<number, string | undefined>,
+): Transcript => ({
+  ...transcript,
+  segments: transcript.segments.map((segment) => ({
+    ...segment,
+    words: segment.words.map((word) =>
+      readings.has(word.id) ? { ...word, reading: readings.get(word.id) } : word,
+    ),
+  })),
+});
+
 const lettersIn = (text: string): number => text.replaceAll(/[^\p{L}\p{N}]/gu, '').length;
 
 /** Cuts the entries into one group per weight, in order, each group holding about its share of the letters. */

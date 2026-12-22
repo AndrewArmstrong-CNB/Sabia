@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { z } from 'zod';
 
-import { confirmAction } from './api';
+import { call, confirmAction } from './api';
 import { laneOf, readingsText, splitBacking, type Lane } from './lyrics-edit';
 import { detectRepeats, type Repeat } from './lyrics-groups';
 import type { Transcript } from './types';
@@ -14,6 +15,7 @@ type ShiftProps = {
 };
 
 type Props = ShiftProps & {
+  fileHash: string;
   transcript: Transcript;
   syncing: boolean;
   onSeek: (seconds: number) => void;
@@ -25,6 +27,7 @@ type Props = ShiftProps & {
   onLane: (index: number, lane: Lane) => void;
   onSplitBacking: () => void;
   onReadings: (text: string) => number[];
+  onNewReadings: (readings: ReadonlyMap<number, string | undefined>) => void;
   onRemove: (index: number) => void;
   onAdd: (text: string) => void;
   onPaste: (text: string) => void;
@@ -262,6 +265,67 @@ function SplitBacking({ transcript, onSplit }: { transcript: Transcript; onSplit
   );
 }
 
+const HAS_READING = /[\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/;
+
+/** Has the engine romanize the whole lyrics again, for readings made before it knew better. */
+function NewReadings({
+  fileHash,
+  transcript,
+  onApply,
+}: {
+  fileHash: string;
+  transcript: Transcript;
+  onApply: (readings: ReadonlyMap<number, string | undefined>) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  // The lyrics may be edited while the engine works; the result goes to them as they are then.
+  const apply = useRef(onApply);
+  useEffect(() => {
+    apply.current = onApply;
+  });
+
+  if (!transcript.segments.some((segment) => HAS_READING.test(segment.text))) {
+    return null;
+  }
+
+  const run = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const lines = await call('romanize_lyrics', z.array(z.array(z.string().nullable())), {
+        fileHash,
+        segments: transcript.segments,
+      });
+      apply.current(
+        new Map(
+          transcript.segments.flatMap((segment, line) =>
+            segment.words.map((word, at) => [word.id, lines[line]?.[at] ?? undefined] as const),
+          ),
+        ),
+      );
+    } catch (failure) {
+      setError(`Não foi possível gerar o romaji: ${String(failure)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        disabled={busy}
+        title="Refaz a pronúncia de todas as palavras, no lugar das que existem. Dá para desfazer."
+        onClick={() => void run()}
+      >
+        {busy ? 'Gerando romaji…' : 'Gerar romaji de novo'}
+      </button>
+      {error === '' ? null : <p className="error">{error}</p>}
+    </>
+  );
+}
+
 /** The romanized readings of the whole lyrics in one text: one line per lyric line, one entry per word. */
 function Readings({
   transcript,
@@ -361,6 +425,7 @@ function PasteLyrics({ onPaste }: { onPaste: (text: string) => void }) {
 }
 
 export function LyricsPanel({
+  fileHash,
   transcript,
   syncing,
   onSeek,
@@ -372,6 +437,7 @@ export function LyricsPanel({
   onLane,
   onSplitBacking,
   onReadings,
+  onNewReadings,
   onRemove,
   onAdd,
   onPaste,
@@ -424,6 +490,7 @@ export function LyricsPanel({
       </ul>
       <Repeats transcript={transcript} links={links} onLink={onLink} onUnlink={onUnlink} />
       <SplitBacking transcript={transcript} onSplit={onSplitBacking} />
+      <NewReadings fileHash={fileHash} transcript={transcript} onApply={onNewReadings} />
       <Readings transcript={transcript} onApply={onReadings} />
       <AddLine onAdd={onAdd} />
       <PasteLyrics onPaste={onPaste} />

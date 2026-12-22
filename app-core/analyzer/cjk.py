@@ -246,18 +246,59 @@ def tokenize_japanese_with_reading(text: str, spans=()) -> list[tuple[str, str]]
     return out
 
 
-# Fixed words with a single reading that unidic-lite misreads: it splits them
-# into several morphemes (三日+月 = みっか+つき), or lacks them (literary 駆ける,
-# tagged as 駆 (かける) + く). Readings are per character so any token split
-# stays correct. Words with more than one valid reading (私, 明日, 闇夜, 金...)
-# are deliberately absent: the dictionary reading stands.
+# Words unidic-lite misreads: it splits them into several morphemes (三日+月 =
+# みっか+つき), lacks them (literary 駆ける, tagged as 駆 (かける) + く) or gives
+# a reading that is not the one sung (明日 あす, 身体 しんたい). Readings are per
+# character so any token split stays correct. Words sung in more than one way
+# (昨夜, 理由, 闇夜, 金...) are deliberately absent: the dictionary reading stands.
 _JA_COMPOUND_READINGS = {
     "三日月": ("み", "か", "づき"),
     "駆く": ("か", "く"),
+    "明日": ("あし", "た"),
+    "身体": ("から", "だ"),
+    "美しく": ("うつく", "し", "く"),
+    "違く": ("ちが", "く"),
+    "紅色": ("べに", "いろ"),
+    "隙間風": ("すき", "ま", "かぜ"),
+    "上目遣い": ("うわ", "め", "づか", "い"),
+    "宝物": ("たから", "もの"),
+    "前世": ("ぜん", "せ"),
+    "常世": ("とこ", "よ"),
+    "海月": ("くら", "げ"),
+    "一途": ("いち", "ず"),
+    "四つ": ("よっ", "つ"),
+    "六つ": ("むっ", "つ"),
+    "八つ": ("やっ", "つ"),
+    "四月": ("し", "がつ"),
+    "七月": ("しち", "がつ"),
+    "九月": ("く", "がつ"),
+    "一歩": ("いっ", "ぽ"),
+    "一晩": ("ひと", "ばん"),
+    "明後日": ("あ", "さっ", "て"),
+    "貴女": ("あな", "た"),
+    "宇宙": ("う", "ちゅう"),
+    **{
+        digit + unit: (reading, end)
+        for digits, reading in (("1１", "ひと"), ("2２", "ふた"))
+        for digit in digits
+        for unit, end in (("人", "り"), ("つ", "つ"))
+    },
+    # Greetings end in the particle は.
+    "こんにちは": ("こ", "ん", "に", "ち", "わ"),
+    "こんばんは": ("こ", "ん", "ば", "ん", "わ"),
+    # お母さん, 父ちゃん...: another reading than 母 and 父 alone.
+    **{
+        kin + title: (reading, *title)
+        for kin, reading in (("母", "かあ"), ("父", "とう"), ("兄", "にい"), ("姉", "ねえ"))
+        for title in ("さん", "ちゃん", "さま")
+    },
 }
-# unidic-lite always reads 何 as ナン; before these particles it is なに.
-# (何か is left out: both なにか and なんか are common.)
-_JA_NANI_FOLLOWERS = ("を", "が", "も", "に", "より")
+# The same for words that are other words' characters too (私立, 宴会): only as a word of their own.
+_JA_WORD_READINGS = {"私": "わたし", "宴": "うたげ", "塵": "ちり", "上手": "じょうず", "言う": "いう", "下": "した", "種": "たね"}
+# unidic-lite always reads 何 as ナン, which only holds before these and before counters (何度, 何億).
+_JA_NAN_FOLLOWERS = ("の", "で", "だ", "だっ", "だろ", "です", "でし", "じゃ", "じゃっ", "と", "て", "な", "なん", "なら", "人")
+# A reading the lyrics spell out themselves: 舗道(みち).
+_JA_FURIGANA_RE = re.compile(r"([\u4e00-\u9fff々]+)[(（]([ぁ-ゖー]+)[)）]")
 # Topic/direction particles romanize by pronunciation, not spelling.
 _JA_PARTICLE_READINGS = {"は": "わ", "へ": "え"}
 _JA_SOKUON = ("っ", "ッ")
@@ -294,12 +335,14 @@ def parse_reading_markup(line: str) -> tuple[str, list[tuple[int, int, str]]]:
     return "".join(plain), spans
 
 def _compound_spans(text: str) -> list[tuple[int, int, str]]:
-    """Per-character reading spans for :data:`_JA_COMPOUND_READINGS` in ``text``."""
-    spans: list[tuple[int, int, str]] = []
+    """Reading spans for :data:`_JA_COMPOUND_READINGS` (per character) and for
+    readings written in ``text`` itself."""
+    spans = [(m.start(), m.end(), m[2]) for m in _JA_FURIGANA_RE.finditer(text)]
     for word, readings in _JA_COMPOUND_READINGS.items():
         start = text.find(word)
         while start >= 0:
-            spans.extend((start + j, start + j + 1, r) for j, r in enumerate(readings))
+            if not (start and text[start - 1].isdecimal()):  # 2人, but not in 12人
+                spans.extend((start + j, start + j + 1, r) for j, r in enumerate(readings))
             start = text.find(word, start + len(word))
     return spans
 
@@ -361,10 +404,15 @@ def _japanese_char_kana(text: str, spans=()) -> list[str]:
             continue
 
         prev = morphemes[i - 1].surface if i > 0 else ""
-        nxt = morphemes[i + 1].surface if i + 1 < len(morphemes) else ""
-        kana = None
-        if surface == "何" and nxt in _JA_NANI_FOLLOWERS:
-            kana = "なに"
+        if surface == "何":
+            kana = "なん" if _reads_nan(morphemes[i + 1:i + 2]) else "なに"
+        elif surface == "君" and not (i and morphemes[i - 1].feature.pos2 == "固有名詞"):
+            # くん only after a name; the dictionary says so after any noun or verb (今君に).
+            kana = "きみ"
+        elif surface == "月" and prev.isdecimal():
+            kana = "がつ"
+        else:
+            kana = _JA_WORD_READINGS.get(surface)
         if kana is None and surface == "色" and prev and getattr(m.feature, "pos1", None) == "接尾辞":
             # Colour after a kana word (ハッカ色, オレンジ色) is いろ, not しょく.
             if not any(_is_kanji(ch) for ch in prev):
@@ -402,6 +450,61 @@ def _japanese_char_kana(text: str, spans=()) -> list[str]:
     return _apply_reading_spans(frags, _compound_spans(text) + list(spans))
 
 
+def _reads_nan(following) -> bool:
+    """Whether 何 is なん before the morpheme in ``following`` (empty at the end of the line)."""
+    for m in following:
+        if m.feature.pos2 == "数詞":
+            return m.surface not in ("一", "ひと")
+        return m.surface in _JA_NAN_FOLLOWERS or (m.feature.pos3 or "").startswith("助数詞")
+    return False
+
+
+# Pairs the dictionary splits and romaji writes as one word.
+_JA_JOINED = {
+    *((q, p) for q in ("何", "誰", "いつ", "どこ") for p in ("か", "も")),
+    *((q, "でも") for q in ("それ", "これ", "何", "誰", "いつ", "どこ")),
+    *((q, "だけ") for q in ("それ", "これ", "あれ")),
+    ("じゃ", "ない"), ("じゃ", "なかっ"), ("だ", "けど"), ("だ", "って"), ("だ", "から"),
+    ("か", "い"), ("だ", "い"), ("で", "も"),
+}
+
+
+def _japanese_word_starts(text: str, spans=()) -> set[int]:
+    """Where a new romaji word starts in ``text``.
+
+    Particles and the copula stand alone (kimi no uta, hito da); what inflects
+    the word before it does not (omotteru, shiranai, janai), nor do the pieces
+    of a fixed word (nanika, soredemo).
+    """
+    starts: set[int] = set()
+    prev = None
+    for start, m in _tag_japanese(text):
+        if start < 0:
+            prev = None
+            continue
+        f, before = m.feature, prev.feature if prev else None
+        attached = before is not None and (
+            (f.pos1 == "接尾辞" and m.surface != "君")
+            or before.pos1 == "接頭辞"
+            or before.pos2 == "括弧開"
+            or (f.pos1 == "補助記号" and f.pos2 != "括弧開")
+            or (prev.surface, m.surface) in _JA_JOINED
+            or (before.pos1 == "動詞" and f.pos1 == "動詞" and f.pos2 == "非自立可能")
+            or m.surface == "ん"
+            or (f.pos1 == "助動詞" and f.lemma not in ("だ", "です"))
+            or (f.pos2 == "接続助詞" and m.surface in ("て", "で", "ば", "ちゃ"))
+            or ((before.pos1 == "名詞" or prev.surface == "何") and (f.pos3 or "").startswith("助数詞") and m.surface != "手")
+            or text[start - 1] in _JA_SOKUON
+        )
+        if not attached:
+            starts.add(start)
+        prev = m
+    whole = [(m.start(), m.end()) for m in _JA_FURIGANA_RE.finditer(text)]
+    whole += [(start, end) for start, end, _ in spans]
+    whole += [(m.start(), m.end()) for word in _JA_COMPOUND_READINGS for m in re.finditer(word, text)]
+    return starts - {at for start, end in whole for at in range(start + 1, end)}
+
+
 def _char_runs(text: str, pred):
     """Yield ``(offset, chars)`` for maximal runs of ``text`` sharing ``pred``."""
     offset = 0
@@ -411,9 +514,21 @@ def _char_runs(text: str, pred):
         offset += len(chars)
 
 
+# Katakana for foreign sounds, which pykakasi spells out (ティ tei, デュ deyu).
+_FOREIGN_KANA = {
+    "ティ": "ti", "テュ": "tyu", "デュ": "dyu", "トゥ": "tu", "ドゥ": "du", "ウィ": "wi", "ウェ": "we",
+    "ウォ": "wo", "シェ": "she", "ジェ": "je", "ツァ": "tsa", "ツェ": "tse", "ツォ": "tso", "フュ": "fyu", "イェ": "ye",
+}
+
+
 def _kana_to_romaji(kana: str) -> str:
+    for foreign, romaji in _FOREIGN_KANA.items():
+        kana = kana.replace(foreign, romaji)
+    kana = re.sub(r"[っッ]([a-z])", r"\1\1", kana)
+    # pykakasi only doubles the consonant within one script (ギュッと gyutsuto).
+    kana = re.sub(r"ッ(?=[ぁ-ん])", "っ", kana)
     chunks = _get_pykakasi().convert(kana)
-    return "".join(c.get("hepburn", "") for c in chunks).strip()
+    return " ".join("".join(c.get("hepburn", "") for c in chunks).split())
 
 
 def _japanese_readings(words: list[str], line: str | None = None, spans=()) -> list:
@@ -423,11 +538,14 @@ def _japanese_readings(words: list[str], line: str | None = None, spans=()) -> l
     fugashi sees the full sentence; each token then gets the romaji of its
     own slice. ``spans`` index into ``line`` and override readings. A token
     ending in a sokuon (彷徨っ|て) gets the next token's doubled consonant
-    (samayot|te) instead of pykakasi's standalone "tsu".
+    (samayot|te) instead of pykakasi's standalone "tsu". A token of several
+    words (a whole line, when only lines are timed) has them spaced.
     """
     text = line if line is not None else "".join(words)
     try:
         frags = _japanese_char_kana(text, spans)
+        for at in _japanese_word_starts(text, spans):
+            frags[at] = " " + frags[at]
     except Exception:
         frags = _apply_reading_spans(list(text), spans)
 
@@ -437,7 +555,7 @@ def _japanese_readings(words: list[str], line: str | None = None, spans=()) -> l
     for w in words:
         at = text.find(w, pos) if w else -1
         if at >= 0:
-            k = "".join(frags[at:at + len(w)])
+            k = "".join(frags[at:at + len(w)]).strip()
             pos = at + len(w)
         else:
             # Token text not found in the line (aligner normalised it): read

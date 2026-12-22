@@ -937,6 +937,22 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
             .map_err(ApiError::bad_request)?;
             Ok(Value::Null)
         }
+        "romanize_lyrics" => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct Args {
+                file_hash: String,
+                segments: Vec<app_core::TranscriptSegment>,
+            }
+            let args: Args = deserialize(payload)?;
+            let readings = tokio::task::spawn_blocking(move || {
+                app_core::romanize_lyrics(&args.file_hash, &args.segments)
+            })
+            .await
+            .map_err(blocking_task_err)?
+            .map_err(ApiError::bad_request)?;
+            serde_json::to_value(readings).map_err(serde_err)
+        }
         "align_lrc_lyrics" => {
             #[derive(Deserialize)]
             #[serde(rename_all = "camelCase")]

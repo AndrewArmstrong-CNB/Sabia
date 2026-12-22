@@ -286,11 +286,21 @@ fn token_runs(tokens: &[(f64, String)]) -> Vec<(Vec<(f64, String)>, bool)> {
     runs
 }
 
-/// Plain text grouped into lead and parenthesised runs; empty parentheses stay where they are.
+/// Whether hiragana in parentheses gives the reading of the kanji before it, as in 舗道(みち).
+/// An echo sung right after a kanji looks the same and is taken for one.
+fn is_reading(before: &str, inside: &str) -> bool {
+    before.ends_with(|c: char| matches!(c, '\u{4e00}'..='\u{9fff}' | '々'))
+        && inside
+            .chars()
+            .all(|c| matches!(c, '\u{3041}'..='\u{3096}' | 'ー'))
+}
+
+/// Plain text grouped into lead and parenthesised runs; empty parentheses and readings stay where they are.
 fn text_runs(text: &str) -> Vec<(String, bool)> {
     let mut runs = Vec::new();
     let mut rest = text;
-    while let Some(open) = rest.find(OPENING) {
+    let mut from = 0;
+    while let Some(open) = rest[from..].find(OPENING).map(|at| from + at) {
         let Some(close) = rest[open..].find(CLOSING) else {
             break;
         };
@@ -304,12 +314,17 @@ fn text_runs(text: &str) -> Vec<(String, bool)> {
         if inside.trim().is_empty() {
             break;
         }
+        if is_reading(&rest[..open], inside) {
+            from = end;
+            continue;
+        }
         let before = rest[..open].trim();
         if !before.is_empty() {
             runs.push((before.to_string(), false));
         }
         runs.push((rest[open..end].to_string(), true));
         rest = &rest[end..];
+        from = 0;
     }
     let tail = rest.trim();
     if !tail.is_empty() || runs.is_empty() {

@@ -16,6 +16,7 @@ below.
 ### Added
 
 - Sabiá Studio: when some voice is left in the instrumental, "Tirar todas as vozes" separates that song again and keeps its lyrics; "Manter os backings" goes back.
+- Sabiá Studio: "Gerar romaji de novo", in the Letra tab, redoes the romaji of a song you already have.
 
 ### Changed
 
@@ -24,6 +25,8 @@ below.
 
 ### Fixed
 
+- Japanese lyrics timed by line or phrase get their romaji with spaces between the words (hitoripotchi no yoru).
+- Romaji uses the reading that is sung for many common words: 私 is watashi, 明日 is ashita, 何か is nanika, 君 is kimi, お母さん is okaasan, 美しく is utsukushiku, ティ is ti. A reading written in the lyrics, like 舗道(みち), is followed.
 - Sabiá Studio: unsaved lyric edits are no longer lost without asking when the AI finishes.
 
 ## [0.1.33] - 2026-12-22

@@ -53,6 +53,7 @@ export function SidePanel({
         <SongInfo key={song.file_hash} song={song} onSaved={onInfoSaved} />
       ) : (
         <LyricsPanel
+          fileHash={song.file_hash}
           transcript={transcript}
           syncing={actions.syncing}
           onSeek={onSeek}
@@ -64,6 +65,7 @@ export function SidePanel({
           onLane={actions.setLane}
           onSplitBacking={actions.splitBacking}
           onReadings={actions.setReadings}
+          onNewReadings={actions.replaceReadings}
           onRemove={actions.deleteLine}
           onAdd={actions.addLine}
           onPaste={actions.useText}

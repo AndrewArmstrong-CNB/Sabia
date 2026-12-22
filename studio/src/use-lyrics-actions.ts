@@ -15,6 +15,7 @@ import {
   splitBacking,
   shiftAll,
   tapWord,
+  withReadings,
   type Lane,
   type Selection,
   type WordChange,
@@ -178,6 +179,8 @@ export function useLyricsActions({
       change(next);
       return skipped;
     },
+    replaceReadings: (readings: ReadonlyMap<number, string | undefined>) =>
+      change(withReadings(transcript, readings)),
     setLane: (index: number, lane: Lane) => change(setLane(transcript, index, lane)),
     splitBacking: () => {
       change(splitBacking(transcript));
