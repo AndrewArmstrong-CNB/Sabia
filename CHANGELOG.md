@@ -13,6 +13,31 @@ below.
 
 ## [Unreleased]
 
+## [0.1.35] - 2026-12-22
+
+### Added
+
+- Japanese duet lyrics marked with (男), (女) and (男女) are imported with who sings each part: first voice, second voice or together.
+- Searching for lyrics by hand also shows the same song by other artists when there is nothing for yours.
+
+### Changed
+
+- Words are timed closer to the singing: the AI listens to both the separated voice and the whole song, so aligning takes a little longer.
+- Duets show which color is the first voice and which is the second, even when no singer was chosen.
+- Sabiá Studio: main, duet, together and backing lines have their own colors in the line list, the word blocks and the preview.
+
+### Fixed
+
+- Aligned words no longer pile up on the same instant, and Japanese phrases are split into their words.
+- Saving and realigning a song no longer makes its lines overlap.
+- Romaji of 昨夜 (yuube), 見覚え (mioboe), 蒼白き (aojiroki) and other words follows how they are sung.
+- Lines both singers sing together in Apple Music lyrics (.ttml) are imported as together, not as the first voice.
+- Backing vocals written inside a phrase, like "どこにいるの (ここにいるよ)", become lines of their own on import and with "Separar o que está entre ( )".
+- Sabiá Studio: choosing who sings a Japanese or Chinese line no longer adds spaces between its words, and the word blocks sit side by side again.
+- Korean romanization is written the way it is sung: 없어 is eopseo, 사랑은 is sarangeun, 감사합니다 is gamsahamnida.
+- Pinyin of lyrics in traditional characters uses the right reading of 著, 得, 長, 樂, 地 and other characters with more than one.
+- Sabiá Studio: the sound no longer goes silent until the app is restarted.
+
 ## [0.1.34] - 2026-12-22
 
 ### Added
