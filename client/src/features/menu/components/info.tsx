@@ -42,7 +42,7 @@ const attributions = [
   },
   {
     name: 'menu.info.attributions.cjkRomanization',
-    value: 'fugashi, pypinyin, hangul-romanize, ToJyutping',
+    value: 'fugashi, pypinyin, ToJyutping',
   },
 ] as const;
 

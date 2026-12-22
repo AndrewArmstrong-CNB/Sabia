@@ -95,7 +95,7 @@ For all four languages, every word is annotated with a romanized **reading** tha
 - Japanese — Hepburn romaji via [pykakasi](https://github.com/miurahr/pykakasi)
 - Chinese — tone-mark pinyin via [pypinyin](https://github.com/mozillazg/python-pinyin)
 - Cantonese — Jyutping via [ToJyutping](https://github.com/CanCLID/ToJyutping)
-- Korean — academic Revised Romanization via [hangul-romanize](https://github.com/youknowone/hangul-romanize)
+- Korean — Revised Romanization of the pronunciation (없어 *eopseo*, 감사합니다 *gamsahamnida*)
 
 Heavy CJK modules are imported lazily on first use, so non-CJK songs don't pay the startup cost.
 

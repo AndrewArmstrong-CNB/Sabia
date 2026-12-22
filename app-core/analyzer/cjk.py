@@ -20,10 +20,9 @@ already per-eojeol (whitespace chunks) and bypasses the char-level
 retokenization path entirely; only :func:`reading` is involved for ko.
 
 Reading systems used: pykakasi Hepburn (ja), pypinyin tone-mark pinyin
-(zh), ToJyutping Jyutping (yue), hangul-romanize academic Revised
-Romanization (ko). All heavy modules are imported lazily on first use so
-non-CJK songs don't pay the fugashi/pykakasi/jieba/ToJyutping/
-hangul-romanize startup cost.
+(zh), ToJyutping Jyutping (yue), Revised Romanization by pronunciation (ko,
+:func:`_romanize_korean`). All heavy modules are imported lazily on first use
+so non-CJK songs don't pay the fugashi/pykakasi/jieba/ToJyutping startup cost.
 """
 
 import itertools
@@ -52,7 +51,7 @@ ZH_ALIGN_MODEL = "jonatasgrosman/wav2vec2-large-xlsr-53-chinese-zh-cn"
 _fugashi_tagger = None
 _pykakasi_instance = None
 _jieba_inited = False
-_korean_transliter = None
+_pypinyin = None
 
 
 def is_cjk(lang) -> bool:
@@ -134,13 +133,37 @@ def _ensure_jieba():
         _jieba_inited = True
 
 
-def _get_korean_romanizer():
-    global _korean_transliter
-    if _korean_transliter is None:
-        from hangul_romanize import Transliter
-        from hangul_romanize.rule import academic
-        _korean_transliter = Transliter(academic)
-    return _korean_transliter
+# Characters whose usual reading in lyrics is not the one pypinyin falls back to,
+# most of them traditional ones its phrase list does not cover (看著, 漫長).
+_ZH_CHAR_READINGS = {
+    "著": "zhe", "長": "cháng", "长": "cháng", "得": "de", "似": "sì", "落": "luò", "乾": "gān", "彈": "tán", "弹": "tán",
+    "麽": "me",
+}
+# The phrases where those characters, and a few others, are read differently.
+_ZH_PHRASE_READINGS = {
+    "著名": "zhù míng", "著作": "zhù zuò", "顯著": "xiǎn zhù", "睡著": "shuì zháo", "著火": "zháo huǒ",
+    "著急": "zháo jí", "著迷": "zháo mí", "著涼": "zháo liáng", "成長": "chéng zhǎng", "長大": "zhǎng dà",
+    "生長": "shēng zhǎng", "長出": "zhǎng chū", "長成": "zhǎng chéng", "班長": "bān zhǎng", "隊長": "duì zhǎng",
+    "長滿": "zhǎng mǎn", "长满": "zhǎng mǎn", "子彈": "zǐ dàn", "炸彈": "zhà dàn", "似的": "shì de",
+    "落下": "luò xià", "飄落": "piāo luò", "乾坤": "qián kūn", "彷彿": "fǎng fú", "甚麽": "shén me",
+    "音樂": "yīn yuè", "樂隊": "yuè duì", "樂團": "yuè tuán", "樂器": "yuè qì", "樂曲": "yuè qǔ", "樂章": "yuè zhāng",
+    "樂譜": "yuè pǔ", "搖滾樂": "yáo gǔn yuè", "重來": "chóng lái", "重来": "chóng lái",
+    "重頭": "chóng tóu", "睡覺": "shuì jiào", "不得": "bù dé", "只得": "zhǐ dé", "難得": "nán dé", "贏得": "yíng dé",
+    "睡得著": "shuì de zháo", "睡得着": "shuì de zháo", "睡不著": "shuì bù zháo", "都會": "dōu huì", "都会": "dōu huì",
+    "重圓": "chóng yuán", "重溫": "chóng wēn", "重複": "chóng fù", "重覆": "chóng fù", "重圍": "chóng wéi",
+    "重遊": "chóng yóu", "重游": "chóng yóu", "還給": "huán gěi", "還原": "huán yuán",
+    "獲得": "huò dé", "得到": "dé dào", "得不到": "dé bú dào", "得意": "dé yì", "得失": "dé shī",
+}
+
+
+def _get_pypinyin():
+    global _pypinyin
+    if _pypinyin is None:
+        import pypinyin
+        pypinyin.load_single_dict({ord(ch): r for ch, r in _ZH_CHAR_READINGS.items()})
+        pypinyin.load_phrases_dict({p: [[s] for s in r.split()] for p, r in _ZH_PHRASE_READINGS.items()})
+        _pypinyin = pypinyin
+    return _pypinyin
 
 
 def _get_tojyutping():
@@ -203,6 +226,24 @@ def _tag_japanese(text: str):
         yield start, m
 
 
+def japanese_words(text: str) -> list[str]:
+    """The words of ``text`` without punctuation; a Latin word stays whole (don't, not don + t)."""
+    words: list[str] = []
+    end = -1
+    for start, m in _tag_japanese(text):
+        surface = m.surface
+        kept = "".join(ch for ch in surface if qwen_kept_len(ch))
+        if start < 0 or not kept:
+            continue
+        between = text[end:start] if end >= 0 else " "
+        if kept.isascii() and words and words[-1].isascii() and between in ("", "'", "’"):
+            words[-1] += kept
+        else:
+            words.append(kept)
+        end = start + len(surface)
+    return words
+
+
 def tokenize_japanese_with_reading(text: str, spans=()) -> list[tuple[str, str]]:
     """Return ``[(surface, hiragana_reading), ...]`` per fugashi morpheme.
 
@@ -250,7 +291,7 @@ def tokenize_japanese_with_reading(text: str, spans=()) -> list[tuple[str, str]]
 # みっか+つき), lacks them (literary 駆ける, tagged as 駆 (かける) + く) or gives
 # a reading that is not the one sung (明日 あす, 身体 しんたい). Readings are per
 # character so any token split stays correct. Words sung in more than one way
-# (昨夜, 理由, 闇夜, 金...) are deliberately absent: the dictionary reading stands.
+# (理由, 闇夜, 金...) are deliberately absent: the dictionary reading stands.
 _JA_COMPOUND_READINGS = {
     "三日月": ("み", "か", "づき"),
     "駆く": ("か", "く"),
@@ -276,6 +317,10 @@ _JA_COMPOUND_READINGS = {
     "一晩": ("ひと", "ばん"),
     "明後日": ("あ", "さっ", "て"),
     "貴女": ("あな", "た"),
+    "見覚え": ("み", "おぼ", "え"),
+    "蒼白き": ("あお", "じろ", "き"),
+    "吠き": ("な", "き"),
+    "照せ": ("てら", "せ"),
     "宇宙": ("う", "ちゅう"),
     **{
         digit + unit: (reading, end)
@@ -294,7 +339,7 @@ _JA_COMPOUND_READINGS = {
     },
 }
 # The same for words that are other words' characters too (私立, 宴会): only as a word of their own.
-_JA_WORD_READINGS = {"私": "わたし", "宴": "うたげ", "塵": "ちり", "上手": "じょうず", "言う": "いう", "下": "した", "種": "たね"}
+_JA_WORD_READINGS = {"私": "わたし", "宴": "うたげ", "塵": "ちり", "上手": "じょうず", "言う": "いう", "下": "した", "種": "たね", "昨夜": "ゆうべ"}
 # unidic-lite always reads 何 as ナン, which only holds before these and before counters (何度, 何億).
 _JA_NAN_FOLLOWERS = ("の", "で", "だ", "だっ", "だろ", "です", "でし", "じゃ", "じゃっ", "と", "て", "な", "なん", "なら", "人")
 # A reading the lyrics spell out themselves: 舗道(みち).
@@ -598,6 +643,75 @@ def tokenize_chinese(text: str) -> list[str]:
     return [t for t in jieba.lcut(text, cut_all=False) if t]
 
 
+_KO_ONSETS = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
+_KO_CODAS = " ㄱ ㄲ ㄱㅅ ㄴ ㄴㅈ ㄴㅎ ㄷ ㄹ ㄹㄱ ㄹㅁ ㄹㅂ ㄹㅅ ㄹㅌ ㄹㅍ ㄹㅎ ㅁ ㅂ ㅂㅅ ㅅ ㅆ ㅇ ㅈ ㅊ ㅋ ㅌ ㅍ ㅎ".split(" ")
+_KO_VOWELS = "a ae ya yae eo e yeo ye o wa wae oe yo u wo we wi yu eu ui i".split()
+_KO_ONSET_ROMAN = dict(zip(_KO_ONSETS, "g kk n d tt r m b pp s ss  j jj ch k t p h".split(" ")))
+# How a coda sounds when it is not carried over: only k, n, t, l, m, p and ng exist there.
+_KO_CODA_SOUND = {
+    "": "", "ㄴ": "n", "ㄴㅈ": "n", "ㄴㅎ": "n", "ㅁ": "m", "ㄹㅁ": "m", "ㅇ": "ng",
+    **dict.fromkeys(("ㄱ", "ㄲ", "ㅋ", "ㄱㅅ", "ㄹㄱ"), "k"),
+    **dict.fromkeys(("ㄷ", "ㅅ", "ㅆ", "ㅈ", "ㅊ", "ㅌ", "ㅎ"), "t"),
+    **dict.fromkeys(("ㅂ", "ㅍ", "ㅂㅅ", "ㄹㅍ"), "p"),
+    **dict.fromkeys(("ㄹ", "ㄹㅂ", "ㄹㅅ", "ㄹㅌ", "ㄹㅎ"), "l"),
+}
+_KO_NASAL = {"k": "ng", "t": "n", "p": "m"}
+_KO_ASPIRATED = {"ㄱ": "ㅋ", "ㄷ": "ㅌ", "ㅈ": "ㅊ"}
+# Words that gain a sound no rule tells (꽃 + 잎 = 꼰닙).
+_KO_WORDS = {"꽃잎": "꼰닙", "나뭇잎": "나문닙"}
+
+
+def _join_korean(coda: str, onset: str, vowel: str) -> tuple[str, str]:
+    """What a syllable's coda and the next one's onset sound like together:
+    the coda in roman letters and the onset as a jamo."""
+    if onset == "ㅇ" and coda not in ("", "ㅇ"):
+        # The coda moves to the empty onset (사랑은 sarangeun, 없어 eopseo); ㅎ is lost (좋아 joa).
+        kept, moved = coda[:-1], coda[-1]
+        if moved == "ㅎ":
+            kept, moved = "", kept or "ㅇ"
+        elif vowel in ("i", "yeo"):
+            moved = {"ㄷ": "ㅈ", "ㅌ": "ㅊ"}.get(moved, moved)  # 같이 gachi, 굳이 guji
+        return _KO_CODA_SOUND[kept], moved
+    if coda.endswith("ㅎ") and onset in _KO_ASPIRATED:
+        return _KO_CODA_SOUND[coda[:-1]], _KO_ASPIRATED[onset]  # 좋다 jota, 많고 manko
+    if coda == "ㅎ" and onset in "ㅅㄴ":
+        return ("n" if onset == "ㄴ" else ""), onset  # 좋네 jonne, 좋습니다 joseumnida
+    if onset == "ㅎ" and coda.endswith("ㅈ"):
+        return _KO_CODA_SOUND[coda[:-1]], "ㅊ"  # 앉혀 anchyeo
+    if onset == "ㅎ" and coda == "ㄷ" and vowel in ("i", "yeo"):
+        return "", "ㅊ"  # 닫혀 dachyeo
+    if coda == "ㄹㄱ" and onset == "ㄱ":
+        return "l", onset  # 밝게 balge
+    sound = _KO_CODA_SOUND[coda]
+    if onset in "ㄴㅁㄹ":
+        sound = _KO_NASAL.get(sound, sound)  # 합니다 hamnida, 있는 inneun
+    if onset == "ㄹ" and sound in ("m", "ng") or onset == "ㄹ" and coda and sound == "n" and coda[0] != "ㄴ":
+        return sound, "ㄴ"  # 음료 eumnyo, 독립 dongnip
+    if sound == "n" and onset == "ㄹ" or sound == "l" and onset == "ㄴ":
+        return "l", "ㄹ"  # 신라 silla, 설날 seollal
+    return sound, onset
+
+
+def _romanize_korean(text: str) -> str:
+    """Revised Romanization of ``text`` as it is pronounced, sounds changing across
+    the syllables of a word but not across spaces. Other characters stay as they are."""
+    for word, sound in _KO_WORDS.items():
+        text = text.replace(word, sound)
+    out: list[str] = []
+    coda = ""  # still unwritten: it depends on what follows
+    for ch in text:
+        index = ord(ch) - 0xAC00
+        if not 0 <= index < 11172:
+            out += [_KO_CODA_SOUND[coda], ch]
+            coda = ""
+            continue
+        onset, vowel = _KO_ONSETS[index // 588], _KO_VOWELS[index % 588 // 28]
+        sound, onset = _join_korean(coda, onset, vowel)
+        out += [sound, "l" if onset == "ㄹ" and sound == "l" else _KO_ONSET_ROMAN[onset], vowel]
+        coda = _KO_CODAS[index % 28]
+    return "".join(out) + _KO_CODA_SOUND[coda]
+
+
 def tokenize_korean(text: str) -> list[str]:
     return text.split()
 
@@ -691,8 +805,8 @@ def reading(text: str, lang: str):
         return _japanese_readings([text])[0]
     if lang == "zh":
         try:
-            from pypinyin import pinyin, Style
-            chunks = pinyin(text, style=Style.TONE, heteronym=False, errors="ignore")
+            pypinyin = _get_pypinyin()
+            chunks = pypinyin.pinyin(text, style=pypinyin.Style.TONE, heteronym=False, errors="ignore")
             parts = [c[0] for c in chunks if c and c[0]]
             r = " ".join(parts).strip()
             return r or None
@@ -701,11 +815,7 @@ def reading(text: str, lang: str):
     if lang == "ko":
         if not _has_hangul(text):
             return None
-        try:
-            r = _get_korean_romanizer().translit(text).strip()
-            return r or None
-        except Exception:
-            return None
+        return _romanize_korean(text).strip() or None
     return None
 
 
@@ -838,10 +948,26 @@ def attach_reading(entries: list[dict], lang: str, line: str | None = None, span
 def _line_pinyin(line: str) -> list[str] | None:
     """Pinyin of each character of ``line`` ("" where there is none), read by phrase
     so characters with several readings get the right one (音乐 yīn yuè, 快乐 kuài lè)."""
-    from pypinyin import pinyin, Style
-
-    chunks = pinyin(line, style=Style.TONE, errors=lambda run: [[""]] * len(run))
-    return [c[0] for c in chunks] if len(chunks) == len(line) else None
+    pypinyin = _get_pypinyin()
+    chunks = pypinyin.pinyin(line, style=pypinyin.Style.TONE, errors=lambda run: [[""]] * len(run))
+    if len(chunks) != len(line):
+        return None
+    out = [c[0] for c in chunks]
+    if "都" in line or "地" in line:
+        pos, before = 0, ""
+        for token in tokenize_chinese(line):
+            end = pos + len(token)
+            after = line[end:end + 1].strip()
+            if token == "都":
+                out[pos] = "dōu"  # dū is only part of a word: 都市, 首都
+            elif token.endswith("地"):
+                # After an adverb 地 is the particle de (慢慢地走), not the ground (dì).
+                adverb = token[:-1] or before
+                doubled = len(adverb) > 1 and adverb[-1] == adverb[-2]
+                if doubled or (token == "地" and len(adverb) > 1 and after and after not in "老久"):
+                    out[end - 1] = "de"
+            pos, before = end, token.strip()
+    return out
 
 
 def _apply_notes(words: list[dict], line: str, spans, lang: str) -> None:

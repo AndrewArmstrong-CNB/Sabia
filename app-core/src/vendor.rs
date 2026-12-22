@@ -836,7 +836,6 @@ pub fn step_install_packages(on_line: &mut dyn FnMut(&str)) -> Result<(), String
         "jieba>=0.42",
         "pypinyin>=0.50",
         "ToJyutping>=3.0",
-        "hangul-romanize>=0.1.0",
         // Tokenizers the Qwen3 forced aligner uses internally for ja/ko.
         "nagisa>=0.2.11",
         "soynlp>=0.0.493",
