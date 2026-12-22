@@ -13,6 +13,8 @@ below.
 
 ## [Unreleased]
 
+## [0.1.33] - 2026-12-22
+
 ### Added
 
 - Experimental SOFA singing aligner for English and Japanese lyrics: choose it under Studio's settings (or set `align_backend` to `sofa`) for word timings tuned to sung vocals on songs with timed lyrics. Anything it cannot handle falls back to the Qwen aligner. Its models are released for non-commercial use only.
