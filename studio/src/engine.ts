@@ -17,6 +17,10 @@ export class Engine {
   private startedAt = 0;
   private running = false;
 
+  constructor() {
+    document.addEventListener('visibilitychange', this.releaseIdleOutput);
+  }
+
   get duration(): number {
     return Math.max(0, ...this.tracks.map((track) => track.buffer.duration));
   }
@@ -83,8 +87,16 @@ export class Engine {
   dispose(): void {
     this.stopSources();
     this.stopFollowingOutput();
+    document.removeEventListener('visibilitychange', this.releaseIdleOutput);
     void this.context.close();
   }
+
+  /** macOS can break an output left open by a covered window, and only a suspend lets play() start it anew. */
+  private readonly releaseIdleOutput = (): void => {
+    if (!this.running || this.position() >= this.duration) {
+      void this.context.suspend();
+    }
+  };
 
   private stopSources(): void {
     for (const track of this.tracks) {

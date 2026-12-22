@@ -13,16 +13,22 @@ type Source = Pick<Song, 'file_hash' | 'is_analyzed' | 'path'>;
 
 async function loadAudio(song: Source): Promise<Loaded> {
   const engine = new Engine();
-  if (song.is_analyzed) {
-    const paths = await call('get_audio_paths', audioPathsSchema, { fileHash: song.file_hash });
-    await engine.addTrack('instrumental', await fetchMedia(paths.instrumental));
-    if (paths.vocals !== null) {
-      await engine.addTrack('vocals', await fetchMedia(paths.vocals));
+  try {
+    if (song.is_analyzed) {
+      const paths = await call('get_audio_paths', audioPathsSchema, { fileHash: song.file_hash });
+      await engine.addTrack('instrumental', await fetchMedia(paths.instrumental));
+      if (paths.vocals !== null) {
+        await engine.addTrack('vocals', await fetchMedia(paths.vocals));
+      }
+    } else {
+      await engine.addTrack('instrumental', await fetchMedia(song.path));
     }
-  } else {
-    await engine.addTrack('instrumental', await fetchMedia(song.path));
+    return { engine, peaks: peaksOf(engine) };
+  } catch (failure) {
+    // One engine left open keeps the shared sound output from ever restarting.
+    engine.dispose();
+    throw failure;
   }
-  return { engine, peaks: peaksOf(engine) };
 }
 
 async function loadTranscript(song: Source): Promise<Transcript> {
