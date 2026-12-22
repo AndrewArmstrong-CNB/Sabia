@@ -13,6 +13,8 @@ below.
 
 ## [Unreleased]
 
+## [0.1.34] - 2026-12-22
+
 ### Added
 
 - Sabiá Studio: when some voice is left in the instrumental, "Tirar todas as vozes" separates that song again and keeps its lyrics; "Manter os backings" goes back.
