@@ -8,9 +8,10 @@ forward pass (``transformers`` ``Qwen3ASRForTokenClassification``).
 
 Key differences from the wav2vec2 path that shape this module:
 
-- The processor tokenizes the *display* text itself -- Japanese via ``nagisa``,
-  Korean via ``soynlp``, Chinese per-CJK-character, space-delimited words
-  otherwise -- and drops punctuation. So the returned units are already the
+- The processor tokenizes the *display* text itself -- Korean via ``soynlp``,
+  Chinese per-CJK-character, space-delimited words otherwise; Japanese is split
+  by ``cjk`` instead of its ``nagisa``, which leaves phrases like さらば昴よ whole
+  -- and drops punctuation. So the returned units are already the
   surfaces we want to show; there is no hiragana/phonetic step and no
   per-character reattribution. Callers only need to attach romanized readings.
 - It aligns against whatever audio it is given, up to ~5 minutes. We align each
@@ -29,6 +30,7 @@ os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 import numpy as np
 import torch
 
+import cjk
 from gpu import gpu_model
 from whisper_compat import detect_device
 
@@ -54,6 +56,9 @@ INFERENCE_BATCH = 8
 
 _MIN_SAMPLES = 400
 
+# Shortest word, in the model's timestamp classes (80 ms each).
+_MIN_WORD_CLASSES = 2
+
 
 class QwenUnsupportedError(Exception):
     """Raised when the qwen aligner cannot handle the request (unsupported
@@ -69,16 +74,54 @@ def _pick_dtype(device: str):
     return torch.bfloat16 if device == "cuda" else torch.float32
 
 
+def _ordered_classes(probabilities, first: int, last: int) -> list[int]:
+    """The likeliest timestamp classes that are in order, one per row.
+
+    Rows alternate the start and end of each word. The processor's own decoding
+    picks every row alone and snaps the ones out of order onto a neighbour, which
+    leaves several words on the same instant; here they are chosen together, all
+    within ``first`` and ``last``.
+    """
+    last = min(max(last, first), probabilities.shape[1] - 1)
+    first = min(first, last)
+    scores = np.log(probabilities[:, first:last + 1] + 1e-12)
+    rows, classes = scores.shape
+    word = min(_MIN_WORD_CLASSES, (classes - 1) // (rows // 2))
+
+    best = scores[0]
+    came_from = []
+    for row in range(1, rows):
+        step = word if row % 2 else 0
+        highest = np.maximum.accumulate(best)
+        at = np.maximum.accumulate(np.where(best == highest, np.arange(classes), 0))
+        reach = np.full(classes, -np.inf)
+        reach[step:] = highest[:classes - step]
+        previous = np.zeros(classes, dtype=int)
+        previous[step:] = at[:classes - step]
+        best = reach + scores[row]
+        came_from.append(previous)
+
+    chosen = [int(best.argmax())]
+    for previous in reversed(came_from):
+        chosen.append(int(previous[chosen[-1]]))
+    return [first + c for c in reversed(chosen)]
+
+
 def qwen_align(
     raw_segments, audio, language: str, device: str,
     pad: tuple[float, float] = (SLICE_PAD_SECONDS, SLICE_PAD_SECONDS),
+    mix=None,
 ) -> dict:
     """Align ``raw_segments`` to ``audio`` with Qwen3-ForcedAligner.
 
     ``audio`` is a 16kHz mono waveform (numpy array or 1-D tensor). Each segment
     in ``raw_segments`` (``{"text", "start", "end"}``) is aligned against its own
     slice of ``audio`` and its token timestamps are offset back into absolute
-    time. Returns a whisperx-shaped dict; OOM errors propagate so the caller can
+    time. A segment's optional ``earliest`` and ``latest`` bound its words. ``mix``
+    is the original song, as long as ``audio``: each segment is then heard in both
+    and their probabilities averaged, since either one alone misses words.
+
+    Returns a whisperx-shaped dict; OOM errors propagate so the caller can
     retry on CPU, and :class:`QwenUnsupportedError` signals a wav2vec2 fallback.
     """
     if language not in SUPPORTED_LANGS:
@@ -117,7 +160,13 @@ def qwen_align(
             prepared.append(None)
             continue
 
-        prepared.append({"arr": arr, "text": text, "offset": start})
+        prepared.append({
+            "heard": [arr] if mix is None else [arr, mix[f1:f2]],
+            "text": text,
+            "offset": start,
+            "earliest": max(start, float(seg.get("earliest", start))) - start,
+            "latest": min(end, float(seg.get("latest", end))) - start,
+        })
 
     todo = [i for i, p in enumerate(prepared) if p is not None]
     results: list[list | None] = [None] * len(prepared)
@@ -132,36 +181,52 @@ def qwen_align(
                 flush=True,
             )
             processor = AutoProcessor.from_pretrained(QWEN_MODEL_ID)
+            if language == "ja":
+                processor.split_words_for_alignment = lambda text, _language: cjk.japanese_words(text)
             model = AutoModelForTokenClassification.from_pretrained(QWEN_MODEL_ID, dtype=dtype)
             model = model.to(device)
             model.eval()
             held.append(model)
 
             ts_token_id = model.config.timestamp_token_id
+            class_seconds = processor.timestamp_segment_time / 1000
             # On MPS every segment padded to a longer one comes back with all its
             # words at 0 s; one at a time is correct and no slower.
             batch = 1 if device == "mps" else INFERENCE_BATCH
 
             for b in range(0, len(todo), batch):
                 chunk = todo[b:b + batch]
-                audios = [prepared[i]["arr"] for i in chunk]
                 texts = [prepared[i]["text"] for i in chunk]
+                heard = []
+                for audios in zip(*(prepared[i]["heard"] for i in chunk)):
+                    inputs, word_lists = processor.prepare_forced_aligner_inputs(
+                        audio=list(audios), transcript=texts, language=language,
+                    )
+                    inputs = inputs.to(model.device, model.dtype)
+                    with torch.inference_mode():
+                        logits = model(**inputs).logits
+                    marks = inputs["input_ids"] == ts_token_id
+                    heard.append([
+                        torch.softmax(logits[local][marks[local]].float(), dim=-1).cpu().numpy()
+                        for local in range(len(chunk))
+                    ])
 
-                inputs, word_lists = processor.prepare_forced_aligner_inputs(
-                    audio=audios, transcript=texts, language=language,
-                )
-                inputs = inputs.to(model.device, model.dtype)
-                with torch.inference_mode():
-                    outputs = model(**inputs)
-
-                decoded = processor.decode_forced_alignment(
-                    logits=outputs.logits,
-                    input_ids=inputs["input_ids"],
-                    word_lists=word_lists,
-                    timestamp_token_id=ts_token_id,
-                )
                 for local, i in enumerate(chunk):
-                    results[i] = decoded[local]
+                    if not word_lists[local]:
+                        continue
+                    classes = _ordered_classes(
+                        np.mean([probabilities[local] for probabilities in heard], axis=0),
+                        round(prepared[i]["earliest"] / class_seconds),
+                        int(prepared[i]["latest"] / class_seconds),
+                    )
+                    results[i] = [
+                        {
+                            "text": word,
+                            "start_time": classes[2 * index] * class_seconds,
+                            "end_time": classes[2 * index + 1] * class_seconds,
+                        }
+                        for index, word in enumerate(word_lists[local])
+                    ]
 
     aligned_segments = []
     word_segments: list[dict] = []
@@ -203,6 +268,7 @@ def qwen_align(
 def qwen_align_with_cpu_fallback(
     raw_segments, audio, language: str, pre_align_cleanup=None,
     pad: tuple[float, float] = (SLICE_PAD_SECONDS, SLICE_PAD_SECONDS),
+    mix=None,
 ) -> dict:
     """Run :func:`qwen_align` on the best available device, retrying on CPU if the
     accelerator runs out of memory.
@@ -214,7 +280,7 @@ def qwen_align_with_cpu_fallback(
     """
     device = detect_device()
     try:
-        return qwen_align(raw_segments, audio, language, device, pad)
+        return qwen_align(raw_segments, audio, language, device, pad, mix)
     except Exception as e:
         lower = str(e).lower()
         is_oom = "out of memory" in lower or "outofmemoryerror" in lower
@@ -229,4 +295,4 @@ def qwen_align_with_cpu_fallback(
                 pre_align_cleanup()
             except Exception:
                 pass
-        return qwen_align(raw_segments, audio, language, "cpu", pad)
+        return qwen_align(raw_segments, audio, language, "cpu", pad, mix)

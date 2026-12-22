@@ -109,7 +109,8 @@ def align_lyrics(
         progress(59, f"Detected language: {language}")
 
     progress(80, f"Final alignment from {vocal_start:.1f}s...")
-    sung = audio if line_windows is None else _unmute_lines(audio, mix_path, line_windows)
+    mix = _load_mix(mix_path, len(audio))
+    sung = audio if line_windows is None else _unmute_lines(audio, mix, line_windows)
 
     import qwen_align
     import sofa_align
@@ -141,7 +142,7 @@ def align_lyrics(
     if use_qwen and qwen_align.is_supported(language):
         qwen_segments, qwen_problem = _align_lyrics_qwen(
             clean_lines, line_spans, sung, language, vocal_start, vocal_end, pre_align_cleanup,
-            line_windows,
+            line_windows, mix,
         )
         if qwen_segments is not None:
             return _lyrics_result(
@@ -246,7 +247,22 @@ def _line_windows(raw, line_count: int) -> list[tuple[float, float]] | None:
 MUTE_LINE_LEVEL = 0.1
 
 
-def _unmute_lines(audio, mix_path: str | None, windows: list[tuple[float, float]]):
+def _load_mix(mix_path: str | None, length: int):
+    """The original song as ``length`` samples, or ``None`` when it cannot be read."""
+    if not mix_path:
+        return None
+
+    import whisperx
+
+    try:
+        mix = whisperx.load_audio(mix_path)[:length]
+    except RuntimeError as e:
+        print(f"[sabia:LOG] Aligning on the vocal stem alone, the song could not be read: {e}", flush=True)
+        return None
+    return np.pad(mix, (0, length - len(mix)))
+
+
+def _unmute_lines(audio, mix, windows: list[tuple[float, float]]):
     """The vocal stem with the original mix where a line is missing from it.
 
     The karaoke separator keeps only the lead voice, so choirs and answered lines
@@ -258,16 +274,12 @@ def _unmute_lines(audio, mix_path: str | None, windows: list[tuple[float, float]
     floor = level(audio) * MUTE_LINE_LEVEL
     spans = [slice(int(start * 16000), int(end * 16000)) for start, end in windows]
     mute = [span for span in spans if level(audio[span]) < floor]
-    if not mute or not mix_path:
+    if not mute or mix is None:
         return audio
 
-    import whisperx
-
-    mix = whisperx.load_audio(mix_path)[:len(audio)]
     sung = audio.copy()
     for span in mute:
-        part = mix[span]
-        sung[span.start:span.start + len(part)] = part
+        sung[span] = mix[span]
     print(f"[sabia:LOG] {len(mute)} lines are missing from the vocal stem: aligned on the original mix", flush=True)
     return sung
 
@@ -402,7 +414,23 @@ def _clamp_to_windows(
             + (f", {changed} moved inside the line" if changed else ""),
             flush=True,
         )
+    _end_lines_at_the_next(segments)
     return moved
+
+
+def _end_lines_at_the_next(segments: list[dict]) -> None:
+    """End a line where the same singer's next one starts, when that one came in a little early.
+
+    A last word is held until its line's end, so an early next line overlaps it;
+    saved and aligned again, both would drift further apart each time.
+    """
+    for seg, following in zip(segments, segments[1:]):
+        words, after = seg.get("words"), following.get("words")
+        if not words or not after or seg.get("voice") != following.get("voice"):
+            continue
+        start = after[0]["start"]
+        if words[-1]["start"] < start < words[-1]["end"] <= start + 2 * CLAMP_EARLY_SECONDS + 0.01:
+            words[-1]["end"] = seg["end"] = start
 
 
 def _restore_instrumental(
@@ -666,6 +694,7 @@ def _align_lyrics_qwen(
     vocal_end: float,
     pre_align_cleanup=None,
     line_windows: list[tuple[float, float]] | None = None,
+    mix=None,
 ) -> tuple[list[dict] | None, str]:
     """Align lyrics with Qwen3-ForcedAligner and map tokens back to lines.
 
@@ -679,6 +708,9 @@ def _align_lyrics_qwen(
 
     if line_windows is not None:
         raw_segments = _window_segments(clean_lines, line_windows, len(audio) / 16000)
+        for segment, (start, end) in zip(raw_segments, line_windows):
+            segment["earliest"] = start - CLAMP_EARLY_SECONDS
+            segment["latest"] = end
     else:
         full_text = "\n".join(clean_lines)
         raw_segments = [{"text": full_text, "start": vocal_start, "end": vocal_end}]
@@ -688,6 +720,7 @@ def _align_lyrics_qwen(
             pad=(0.0, 0.0) if line_windows is not None else (
                 qwen_align.SLICE_PAD_SECONDS, qwen_align.SLICE_PAD_SECONDS,
             ),
+            mix=mix,
         )
     except qwen_align.QwenUnsupportedError as e:
         print(f"[sabia:LOG] Qwen aligner unsupported: {e}", flush=True)
