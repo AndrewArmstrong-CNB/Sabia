@@ -108,6 +108,8 @@ fn parse_timestamp(body: &str) -> Option<f64> {
 /// Split enhanced-line content on `<mm:ss.xx>` tags into `(start, text)` tokens.
 /// Text before the first tag (the first word, when only the later words are
 /// tagged) starts at the line's own time, `line_start`.
+/// A token keeps one trailing space when a space separates it from the next, so the tokens put
+/// together are the line as written (Japanese and Chinese have none).
 /// A final tag with no text after it is the line's end, returned alongside.
 fn parse_word_tokens(content: &str, line_start: f64) -> (Vec<(f64, String)>, Option<f64>) {
     let mut tokens: Vec<(f64, String)> = Vec::new();
@@ -115,6 +117,23 @@ fn parse_word_tokens(content: &str, line_start: f64) -> (Vec<(f64, String)>, Opt
     let mut cur_text = String::new();
     let mut end = None;
     let mut i = 0;
+    let push = |tokens: &mut Vec<(f64, String)>, ts: f64, raw: &str| {
+        let text = raw.trim();
+        if raw.starts_with(char::is_whitespace)
+            && let Some((_, last)) = tokens.last_mut()
+            && !last.ends_with(' ')
+        {
+            last.push(' ');
+        }
+        if !text.is_empty() {
+            let space = if raw.ends_with(char::is_whitespace) {
+                " "
+            } else {
+                ""
+            };
+            tokens.push((ts, format!("{text}{space}")));
+        }
+    };
 
     while i < content.len() {
         if content[i..].starts_with('<')
@@ -123,10 +142,7 @@ fn parse_word_tokens(content: &str, line_start: f64) -> (Vec<(f64, String)>, Opt
             let inner = &content[i + 1..i + close_rel];
             if let Some(ts) = parse_timestamp(inner) {
                 if let Some(prev_ts) = cur_ts {
-                    let text = cur_text.trim().to_string();
-                    if !text.is_empty() {
-                        tokens.push((prev_ts, text));
-                    }
+                    push(&mut tokens, prev_ts, &cur_text);
                 }
                 cur_text.clear();
                 cur_ts = Some(ts);
@@ -142,11 +158,10 @@ fn parse_word_tokens(content: &str, line_start: f64) -> (Vec<(f64, String)>, Opt
     }
 
     if let Some(ts) = cur_ts {
-        let text = cur_text.trim().to_string();
-        if text.is_empty() {
+        if cur_text.trim().is_empty() {
             end = Some(ts);
         } else {
-            tokens.push((ts, text));
+            push(&mut tokens, ts, &cur_text);
         }
     }
 
@@ -217,11 +232,7 @@ fn backing_parts(text: &str, tokens: Option<&[(f64, String)]>) -> Vec<Part> {
         Some(tokens) => token_runs(tokens)
             .into_iter()
             .map(|(tokens, backing)| Part {
-                text: tokens
-                    .iter()
-                    .map(|(_, w)| w.as_str())
-                    .collect::<Vec<_>>()
-                    .join(" "),
+                text: token_text(&tokens),
                 tokens: Some(tokens),
                 backing,
             })
@@ -237,6 +248,12 @@ fn backing_parts(text: &str, tokens: Option<&[(f64, String)]>) -> Vec<Part> {
     }
 }
 
+/// The line the tokens spell, spaced as written.
+fn token_text(tokens: &[(f64, String)]) -> String {
+    let line: String = tokens.iter().map(|(_, word)| word.as_str()).collect();
+    line.trim_end().to_string()
+}
+
 /// Timed words grouped into lead and parenthesised runs: a run starts at a word that opens a parenthesis
 /// and ends at the first word that closes one. An opening with no closing is left as lead.
 fn token_runs(tokens: &[(f64, String)]) -> Vec<(Vec<(f64, String)>, bool)> {
@@ -247,7 +264,7 @@ fn token_runs(tokens: &[(f64, String)]) -> Vec<(Vec<(f64, String)>, bool)> {
         let closing = tokens[at]
             .1
             .starts_with(OPENING)
-            .then(|| (at..tokens.len()).find(|&to| tokens[to].1.ends_with(CLOSING)))
+            .then(|| (at..tokens.len()).find(|&to| tokens[to].1.trim_end().ends_with(CLOSING)))
             .flatten();
         match closing {
             Some(to) => {
@@ -341,11 +358,7 @@ pub(crate) fn parse_lrc(text: &str) -> Result<ParsedLrc, String> {
 
         // Plain display text (word tags stripped) for the segment label.
         let display_text = match &word_tokens {
-            Some(tokens) => tokens
-                .iter()
-                .map(|(_, w)| w.as_str())
-                .collect::<Vec<_>>()
-                .join(" "),
+            Some(tokens) => token_text(tokens),
             None => content.trim().to_string(),
         };
 
@@ -415,7 +428,7 @@ pub(crate) fn parse_lrc(text: &str) -> Result<ParsedLrc, String> {
                         .map(|(next, _)| (next + offset_secs).max(start))
                         .unwrap_or(seg_end.max(start));
                     words.push(LrcWord {
-                        word: word.clone(),
+                        word: word.trim_end().to_string(),
                         start,
                         end,
                         reading: None,

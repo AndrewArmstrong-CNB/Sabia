@@ -144,6 +144,7 @@ def transcribe_or_align(
             language_override=language_override,
             whisper_model=whisper_model,
             pre_align_cleanup=pre_align_cleanup,
+            mix_path=audio_path,
         )
 
     return transcribe_vocals(

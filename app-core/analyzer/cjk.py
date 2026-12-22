@@ -692,8 +692,8 @@ def attach_reading(entries: list[dict], lang: str, line: str | None = None, span
 
     Japanese entries are read together (within ``line`` when given) so each
     token's kanji reading comes from its sentence context (see
-    :func:`_japanese_readings`). Other supported languages get a per-token
-    reading. In every language, ``spans`` from :func:`parse_reading_markup`
+    :func:`_japanese_readings`), and so does Chinese pinyin. Other supported
+    languages get a per-token reading. In every language, ``spans`` from :func:`parse_reading_markup`
     (indexing into ``line``) put the user's note above the words they cover."""
     words = [e for e in entries if "word" in e]
     if lang == "ja":
@@ -702,12 +702,28 @@ def attach_reading(entries: list[dict], lang: str, line: str | None = None, span
                 e["reading"] = r
         return
     if is_supported_lang(lang):
+        by_char = _line_pinyin(line) if lang == "zh" and line else None
+        pos = 0
         for e in words:
-            r = reading(e["word"], lang)
+            at = line.find(e["word"], pos) if by_char and line else -1
+            if by_char and at >= 0:
+                pos = at + len(e["word"])
+                r = " ".join(p for p in by_char[at:pos] if p)
+            else:
+                r = reading(e["word"], lang)
             if r:
                 e["reading"] = r
     if spans and line is not None:
         _apply_notes(words, line, spans, lang)
+
+
+def _line_pinyin(line: str) -> list[str] | None:
+    """Pinyin of each character of ``line`` ("" where there is none), read by phrase
+    so characters with several readings get the right one (音乐 yīn yuè, 快乐 kuài lè)."""
+    from pypinyin import pinyin, Style
+
+    chunks = pinyin(line, style=Style.TONE, errors=lambda run: [[""]] * len(run))
+    return [c[0] for c in chunks] if len(chunks) == len(line) else None
 
 
 def _apply_notes(words: list[dict], line: str, spans, lang: str) -> None:

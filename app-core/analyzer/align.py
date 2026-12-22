@@ -4,6 +4,9 @@ import itertools
 import json
 import math
 import re
+import unicodedata
+
+import numpy as np
 
 import cjk
 from audio import detect_vocal_region, silent_gaps
@@ -20,6 +23,7 @@ def align_lyrics(
     language_override: str | None = None,
     whisper_model=None,
     pre_align_cleanup=None,
+    mix_path: str | None = None,
 ) -> dict:
     """Align pre-existing lyrics to vocals audio using WhisperX.
 
@@ -40,6 +44,7 @@ def align_lyrics(
     lines = lyrics_data.get("lines", [])
     print(f"[sabia:LOG] Lyrics loaded: {len(lines)} lines", flush=True)
     windows = _line_windows(lyrics_data.get("windows"), len(lines))
+    voices: list[str | None] = []
 
     # {base|note} markup puts a note above a word; strip it here so the
     # aligners and displayed text only see the base, and keep the spans.
@@ -59,6 +64,7 @@ def align_lyrics(
             line_spans.append(spans)
             if line_windows is not None and windows is not None:
                 line_windows.append(windows[index])
+                voices.append(lyrics_data["windows"][index].get("voice"))
     if line_windows is not None:
         print(
             f"[sabia:LOG] Line timings provided: aligning words within "
@@ -103,6 +109,7 @@ def align_lyrics(
         progress(59, f"Detected language: {language}")
 
     progress(80, f"Final alignment from {vocal_start:.1f}s...")
+    sung = audio if line_windows is None else _unmute_lines(audio, mix_path, line_windows)
 
     import qwen_align
     import sofa_align
@@ -110,12 +117,12 @@ def align_lyrics(
     fallback = None
     if backend == "sofa" and line_windows is not None and sofa_align.is_supported(language):
         sofa_segments, sofa_problem = _align_lyrics_sofa(
-            clean_lines, line_spans, audio, language, line_windows,
+            clean_lines, line_spans, sung, language, line_windows,
         )
         if sofa_segments is not None:
             return _lyrics_result(
                 sofa_segments, "sofa", language, audio, line_windows, skipped,
-                clean_lines, duration_secs,
+                clean_lines, duration_secs, voices,
             )
         fallback = f"sofa {sofa_problem}"
     elif backend == "sofa":
@@ -133,15 +140,15 @@ def align_lyrics(
         print(f"[sabia:LOG] Falling back to wav2vec2: {fallback}", flush=True)
     if use_qwen and qwen_align.is_supported(language):
         qwen_segments, qwen_problem = _align_lyrics_qwen(
-            clean_lines, line_spans, audio, language, vocal_start, vocal_end, pre_align_cleanup,
+            clean_lines, line_spans, sung, language, vocal_start, vocal_end, pre_align_cleanup,
             line_windows,
         )
-        fallback = f"qwen {qwen_problem}"
         if qwen_segments is not None:
             return _lyrics_result(
                 qwen_segments, "qwen", language, audio, line_windows, skipped,
-                clean_lines, duration_secs,
+                clean_lines, duration_secs, voices, fallback,
             )
+        fallback = f"qwen {qwen_problem}"
         print(
             f"[sabia:LOG] Falling back to wav2vec2 ({fallback})",
             flush=True,
@@ -172,7 +179,7 @@ def align_lyrics(
         raw_segments = [{"text": full_text, "start": vocal_start, "end": vocal_end}]
 
     align_result = align_with_fallback(
-        raw_segments, audio, cjk.align_lang_code(language), a_device, pre_align_cleanup,
+        raw_segments, sung, cjk.align_lang_code(language), a_device, pre_align_cleanup,
         model_name=cjk.align_model_for(language),
     )
 
@@ -185,24 +192,10 @@ def align_lyrics(
             align_result, clean_lines, line_spans, language, line_windows,
         )
 
-    clamped = _clamp_to_windows(segments, line_windows, duration_secs)
-    _trim_words_to_vocals(segments, audio)
-    segments = _restore_instrumental(segments, skipped, len(clean_lines))
-
-    progress(90, f"Alignment complete: {len(segments)} segments, lang={language}")
-    if segments:
-        print(f"[sabia:LOG] First segment: '{segments[0]['text'][:100]}'", flush=True)
-        print(f"[sabia:LOG] Last segment: '{segments[-1]['text'][:100]}'", flush=True)
-
-    return {
-        "language": language,
-        "segments": segments,
-        "source": "lyrics",
-        "quality": check_alignment(
-            segments, audio, "wav2vec2",
-            line_timed=line_windows is not None, clamped=clamped, fallback=fallback,
-        ),
-    }
+    return _lyrics_result(
+        segments, "wav2vec2", language, audio, line_windows, skipped,
+        clean_lines, duration_secs, voices, fallback,
+    )
 
 # LRC line timestamps are often a little early or late, so each line is aligned
 # against its window widened by this much before its start and after its end.
@@ -247,6 +240,36 @@ def _line_windows(raw, line_count: int) -> list[tuple[float, float]] | None:
             return None
         windows.append((start, end))
     return windows
+
+
+# A line whose vocals are below this share of the stem's own level was left out of the stem.
+MUTE_LINE_LEVEL = 0.1
+
+
+def _unmute_lines(audio, mix_path: str | None, windows: list[tuple[float, float]]):
+    """The vocal stem with the original mix where a line is missing from it.
+
+    The karaoke separator keeps only the lead voice, so choirs and answered lines
+    end up in the instrumental and leave the aligner nothing to hear.
+    """
+    def level(samples) -> float:
+        return float(np.sqrt(np.mean(samples ** 2))) if len(samples) else 0.0
+
+    floor = level(audio) * MUTE_LINE_LEVEL
+    spans = [slice(int(start * 16000), int(end * 16000)) for start, end in windows]
+    mute = [span for span in spans if level(audio[span]) < floor]
+    if not mute or not mix_path:
+        return audio
+
+    import whisperx
+
+    mix = whisperx.load_audio(mix_path)[:len(audio)]
+    sung = audio.copy()
+    for span in mute:
+        part = mix[span]
+        sung[span.start:span.start + len(part)] = part
+    print(f"[sabia:LOG] {len(mute)} lines are missing from the vocal stem: aligned on the original mix", flush=True)
+    return sung
 
 
 def _window_segments(
@@ -400,7 +423,8 @@ def _restore_instrumental(
     return restored
 
 
-_OVERLAP_TOLERANCE_SECS = 0.05
+# A line may start CLAMP_EARLY_SECONDS before the one above it ends.
+_OVERLAP_TOLERANCE_SECS = CLAMP_EARLY_SECONDS + 0.05
 _COMPRESSED_LINE_SECS = 0.3
 _COMPRESSED_LINE_MIN_WORDS = 3
 _STRETCHED_WORD_SECS = 10.0
@@ -426,17 +450,19 @@ def check_alignment(
     for index, seg in enumerate(segments):
         words = [w for w in seg.get("words") or [] if w.get("start") is not None and w.get("end") is not None]
         line_hits = 0
+        backing = seg.get("voice") == "backing"  # sung over the lead line
         for w in words:
             if any(g_start <= w["start"] and w["end"] <= g_end for g_start, g_end in gaps):
                 in_silence += 1
                 line_hits += 1
-            if previous_end is not None and w["start"] < previous_end - _OVERLAP_TOLERANCE_SECS:
+            if not backing and previous_end is not None and w["start"] < previous_end - _OVERLAP_TOLERANCE_SECS:
                 overlaps += 1
                 line_hits += 1
             if w["end"] - w["start"] > _STRETCHED_WORD_SECS:
                 stretched += 1
                 line_hits += 1
-            previous_end = w["end"]
+            if not backing:
+                previous_end = w["end"]
         if len(words) >= _COMPRESSED_LINE_MIN_WORDS and words[-1]["end"] - words[0]["start"] < _COMPRESSED_LINE_SECS:
             compressed += 1
             line_hits += 1
@@ -530,7 +556,15 @@ def _map_chars_to_lines_cjk(
     ):
         n = sum(len(r) for _, r in token_pairs)
         if n == 0:
-            skipped_empty += 1
+            if line_windows is None:
+                skipped_empty += 1
+                continue
+            # No kana or hanzi to align (an English line): keep it whole over its window.
+            start, end = line_windows[index]
+            segments.append({
+                "text": original, "start": start, "end": end,
+                "words": [{"word": original, "start": start, "end": end, "estimated": True}],
+            })
             continue
 
         if window_chars is not None:
@@ -601,7 +635,8 @@ def _map_chars_to_lines_cjk(
         flush=True,
     )
 
-    return _split_long_segments(segments, joiner="")
+    # Lines that came with times keep their own boundaries; the player wraps long ones.
+    return segments if line_windows is not None else _split_long_segments(segments, joiner="")
 
 
 def _split_long_segments(segments: list[dict], joiner: str = " ") -> list[dict]:
@@ -682,8 +717,14 @@ def _lyrics_result(
     skipped: list,
     clean_lines: list[str],
     duration_secs: float,
+    voices: list[str | None],
+    fallback: str | None = None,
 ) -> dict:
-    """Finish an alignment: clamp to line windows, trim to vocals, restore instrumental lines."""
+    """Finish an alignment: clamp to line windows, trim to vocals, restore singers and instrumental lines."""
+    if len(segments) == len(voices):
+        for seg, voice in zip(segments, voices):
+            if voice:
+                seg["voice"] = voice
     clamped = _clamp_to_windows(segments, line_windows, duration_secs)
     _trim_words_to_vocals(segments, audio)
     segments = _restore_instrumental(segments, skipped, len(clean_lines))
@@ -697,7 +738,7 @@ def _lyrics_result(
         "source": "lyrics",
         "quality": check_alignment(
             segments, audio, aligner,
-            line_timed=line_windows is not None, clamped=clamped,
+            line_timed=line_windows is not None, clamped=clamped, fallback=fallback,
         ),
     }
 
@@ -821,6 +862,7 @@ def _map_qwen_units_to_lines(
         if not words:
             continue
 
+        words = _restore_line_text(words, line_text, spaced=not cjk.is_cjk(language))
         if cjk.is_supported_lang(language) or spans:
             cjk.attach_reading(words, language, line=line_text, spans=spans)
         if line_windows is not None:
@@ -847,7 +889,45 @@ def _map_qwen_units_to_lines(
                 cur["end"] = cur["start"]
 
     joiner = "" if cjk.is_cjk(language) else " "
-    return _split_long_segments(segments, joiner=joiner)
+    return segments if line_windows is not None else _split_long_segments(segments, joiner=joiner)
+
+
+def _restore_line_text(words: list[dict], line: str, spaced: bool) -> list[dict]:
+    """Give the words back what the Qwen tokenizer dropped from ``line``.
+
+    It strips punctuation and hyphens (guarda-chuva -> guardachuva) and splits
+    Korean words into stem and particle (사랑|은). The kept characters still add up
+    to the line, so each token maps to a slice of it; in ``spaced`` scripts the
+    pieces of one written word become one word again. Words that do not add up to
+    the line are returned as they are.
+    """
+    kept = [i for i, ch in enumerate(line) if cjk.qwen_kept_len(ch)]
+    sizes = [cjk.qwen_kept_len(w["word"]) for w in words]
+    if not all(sizes) or sum(sizes) != len(kept):
+        return words
+
+    out: list[dict] = []
+    start = used = 0
+    glued = False
+    for w, size in zip(words, sizes):
+        used += size
+        last = kept[used - 1] + 1
+        gap = line[last:kept[used]] if used < len(kept) else ""
+        # Closing punctuation stays with this word, an opening bracket goes to the next.
+        cut = next(
+            (i for i, ch in enumerate(gap) if ch.isspace() or unicodedata.category(ch) in ("Ps", "Pi")),
+            len(gap),
+        )
+        stop = last + cut if used < len(kept) else len(line)
+        text = line[start:stop].strip()
+        if glued:
+            out[-1]["word"] += text
+            out[-1]["end"] = w["end"]
+        else:
+            out.append({**w, "word": text})
+        glued = spaced and not any(ch.isspace() for ch in gap)
+        start = stop
+    return out
 
 
 def _split_units_at_boundaries(units: list[dict], boundaries: set[int]) -> list[dict]:
@@ -1009,7 +1089,7 @@ def _map_words_to_lines(
         flush=True,
     )
 
-    return _split_long_segments(segments, joiner=" ")
+    return segments if line_windows is not None else _split_long_segments(segments, joiner=" ")
 
 
 def _interpolate_missing(word_entries: list[dict]):

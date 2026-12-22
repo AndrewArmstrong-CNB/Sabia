@@ -138,9 +138,12 @@ def qwen_align(
             held.append(model)
 
             ts_token_id = model.config.timestamp_token_id
+            # On MPS every segment padded to a longer one comes back with all its
+            # words at 0 s; one at a time is correct and no slower.
+            batch = 1 if device == "mps" else INFERENCE_BATCH
 
-            for b in range(0, len(todo), INFERENCE_BATCH):
-                chunk = todo[b:b + INFERENCE_BATCH]
+            for b in range(0, len(todo), batch):
+                chunk = todo[b:b + batch]
                 audios = [prepared[i]["arr"] for i in chunk]
                 texts = [prepared[i]["text"] for i in chunk]
 

@@ -318,6 +318,26 @@ const SINGER: Record<Lane, string> = { lead: 'v1', duet: 'v2', both: 'v12', back
 
 const GAP_BEFORE_END_MARK = 0.05;
 
+/** Words as Enhanced LRC tags, with a space only where the line has one (Japanese and Chinese have none). */
+export const taggedWords = (words: { start: number; text: string; glued: boolean }[]): string =>
+  words
+    .map(({ start, text, glued }) =>
+      glued ? `<${stamp(start)}>${text}` : ` <${stamp(start)}> ${text}`,
+    )
+    .join('')
+    .trimStart();
+
+/** Each word of a line with whether the line writes it right after the one before, with no space. */
+function gluedWords({ text, words }: Segment) {
+  let at = 0;
+  return words.map(({ start, word }, index) => {
+    const found = text.indexOf(word, at);
+    const glued = index > 0 && found === at;
+    at = found < 0 ? at : found + word.length;
+    return { start, text: word, glued };
+  });
+}
+
 /** Enhanced LRC: a time for each line and for each word, with a closing mark where a line ends before the next begins. */
 export function toEnhancedLrc(transcript: Transcript): string {
   const lines: string[] = [];
@@ -326,7 +346,7 @@ export function toEnhancedLrc(transcript: Transcript): string {
     (segment) => segment.voice === 'duet' || segment.voice === 'both',
   );
   transcript.segments.forEach((segment, index) => {
-    const words = segment.words.map((word) => `<${stamp(word.start)}> ${word.word}`).join(' ');
+    const words = taggedWords(gluedWords(segment));
     const singer = duet ? `${SINGER[segment.voice ?? 'lead']}: ` : '';
     lines.push(`[${stamp(segment.start)}] ${singer}${words}`);
     const following = transcript.segments[index + 1];

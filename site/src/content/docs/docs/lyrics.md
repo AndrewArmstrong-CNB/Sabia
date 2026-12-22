@@ -57,7 +57,7 @@ Replaces wav2vec2 forced alignment entirely with [Qwen3-ForcedAligner-0.6B](http
 Notes:
 
 - **Languages** — supports 11: Chinese, English, Cantonese, French, German, Italian, Japanese, Korean, Portuguese, Russian, Spanish. Any other language automatically falls back to the wav2vec2 path.
-- **Devices** — runs on CUDA (bf16), and unlike the other backends also on Apple Silicon **MPS** (falling back to CPU only where an op is unsupported).
+- **Devices** — runs on CUDA (bf16), and unlike the other backends also on Apple Silicon **MPS**, one line at a time (falling back to CPU only where an op is unsupported).
 - **Length** — the model handles up to ~5 minutes of audio per pass. The Whisper path aligns each segment against its own slice, so full songs are fine; a single over-long lyrics pass falls back to wav2vec2.
 - **Safety** — any failure (unsupported language, over-length audio, OOM after a CPU retry, load error) falls back to WhisperX. The model weights (~1.8 GB) download on first use. Does not affect the Parakeet native-timestamp path.
 
@@ -108,7 +108,9 @@ Open a non-USDX song's **Actions** button and choose **Edit lyrics** (ready song
 
 For folder-library songs, a `.lrc` or `.elrc` file with the same name as the audio file (e.g. `song.mp3` + `song.lrc`) is picked up automatically: the editor pre-fills it when the song has no lyrics yet, or shows a **Use local .lrc** button otherwise. Nothing is written until you save.
 
-Timed LRC is written straight to the transcript with no ML pass. Skipping stem separation plays the song over its original mix with the guide control hidden; a quick key-detection pass still enables key/tempo shifts, and pitch scoring falls back to the original mix (less accurate). Saved lyrics replace the cached transcript for that song's blake3 hash, so subsequent plays pick up the change immediately. CJK alignment paths are skipped on edits — the editor saves a flat per-line transcript and lets the alignment stage re-derive per-character timings on the next analyzer pass.
+In Sabiá Studio, **Importar letra** has the AI time every word of an LRC that only times its lines: each line keeps its own time, text and singer, and its words are placed inside it. **Exportar .lrc** then saves the result as Enhanced LRC.
+
+Otherwise, timed LRC is written straight to the transcript with no ML pass. Skipping stem separation plays the song over its original mix with the guide control hidden; a quick key-detection pass still enables key/tempo shifts, and pitch scoring falls back to the original mix (less accurate). Saved lyrics replace the cached transcript for that song's blake3 hash, so subsequent plays pick up the change immediately. CJK alignment paths are skipped on edits — the editor saves a flat per-line transcript and lets the alignment stage re-derive per-character timings on the next analyzer pass.
 
 ## Highlighting
 

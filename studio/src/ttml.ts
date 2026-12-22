@@ -1,4 +1,4 @@
-import { laneOf, stamp, type Lane } from './lyrics-edit';
+import { laneOf, stamp, taggedWords, type Lane } from './lyrics-edit';
 import type { Segment, Transcript } from './types';
 
 const escapeXml = (text: string): string =>
@@ -83,18 +83,23 @@ function toSeconds(value: string | null): number | null {
 
 const textOf = (node: Node): string => node.textContent ?? '';
 
-type Token = { start: number; end: number; text: string };
+/** `glued`: no space separates it from the word before. */
+type Token = { start: number; end: number; text: string; glued: boolean };
+
+/** Kana and hanzi: scripts written without spaces, where every timed span is a word of its own. */
+const UNSPACED = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
 
 /** Adds a timed span as a word, or as a syllable of the previous word when no space came between them. */
 function addSpan(words: Token[], span: Element, start: number, spaced: boolean) {
   const text = textOf(span).trim();
   const end = toSeconds(span.getAttribute('end')) ?? start;
   const last = words.at(-1);
-  if (!spaced && last !== undefined) {
+  const glued = !spaced && last !== undefined;
+  if (glued && !UNSPACED.test(`${last.text.slice(-1)}${text.slice(0, 1)}`)) {
     last.text += text;
     last.end = end;
   } else if (text !== '') {
-    words.push({ start, end, text });
+    words.push({ start, end, text, glued });
   }
 }
 
@@ -141,8 +146,7 @@ function lineOf(para: Element, duet: boolean): Line | null {
     return null;
   }
   const singer = duet ? singerOf(para) : '';
-  const body =
-    words.length > 0 ? words.map((w) => `<${stamp(w.start)}> ${w.text}`).join(' ') : text;
+  const body = words.length > 0 ? taggedWords(words) : text;
   return {
     start,
     end: toSeconds(para.getAttribute('end')) ?? words.at(-1)?.end ?? null,

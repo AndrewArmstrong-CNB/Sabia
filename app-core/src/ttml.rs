@@ -13,6 +13,8 @@ struct Word {
     start: f64,
     end: f64,
     text: String,
+    /// No space separates it from the word before.
+    glued: bool,
 }
 
 struct Line {
@@ -54,8 +56,13 @@ fn attr<'a>(node: Node<'a, '_>, name: &str) -> Option<&'a str> {
         .map(|attribute| attribute.value())
 }
 
+/// Kana and hanzi: scripts written without spaces between words.
+fn is_unspaced(c: char) -> bool {
+    matches!(c, '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}' | '\u{f900}'..='\u{faff}')
+}
+
 /// The timed words below a paragraph, in order; spans glued together with no space between them are
-/// syllables of one word.
+/// syllables of one word, except in Japanese and Chinese, where each span is a word of its own.
 fn collect_words(node: Node<'_, '_>, words: &mut Vec<Word>, spaced: &mut bool) {
     for child in node.children() {
         if child.is_text() {
@@ -70,12 +77,22 @@ fn collect_words(node: Node<'_, '_>, words: &mut Vec<Word>, spaced: &mut bool) {
                 Some(start) if leaf => {
                     let text = child.text().unwrap_or_default().trim().to_string();
                     let end = to_seconds(attr(child, "end")).unwrap_or(start);
+                    let glued = !*spaced && !words.is_empty();
                     match words.last_mut() {
-                        Some(last) if !*spaced => {
+                        Some(last)
+                            if glued
+                                && !last.text.ends_with(is_unspaced)
+                                && !text.starts_with(is_unspaced) =>
+                        {
                             last.text.push_str(&text);
                             last.end = end;
                         }
-                        _ if !text.is_empty() => words.push(Word { start, end, text }),
+                        _ if !text.is_empty() => words.push(Word {
+                            start,
+                            end,
+                            text,
+                            glued,
+                        }),
                         _ => {}
                     }
                     *spaced = false;
@@ -120,9 +137,13 @@ fn line_of(paragraph: Node<'_, '_>, duet: bool) -> Option<(Line, bool)> {
     } else {
         words
             .iter()
-            .map(|w| format!("<{}> {}", stamp(w.start), w.text))
-            .collect::<Vec<_>>()
-            .join(" ")
+            .map(|w| {
+                let space = if w.glued { "" } else { " " };
+                format!("{space}<{}>{space}{}", stamp(w.start), w.text)
+            })
+            .collect::<String>()
+            .trim_start()
+            .to_string()
     };
     let end = to_seconds(attr(paragraph, "end")).or_else(|| words.last().map(|w| w.end));
     let line = Line {

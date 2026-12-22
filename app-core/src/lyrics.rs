@@ -5,7 +5,8 @@ use tracing::{info, warn};
 use ts_rs::TS;
 
 use crate::analyzer::{
-    enqueue_one, is_usdx_song, mark_stems_only, prepare_lrc_no_stems, update_song_analyzed,
+    enqueue_one, is_usdx_song, mark_saved_lyrics, mark_stems_only, prepare_lrc_no_stems,
+    update_song_analyzed,
 };
 use crate::cache::CacheDir;
 use crate::library_db;
@@ -70,11 +71,15 @@ pub struct LyricsFile {
 }
 
 /// Start and end of a lyric line, in seconds on the original-tempo timeline.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct LineWindow {
     pub start: f64,
     pub end: f64,
+    /// Who sings the line when it is not the lead voice, as in `LrcSegment`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub voice: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -510,19 +515,7 @@ pub(crate) fn align_lrc_lyrics_in(
     }
 
     let parsed = lrc::parse_lrc(lrc_text)?;
-    let (lines, windows) = parsed
-        .segments
-        .iter()
-        .map(|segment| {
-            (
-                segment.text.clone(),
-                LineWindow {
-                    start: segment.start,
-                    end: segment.end,
-                },
-            )
-        })
-        .unzip();
+    let (lines, windows) = lines_and_windows(&parsed.segments);
 
     store_lyrics_and_realign(
         file_hash,
@@ -547,6 +540,7 @@ fn store_lyrics_and_realign(file_hash: &str, lyrics: &LyricsFile) -> Result<(), 
     cache.delete_transcript_variants(file_hash);
 
     update_song_analyzed(file_hash, false, previous_language, None, None, None);
+    mark_saved_lyrics(file_hash);
     enqueue_one(file_hash);
     Ok(())
 }
@@ -823,6 +817,23 @@ fn refresh_line_windows(cache: &CacheDir, file_hash: &str, segments: &[lrc::LrcS
     }
 }
 
+/// A transcript made from timed lyrics is the source of its lyrics file, so the file is written again
+/// from it before a realignment: files from before `LineWindow::voice` do not say who sings each line.
+pub(crate) fn refresh_windows_from_transcript(cache: &CacheDir, file_hash: &str) {
+    #[derive(Deserialize)]
+    struct Timed {
+        source: String,
+        segments: Vec<lrc::LrcSegment>,
+    }
+    let timed = std::fs::read(cache.transcript_path(file_hash))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<Timed>(&bytes).ok())
+        .filter(|timed| timed.source == "lrc" && !timed.segments.is_empty());
+    if let Some(timed) = timed {
+        refresh_line_windows(cache, file_hash, &timed.segments);
+    }
+}
+
 pub(crate) fn write_lyrics_file(
     cache: &CacheDir,
     file_hash: &str,
@@ -870,6 +881,7 @@ fn lines_and_windows(segments: &[lrc::LrcSegment]) -> (Vec<String>, Vec<LineWind
                 LineWindow {
                     start: segment.start,
                     end: segment.end,
+                    voice: segment.voice.clone(),
                 },
             )
         })
@@ -1055,7 +1067,20 @@ fn store_timed_lyrics(
 /// Lyrics for the analyzer to align, from the lyrics file next to the song, then LRCLIB. Timed lyrics are kept with
 /// the time of every line, so each line's words are placed inside it. When LRCLIB
 /// times every word, the transcript is written from it right away.
-pub(crate) fn fetch_lrclib_lyrics(song: &Song, cache: &CacheDir) -> Option<FetchedLyrics> {
+/// With `use_saved` the lyrics saved for the song are the ones asked for, and win over both.
+pub(crate) fn fetch_lrclib_lyrics(
+    song: &Song,
+    cache: &CacheDir,
+    use_saved: bool,
+) -> Option<FetchedLyrics> {
+    let existing = cache.lyrics_path(&song.file_hash);
+    if use_saved && existing.is_file() {
+        return Some(FetchedLyrics {
+            path: existing,
+            word_timed: false,
+        });
+    }
+
     // Lyrics already next to the audio beat everything else, a cached earlier fetch included:
     // a `.ttml` with the song's name first (it can time every word), then an `.lrc`.
     let sidecar = load_sidecar_ttml(song)
@@ -1072,7 +1097,6 @@ pub(crate) fn fetch_lrclib_lyrics(song: &Song, cache: &CacheDir) -> Option<Fetch
         return Some(fetched);
     }
 
-    let existing = cache.lyrics_path(&song.file_hash);
     if existing.is_file() {
         info!(
             "[lrclib] Using existing lyrics file at {}",

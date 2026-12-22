@@ -17,6 +17,20 @@ below.
 
 - Experimental SOFA singing aligner for English and Japanese lyrics: choose it under Studio's settings (or set `align_backend` to `sofa`) for word timings tuned to sung vocals on songs with timed lyrics. Anything it cannot handle falls back to the Qwen aligner. Its models are released for non-commercial use only.
 
+### Changed
+
+- Sabiá Studio: importing an LRC that only times its lines now has the AI time every word, for new songs too. The option is already ticked for these lyrics, stays off for lyrics that time each word, and can be changed before importing.
+
+### Fixed
+
+- Lyrics aligned on a Mac are timed word by word again: most lines had all their words lit at once at the start of the line. Songs aligned before need "Realign lyrics" once.
+- Choir and answered lines that the voice separation leaves in the instrumental are now timed from the original song.
+- Imported and edited lyrics are no longer replaced by the lyrics file next to the song when the AI times or realigns them.
+- Aligned lyrics keep the text as written (punctuation, hyphens and Korean spacing), their own line breaks, and who sings each line in duets.
+- Japanese and Chinese TTML lyrics keep the time of every word, and Enhanced LRC files saved in those languages no longer gain spaces between words.
+- Chinese pinyin picks the right reading of characters that have more than one (音乐 is yīn yuè).
+- The "timing may be wrong" warning no longer shows up on well aligned lyrics.
+
 ## [0.1.32] - 2026-12-19
 
 ### Added

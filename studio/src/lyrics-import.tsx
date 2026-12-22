@@ -142,14 +142,15 @@ function FileTab({ onLoaded }: { onLoaded: (lrc: string) => void }) {
   );
 }
 
-type Mode = 'apply' | 'align';
+/** The text times its words (Enhanced LRC), not only its lines. */
+const hasWordTimes = (lrc: string): boolean => /<\d+:\d/.test(lrc);
 
-async function importLyrics(song: Song, lrcText: string, mode: Mode, separateStems: boolean) {
+async function importLyrics(song: Song, lrcText: string, refine: boolean, separateStems: boolean) {
   const args = { fileHash: song.file_hash, lrcText };
-  if (!song.is_analyzed) {
-    await call('provide_lrc', z.null(), { ...args, separateStems });
-  } else if (mode === 'align') {
+  if (refine) {
     await call('align_lrc_lyrics', z.null(), args);
+  } else if (!song.is_analyzed) {
+    await call('provide_lrc', z.null(), { ...args, separateStems });
   } else {
     await call('apply_timed_lyrics', z.null(), args);
   }
@@ -166,10 +167,13 @@ export function LyricsImport({
 }) {
   const [tab, setTab] = useState<Tab>('online');
   const [text, setText] = useState('');
-  const [mode, setMode] = useState<Mode>('apply');
+  const [refineChoice, setRefineChoice] = useState<boolean | null>(null);
   const [separateStems, setSeparateStems] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  // Lyrics timed only by line are completed by the AI unless the user says otherwise.
+  const refine = refineChoice ?? !hasWordTimes(text);
 
   const review = (lrc: string) => {
     setText(lrc);
@@ -183,7 +187,7 @@ export function LyricsImport({
     setBusy(true);
     setError('');
     try {
-      await importLyrics(song, text, mode, separateStems);
+      await importLyrics(song, text, refine, separateStems);
       const updated = await loadSong(song.file_hash);
       if (updated !== undefined) {
         onImported(updated);
@@ -236,16 +240,15 @@ export function LyricsImport({
         </div>
 
         <footer className="options">
-          {song.is_analyzed ? (
-            <label className="inline">
-              <input
-                type="checkbox"
-                checked={mode === 'align'}
-                onChange={(event) => setMode(event.target.checked ? 'align' : 'apply')}
-              />
-              Refinar palavra a palavra com IA
-            </label>
-          ) : (
+          <label className="inline">
+            <input
+              type="checkbox"
+              checked={refine}
+              onChange={(event) => setRefineChoice(event.target.checked)}
+            />
+            Refinar palavra a palavra com IA
+          </label>
+          {song.is_analyzed || refine ? null : (
             <label className="inline">
               <input
                 type="checkbox"

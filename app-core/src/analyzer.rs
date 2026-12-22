@@ -15,7 +15,7 @@ use crate::config::AppConfig;
 use crate::error::SabiaError;
 use crate::library_db;
 use crate::library_model::{LibraryMenuFilters, SongTarget};
-use crate::lyrics::{fetch_lrclib_lyrics, write_lyrics_file};
+use crate::lyrics::{fetch_lrclib_lyrics, refresh_windows_from_transcript, write_lyrics_file};
 use crate::song::{Song, SongOrigin, TranscriptSource, compute_file_hash, read_transcript_meta};
 use crate::song_edit::{self, LanguageEdit};
 use crate::source::{MediaSource, active_source};
@@ -400,6 +400,22 @@ pub(crate) fn mark_stems_only(file_hash: &str) {
     lock_unpoisoned(&STEMS_ONLY).insert(file_hash.to_string());
 }
 
+/// Hashes whose queued job aligns the lyrics saved for the song, not the file next to its audio.
+static SAVED_LYRICS: LazyLock<Mutex<HashSet<String>>> =
+    LazyLock::new(|| Mutex::new(HashSet::new()));
+
+/// Mark a hash so its next analysis pass aligns the lyrics the user chose or edited.
+pub(crate) fn mark_saved_lyrics(file_hash: &str) {
+    lock_unpoisoned(&SAVED_LYRICS).insert(file_hash.to_string());
+}
+
+/// Drops what was asked of a hash's next pass, for a job that will not run.
+fn clear_marks(file_hash: &str) {
+    for marks in [&FORCE_TRANSCRIBE, &STEMS_ONLY, &SAVED_LYRICS] {
+        lock_unpoisoned(marks).remove(file_hash);
+    }
+}
+
 // ─── Helpers ─────────────────────────────────────────────────────────
 
 fn update_queue_status(file_hash: &str, status: QueuedStatus) {
@@ -427,10 +443,8 @@ fn discard_cancelled_job(initial_hash: &str, file_hash: &str) -> bool {
 
     remove_from_queue(initial_hash);
     remove_from_queue(file_hash);
-    lock_unpoisoned(&FORCE_TRANSCRIBE).remove(initial_hash);
-    lock_unpoisoned(&FORCE_TRANSCRIBE).remove(file_hash);
-    lock_unpoisoned(&STEMS_ONLY).remove(initial_hash);
-    lock_unpoisoned(&STEMS_ONLY).remove(file_hash);
+    clear_marks(initial_hash);
+    clear_marks(file_hash);
     info!("[analyzer] Analysis cancelled for {file_hash}");
     true
 }
@@ -615,8 +629,7 @@ pub fn cancel_analysis(target: SongTarget) -> Result<usize, String> {
 
     for hash in &affected {
         remove_from_queue(hash);
-        lock_unpoisoned(&FORCE_TRANSCRIBE).remove(hash);
-        lock_unpoisoned(&STEMS_ONLY).remove(hash);
+        clear_marks(hash);
     }
 
     if interrupt && let Some(stream) = lock_unpoisoned(&SERVER_INTERRUPT).as_ref() {
@@ -737,6 +750,7 @@ fn realign_one(file_hash: &str, language: Option<String>) -> bool {
         .ok()
         .flatten()
         .and_then(|song| song.language);
+    refresh_windows_from_transcript(&cache, file_hash);
     materialize_lyrics_from_transcript(&cache, file_hash);
     let _ = std::fs::remove_file(cache.transcript_path(file_hash));
     cache.delete_transcript_variants(file_hash);
@@ -748,6 +762,7 @@ fn realign_one(file_hash: &str, language: Option<String>) -> bool {
         None,
         None,
     );
+    mark_saved_lyrics(file_hash);
     enqueue_one(file_hash);
     true
 }
@@ -981,10 +996,11 @@ fn process_song(initial_hash: &str, cache: &CacheDir) {
 
     let config = AppConfig::load();
     let skip_lrclib = stems_only || lock_unpoisoned(&FORCE_TRANSCRIBE).remove(file_hash);
+    let use_saved = lock_unpoisoned(&SAVED_LYRICS).remove(file_hash);
     let fetched = if skip_lrclib {
         None
     } else {
-        fetch_lrclib_lyrics(&song, cache)
+        fetch_lrclib_lyrics(&song, cache, use_saved)
     };
     let word_timed = fetched.as_ref().is_some_and(|lyrics| lyrics.word_timed);
     let lyrics_path = fetched.map(|lyrics| lyrics.path);
@@ -1027,6 +1043,12 @@ fn process_song(initial_hash: &str, cache: &CacheDir) {
                 .and_then(|_| crate::lyrics::load_lyrics_file(file_hash))
                 .and_then(|lyrics| lyrics.language)
                 .filter(|lang| is_real_language(lang))
+        })
+        // Written lyrics tell their language better than Whisper does from singing.
+        .or_else(|| {
+            lyrics_path
+                .as_ref()
+                .and_then(|_| crate::language::guess(&local_path, song.is_video, file_hash))
         });
     if let Some(lang) = language_hint {
         cmd_json["language"] = serde_json::json!(lang);
@@ -1079,10 +1101,8 @@ fn process_song(initial_hash: &str, cache: &CacheDir) {
                     drop(state);
                     remove_from_queue(initial_hash);
                     remove_from_queue(file_hash);
-                    lock_unpoisoned(&FORCE_TRANSCRIBE).remove(initial_hash);
-                    lock_unpoisoned(&FORCE_TRANSCRIBE).remove(file_hash);
-                    lock_unpoisoned(&STEMS_ONLY).remove(initial_hash);
-                    lock_unpoisoned(&STEMS_ONLY).remove(file_hash);
+                    clear_marks(initial_hash);
+                    clear_marks(file_hash);
                     *guard = None;
                 } else {
                     finalize_song(file_hash, cache);
