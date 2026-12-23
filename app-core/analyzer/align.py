@@ -87,6 +87,16 @@ def align_lyrics(
     duration_secs = len(audio) / 16000
     print(f"[sabia:LOG] Vocals audio loaded: {len(audio)} samples ({duration_secs:.1f}s)", flush=True)
 
+    if line_windows is not None:
+        speed, offset = _fit_line_times(audio, line_windows)
+        if (speed, offset) != (1.0, 0.0):
+            def moved(window: tuple[float, float]) -> tuple[float, float]:
+                start = max(0.0, window[0] * speed + offset)
+                return start, max(start + 0.1, window[1] * speed + offset)
+
+            line_windows = [moved(window) for window in line_windows]
+            skipped = [(position, text, moved(window)) for position, text, window in skipped]
+
     progress(56, "Detecting vocal regions...")
     vocal_start, vocal_end = detect_vocal_region(audio)
 
@@ -241,6 +251,64 @@ def _line_windows(raw, line_count: int) -> list[tuple[float, float]] | None:
             return None
         windows.append((start, end))
     return windows
+
+
+# Line times are moved only when that puts the lines on the vocals' entrances clearly
+# (mean rise, in log level) and the times as given mostly miss them.
+_FIT_FRAME_SECONDS = 0.05
+_FIT_MIN_LINES = 10
+_FIT_MIN_RISE = 1.0
+_FIT_MAX_KEPT_SHARE = 0.5
+
+
+def _vocal_entrances(audio):
+    """How much the vocals rise around each frame: 0.4 s after it against 0.4 s before."""
+    size, side = int(16000 * _FIT_FRAME_SECONDS), 8
+    count = len(audio) // size
+    level = np.sqrt(np.mean(audio[:count * size].reshape(count, size) ** 2, axis=1))
+    floor = max(float(np.sqrt(np.mean(audio ** 2))) * 0.05, 1e-6)
+    total = np.concatenate([[0.0], np.cumsum(np.log(np.maximum(level, floor)))])
+    rise = np.zeros(count)
+    middle = total[side:count - side]
+    rise[side:count - side] = (total[2 * side:count] + total[:count - 2 * side] - 2 * middle) / side
+    # A line start up to 0.15 s off still counts.
+    return np.max([np.roll(np.maximum(rise, 0.0), shift) for shift in range(-3, 4)], axis=0)
+
+
+def _fit_line_times(audio, windows: list[tuple[float, float]]) -> tuple[float, float]:
+    """The ``(speed, offset)`` that fits line times made for another release of the song.
+
+    Lyrics sites often serve the times of a release with a longer intro or a slightly
+    different speed, and a word can never be right inside the wrong window. Returns
+    ``(1.0, 0.0)`` when the times already fit or nothing fits clearly better.
+    """
+    if len(windows) < _FIT_MIN_LINES or len(audio) < 16000:
+        return 1.0, 0.0
+    entrances = _vocal_entrances(audio)
+    starts = np.array([start for start, _ in windows])
+
+    def rises(times):
+        frames = np.round(times / _FIT_FRAME_SECONDS).astype(int)
+        inside = (frames >= 0) & (frames < len(entrances))
+        return np.where(inside, entrances[np.clip(frames, 0, len(entrances) - 1)], 0.0).mean(axis=-1)
+
+    middle = starts.mean()
+    shifts = np.arange(-30, 30.05, 0.1)
+    best, speed, offset = 0.0, 1.0, 0.0
+    for candidate in np.arange(0.97, 1.031, 0.002):
+        found = rises((starts - middle) * candidate + middle + shifts[:, None])
+        at = int(found.argmax())
+        if found[at] > best:
+            best, speed = float(found[at]), float(candidate)
+            offset = float(shifts[at] + middle * (1 - candidate))
+    if best < _FIT_MIN_RISE or rises(starts) > best * _FIT_MAX_KEPT_SHARE:
+        return 1.0, 0.0
+    print(
+        f"[sabia:LOG] Line times are from another release: moved {(speed - 1) * starts[0] + offset:+.1f}s "
+        f"at the first line and {(speed - 1) * starts[-1] + offset:+.1f}s at the last",
+        flush=True,
+    )
+    return speed, offset
 
 
 # A line whose vocals are below this share of the stem's own level was left out of the stem.
