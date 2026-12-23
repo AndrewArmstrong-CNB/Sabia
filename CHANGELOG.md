@@ -13,6 +13,12 @@ below.
 
 ## [Unreleased]
 
+## [0.1.36] - 2026-12-22
+
+### Fixed
+
+- Words are timed right when the synced lyrics found online were made for another release of the song, with a different intro or speed.
+
 ## [0.1.35] - 2026-12-22
 
 ### Added
