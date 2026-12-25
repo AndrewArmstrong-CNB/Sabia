@@ -976,6 +976,7 @@
   "playlists.create": "创建",
   "playlists.none": "还没有播放列表。",
   "playlists.songCount": "{{count}} 首歌曲",
+  "playlists.playAll": "全部播放",
   "playlists.rename": "重命名",
   "playlists.delete": "删除",
   "playlists.confirmDelete": "确认",

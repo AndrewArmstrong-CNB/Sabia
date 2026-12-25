@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 
 import {
   addPlaybackQueueEntry,
+  addPlaylistToQueue,
   clearPlaybackQueue,
   loadPlaybackQueue,
   movePlaybackQueueEntry,
@@ -12,6 +13,7 @@ import {
   type PlaybackQueueEntry,
 } from '@/bridge/playback-queue';
 import type { PlaybackPlayer, PlaybackTarget } from '@/bridge/playback-session';
+import { requestQueuePlayback } from '@/bridge/playback-status';
 import type { DuetSingers } from '@/bridge/schemas';
 import { useMicDevices } from '@/features/microphone/queries/use-mic-devices';
 import { duetLineup } from '@/features/playback-queue/duet-lineup';
@@ -85,6 +87,32 @@ export function useAddPlaybackQueueEntry() {
   });
 }
 
+/** Queues a playlist for a playback surface elsewhere (a TV, or the host of this phone). */
+export function useQueuePlaylist() {
+  const profile = useCurrentProfile();
+
+  return useMutation({
+    mutationFn: async ({
+      playlist,
+      addToFront,
+      start,
+    }: {
+      playlist: string;
+      addToFront: boolean;
+      start: boolean;
+    }) => {
+      await addPlaylistToQueue({ playlist, addToFront, addedBy: profile });
+      if (start) {
+        await requestQueuePlayback();
+      }
+    },
+    onError: (error: Error) =>
+      toast.error(
+        t('playbackQueue.usePlaybackQueue.couldNotAddSongToQueue', { value1: error.message }),
+      ),
+  });
+}
+
 export function useMovePlaybackQueueEntry() {
   const queryClient = useQueryClient();
 
@@ -144,7 +172,7 @@ export function useClearPlaybackQueue() {
 }
 
 type StartInput = {
-  entry: PlaybackQueueEntry;
+  next: () => Promise<PlaybackQueueEntry>;
   target: PlaybackTarget;
   players: PlaybackPlayer[];
 };
@@ -162,8 +190,10 @@ export function useStartNextPlaybackQueueSong(entries: PlaybackQueueEntry[]) {
   const queryClient = useQueryClient();
   const { launch, reserveTarget } = usePlaybackLauncher();
   const microphones = useMicDevices();
+  const profile = useCurrentProfile();
   const { mutate, isLoading } = useMutation({
-    mutationFn: async ({ entry, target, players }: StartInput): Promise<StartResult> => {
+    mutationFn: async ({ next, target, players }: StartInput): Promise<StartResult> => {
+      const entry = await next();
       const song = await preparePlayback({
         song: entry.song,
         tempo: entry.tempo,
@@ -211,10 +241,21 @@ export function useStartNextPlaybackQueueSong(entries: PlaybackQueueEntry[]) {
       }
       // Players chosen by hand win; a queued duet otherwise gets its two singers.
       const lineup = players.length > 0 ? players : duetLineup(entries[0].singers, microphones);
-      mutate({ entry: entries[0], target, players: lineup });
+      mutate({ next: () => Promise.resolve(entries[0]), target, players: lineup });
     },
     [entries, isLoading, microphones, mutate, reserveTarget],
   );
 
-  return { playNext, isPreparing: isLoading };
+  /** Puts a whole playlist ahead of what is queued and starts it in this browser. */
+  const playPlaylist = (playlist: string) => {
+    const target = reserveTarget();
+    if (target === undefined) {
+      return;
+    }
+    const next = async () =>
+      (await addPlaylistToQueue({ playlist, addToFront: true, addedBy: profile }))[0];
+    mutate({ next, target, players: [] });
+  };
+
+  return { playNext, playPlaylist, isPreparing: isLoading };
 }

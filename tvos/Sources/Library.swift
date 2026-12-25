@@ -210,10 +210,16 @@ struct HomeScreen: View {
                 HStack(spacing: 24) {
                     Button { self.group = nil } label: { Label("Voltar", systemImage: "chevron.left") }
                     Text(group.title).font(.system(size: 54, weight: .bold)).lineLimit(1)
+                    if group.key == "playlist" {
+                        Spacer()
+                        Button { host.playPlaylist(group.value) } label: { Label("Tocar tudo", systemImage: "play.fill") }
+                            .buttonStyle(.borderedProminent).tint(Theme.accent)
+                    }
                 }
+                .focusSection()
                 .padding(.horizontal, 80)
                 .padding(.top, 10)
-                SongBrowser(host: host, query: "", filter: group.key.map { ($0, group.value) })
+                SongBrowser(host: host, query: "", filter: group.key.map { ($0, group.value) }).focusSection()
             }
         } else {
             shelves

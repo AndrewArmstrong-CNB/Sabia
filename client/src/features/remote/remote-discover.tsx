@@ -1,9 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeftIcon } from 'lucide-react';
+import { ChevronLeftIcon, PlayIcon } from 'lucide-react';
 import { useState } from 'react';
+import { toast } from 'sonner';
 
 import { loadLibraryMenuItems } from '@/bridge/library';
 import { AlbumArt } from '@/features/library/components/song/album-art';
+import { useQueuePlaylist } from '@/features/playback-queue/use-playback-queue';
+import { useCurrentProfile } from '@/features/profiles/hooks/use-current-profile';
+import { usePlaybackStatus } from '@/features/remote/hooks/use-playback-status';
 import { useRemoteSongs, type RemoteSongFilter } from '@/features/remote/hooks/use-remote-songs';
 import { RemoteSongList } from '@/features/remote/remote-song-row';
 import { t } from '@/i18n';
@@ -87,6 +91,29 @@ function Shelf({
   );
 }
 
+/** Queues the whole playlist after what others picked, and starts the queue when nothing is playing. */
+function PlayAllButton({ playlist, label }: { playlist: string; label: string }) {
+  const { mutate: queuePlaylist, isLoading } = useQueuePlaylist();
+  const profile = useCurrentProfile();
+  const status = usePlaybackStatus();
+
+  return (
+    <Button
+      size="lg"
+      disabled={isLoading || profile === undefined || status === undefined}
+      onClick={() =>
+        queuePlaylist(
+          { playlist, addToFront: false, start: status?.active !== true },
+          { onSuccess: () => toast.success(t('remote.queue.added', { value1: label })) },
+        )
+      }
+    >
+      <PlayIcon />
+      {t('playlists.playAll')}
+    </Button>
+  );
+}
+
 function GroupSongs({ group, onBack }: { group: Group; onBack: () => void }) {
   const { data } = useRemoteSongs(group.filter, GROUP_SONGS);
 
@@ -101,7 +128,10 @@ function GroupSongs({ group, onBack }: { group: Group; onBack: () => void }) {
         >
           <ChevronLeftIcon />
         </Button>
-        <h2 className="truncate text-xl font-semibold">{group.label}</h2>
+        <h2 className="min-w-0 flex-1 truncate text-xl font-semibold">{group.label}</h2>
+        {group.filter.playlist === undefined ? null : (
+          <PlayAllButton playlist={group.filter.playlist} label={group.label} />
+        )}
       </div>
       <RemoteSongList songs={data?.processed ?? []} />
     </div>

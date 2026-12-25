@@ -976,6 +976,7 @@
   "playlists.create": "Erstellen",
   "playlists.none": "Noch keine Playlists.",
   "playlists.songCount": "{{count}} Songs",
+  "playlists.playAll": "Alle abspielen",
   "playlists.rename": "Umbenennen",
   "playlists.delete": "Löschen",
   "playlists.confirmDelete": "Bestätigen",

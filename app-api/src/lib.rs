@@ -461,6 +461,24 @@ pub async fn dispatch(state: CommandState, name: &str, payload: Value) -> CmdRes
             events.emit("playback-queue-changed", &entries);
             Ok(serde_json::to_value(entries).map_err(serde_err)?)
         }
+        "add_playlist_to_queue" => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct Args {
+                playlist: String,
+                #[serde(default)]
+                add_to_front: bool,
+                #[serde(default)]
+                added_by: Option<String>,
+            }
+            let args: Args = deserialize(payload)?;
+            let entries = state
+                .playback_queue
+                .add_playlist(&args.playlist, args.add_to_front, args.added_by)
+                .map_err(ApiError::bad_request)?;
+            events.emit("playback-queue-changed", &entries);
+            Ok(serde_json::to_value(entries).map_err(serde_err)?)
+        }
         "move_playback_queue_entry" => {
             #[derive(Deserialize)]
             #[serde(rename_all = "camelCase")]

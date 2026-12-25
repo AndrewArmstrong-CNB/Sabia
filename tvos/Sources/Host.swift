@@ -289,6 +289,18 @@ final class Host: ObservableObject {
         }
     }
 
+    /// Puts a whole playlist ahead of what is queued and starts it.
+    func playPlaylist(_ id: String) {
+        Task {
+            do {
+                queue = try await client.call("add_playlist_to_queue", ["playlist": id, "addToFront": true, "addedBy": NSNull()], as: [QueueEntry].self)
+                playNext(countdown: 0)
+            } catch {
+                showToast("Não foi possível tocar: \(error.localizedDescription)")
+            }
+        }
+    }
+
     func moveToFront(_ id: String) {
         Task { if let next = try? await client.call("move_playback_queue_entry", ["id": id, "targetIndex": 0], as: [QueueEntry].self) { queue = next } }
     }

@@ -13,6 +13,12 @@ below.
 
 ## [Unreleased]
 
+## [0.1.38] - 2026-12-25
+
+### Added
+
+- Playlists have a "Play all" button, in the library, on phones and on the Apple TV: every song goes to the queue in the playlist's order.
+
 ## [0.1.37] - 2026-12-25
 
 ### Added

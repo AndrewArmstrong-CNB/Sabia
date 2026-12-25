@@ -3,6 +3,7 @@
 pub(crate) const REMOTE_COMMANDS: &[&str] = &[
     "load_playback_queue",
     "add_playback_queue_entry",
+    "add_playlist_to_queue",
     "move_playback_queue_entry",
     "remove_playback_queue_entry",
     "clear_playback_queue",

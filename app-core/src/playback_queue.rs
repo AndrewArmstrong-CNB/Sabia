@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use serde::{Deserialize, Serialize};
 
 use crate::playback_session::DuetSingers;
-use crate::{Song, SongsStore};
+use crate::{LibraryMenuFilters, LoadSongsParams, Song, SongsStore};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -70,6 +70,53 @@ impl PlaybackQueue {
             entries.push_front(entry);
         } else {
             entries.push_back(entry);
+        }
+
+        Ok(entries.iter().cloned().collect())
+    }
+
+    /// Queues every analyzed song of a playlist, in its order, with the key and tempo saved for each.
+    pub fn add_playlist(
+        &self,
+        playlist_id: &str,
+        add_to_front: bool,
+        added_by: Option<String>,
+    ) -> Result<Vec<PlaybackQueueEntry>, String> {
+        // An empty id would not filter anything and queue the whole library.
+        if playlist_id.is_empty() {
+            return Err("playlist not found".to_string());
+        }
+        let songs = SongsStore::load(&LoadSongsParams {
+            search: None,
+            filters: LibraryMenuFilters {
+                playlist: Some(playlist_id.to_string()),
+                status: Some("analyzed".to_string()),
+                ..Default::default()
+            },
+            sort: None,
+            skip: 0,
+            take: i64::MAX as usize,
+        })
+        .processed;
+        if songs.is_empty() {
+            return Err("the playlist has no analyzed songs".to_string());
+        }
+        let mut entries = self
+            .entries
+            .lock()
+            .map_err(|_| "playback queue lock poisoned".to_string())?;
+
+        let start = if add_to_front { 0 } else { entries.len() };
+        for (offset, song) in songs.into_iter().enumerate() {
+            let entry = PlaybackQueueEntry {
+                id: self.next_id.fetch_add(1, Ordering::Relaxed).to_string(),
+                tempo: song.tempo,
+                key_offset: song.key_offset,
+                song,
+                added_by: added_by.clone(),
+                singers: None,
+            };
+            entries.insert(start + offset, entry);
         }
 
         Ok(entries.iter().cloned().collect())

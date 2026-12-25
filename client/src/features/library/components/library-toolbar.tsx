@@ -4,6 +4,7 @@ import { useRef } from 'react';
 import { useSongSelection } from '@/features/library/selection/use-song-selection';
 import { useSearch } from '@/features/menu/hooks/use-search';
 import { useMenuFocus } from '@/features/menu/providers/menu-focus-context';
+import { PlayPlaylistButton } from '@/features/playlists/play-playlist-button';
 import { useSongFlags } from '@/features/song-flags/use-song-flags';
 import { t, tp } from '@/i18n';
 import { Button } from '@/shared/components/ui/button';
@@ -36,11 +37,12 @@ export const LibraryToolbar = ({
   const { focus } = useMenuFocus();
   const { selecting, start, stop } = useSongSelection();
   const { data: flags } = useSongFlags();
-  const isActionFocused = (index: number) =>
+  const focusRing = (index: number) =>
     focus.active &&
     focus.panel === 'songList' &&
     focus.actionsFocused &&
-    focus.actionsIndex === index;
+    focus.actionsIndex === index &&
+    'ring-2 ring-primary';
 
   const handleChange = (value: string) => {
     clearTimeout(timerRef.current);
@@ -60,10 +62,11 @@ export const LibraryToolbar = ({
         />
       </div>
       <div className="flex items-center justify-end gap-2">
+        <PlayPlaylistButton />
         <Button
           variant="outline"
           size="icon"
-          className={cn('relative', isActionFocused(0) && 'ring-2 ring-primary')}
+          className={cn('relative', focusRing(0))}
           data-actions-index="0"
           onClick={onOpenQueue}
           aria-label={tp('library.toolbar.openQueue', queueCount)}
@@ -96,7 +99,7 @@ export const LibraryToolbar = ({
           <Button
             variant={view === 'table' ? 'secondary' : 'ghost'}
             size="icon-sm"
-            className={cn(isActionFocused(2) && 'ring-2 ring-primary')}
+            className={cn(focusRing(2))}
             data-actions-index="2"
             disabled={isSavingView}
             onClick={() => onViewChange('table')}
@@ -109,7 +112,7 @@ export const LibraryToolbar = ({
           <Button
             variant={view === 'grid' ? 'secondary' : 'ghost'}
             size="icon-sm"
-            className={cn(isActionFocused(3) && 'ring-2 ring-primary')}
+            className={cn(focusRing(3))}
             data-actions-index="3"
             disabled={isSavingView}
             onClick={() => onViewChange('grid')}

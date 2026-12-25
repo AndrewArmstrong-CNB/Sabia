@@ -570,7 +570,7 @@ pub(crate) fn scope_command(
             Err((status, message)) => (status, message).into_response(),
         }));
     }
-    if name == "add_playback_queue_entry" {
+    if matches!(name, "add_playback_queue_entry" | "add_playlist_to_queue") {
         let stamped = auth.stamp_queue_entry(actor, payload);
         if actor.phone.is_some()
             && matches!(stamped.get("addedBy"), None | Some(serde_json::Value::Null))

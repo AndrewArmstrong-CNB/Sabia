@@ -976,6 +976,7 @@
   "playlists.create": "Criar",
   "playlists.none": "Nenhuma playlist ainda.",
   "playlists.songCount": "{{count}} músicas",
+  "playlists.playAll": "Tocar tudo",
   "playlists.rename": "Renomear",
   "playlists.delete": "Excluir",
   "playlists.confirmDelete": "Confirmar",
