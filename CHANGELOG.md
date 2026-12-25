@@ -13,6 +13,10 @@ below.
 
 ## [Unreleased]
 
+### Fixed
+
+- Apple TV: Japanese, Korean and Chinese lyrics show the romanized reading above each word, as in the browser.
+
 ## [0.1.38] - 2026-12-25
 
 ### Added

@@ -373,20 +373,33 @@ private struct KaraokeWord: View {
     }
 }
 
+private extension Segment {
+    var hasReading: Bool { words.contains { !($0.reading ?? "").isEmpty } }
+}
+
 private struct LyricLine: View {
+    /// Size of the reading next to the word below it.
+    static let readingScale: CGFloat = 0.5
+
     let segment: Segment
     let position: Double
     let sing: Bool
     let size: CGFloat
     let style: LyricsStyleResolved
     let alignment: HorizontalAlignment
+    var showReading = false
 
     var body: some View {
         let words = segment.words.isEmpty ? [Word(word: segment.text, start: segment.start, end: segment.end)] : segment.words
         let style = self.style.forVoice(segment.voice)
         FlowLayout(spacing: size * 0.28, lineSpacing: size * 0.15, alignment: alignment) {
             ForEach(Array(words.enumerated()), id: \.offset) { _, word in
-                KaraokeWord(text: word.word, progress: sing ? wordProgress(word) : 0, size: size, style: style)
+                let progress = sing ? wordProgress(word) : 0
+                VStack(spacing: 0) {
+                    // A word without a reading keeps the space, so the line stays level.
+                    if showReading { KaraokeWord(text: word.reading ?? " ", progress: progress, size: size * Self.readingScale, style: style) }
+                    KaraokeWord(text: word.word, progress: progress, size: size, style: style)
+                }
             }
         }
     }
@@ -455,9 +468,16 @@ struct LyricsStage: View {
     }
 
     /// Long lines shrink to stay on one row instead of wrapping outside the panel.
-    private func fittedSize(_ segment: Segment) -> CGFloat {
-        let characters = max(1, segment.text.count)
-        return min(64 * scale, max(38 * min(scale, 1), 1120 / (CGFloat(characters) * 0.56)))
+    private func fittedSize(_ segment: Segment, reading: Bool) -> CGFloat {
+        var width = CGFloat(max(1, segment.text.count)) * 0.56
+        if reading {
+            // These scripts are as wide as they are tall, and a short word can be narrower than its reading.
+            width = segment.words.reduce(0) { total, word in
+                let own = CGFloat(word.word.count) * (word.reading == nil ? 0.56 : 1)
+                return total + 0.28 + max(own, CGFloat(word.reading?.count ?? 0) * 0.6 * LyricLine.readingScale)
+            }
+        }
+        return min(64 * scale, max(38 * min(scale, 1), 1120 / width))
     }
 
     private func rolling(_ segments: [Segment], backing: [Segment], at position: Double) -> some View {
@@ -473,7 +493,8 @@ struct LyricsStage: View {
         return ZStack(alignment: .top) {
             ForEach(visible, id: \.self) { i in
                 let isTop = i == index
-                LyricLine(segment: segments[i], position: position, sing: isTop, size: fittedSize(segments[i]), style: style, alignment: alignment)
+                let reading = config.lyrics_romanization_mode != "disabled" && segments[i].hasReading
+                LyricLine(segment: segments[i], position: position, sing: isTop, size: fittedSize(segments[i], reading: reading), style: style, alignment: alignment, showReading: reading)
                     .frame(maxWidth: .infinity, minHeight: topSlot, maxHeight: topSlot, alignment: isTop ? .bottom : .top)
                     .scaleEffect(isTop ? 1 : nextScale, anchor: .top)
                     .offset(y: isTop ? 0 : rise)

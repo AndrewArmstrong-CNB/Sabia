@@ -25,6 +25,8 @@ struct Word: Codable, Hashable {
     let word: String
     let start: Double
     let end: Double
+    /// Romanized reading (romaji, pinyin, romanized Hangul) of a word in another script.
+    var reading: String?
 }
 
 struct Segment: Codable, Hashable {
@@ -107,6 +109,7 @@ struct WebConfig: Codable {
     var lyrics_vertical_position: String?
     var lyrics_horizontal_position: String?
     var lyrics_scale: Double?
+    var lyrics_romanization_mode: String?
     var last_background: BackgroundSelection?
     var guide_volume: Double?
     var master_volume: Double?
