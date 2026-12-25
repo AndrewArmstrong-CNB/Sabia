@@ -13,6 +13,8 @@ below.
 
 ## [Unreleased]
 
+## [0.1.37] - 2026-12-25
+
 ### Added
 
 - Apple TV: "Sincronizar o som com o iPhone", in the settings, matches the lyrics and the video to a Bluetooth speaker. The iPhone's microphone listens to a few beeps and the TV sets the delay by itself. Each sound output keeps its own adjustment.
@@ -30,6 +32,7 @@ below.
 - Apple TV: songs saved without a language show their lyrics.
 - Apple TV: text stays readable when the TV uses the light appearance.
 - The Sabiá logo no longer has grey leftovers under its feet.
+- The browser tab and the iPhone home screen show the Sabiá instead of the old blue bird.
 
 ## [0.1.36] - 2026-12-22
 
