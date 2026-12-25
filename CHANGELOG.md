@@ -29,6 +29,7 @@ below.
 - Apple TV: the song goes on when a Bluetooth speaker connects or disconnects in the middle of it.
 - Apple TV: songs saved without a language show their lyrics.
 - Apple TV: text stays readable when the TV uses the light appearance.
+- The Sabiá logo no longer has grey leftovers under its feet.
 
 ## [0.1.36] - 2026-12-22
 
