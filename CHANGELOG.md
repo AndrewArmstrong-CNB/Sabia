@@ -13,6 +13,23 @@ below.
 
 ## [Unreleased]
 
+### Added
+
+- Apple TV: "Sincronizar o som com o iPhone", in the settings, matches the lyrics and the video to a Bluetooth speaker. The iPhone's microphone listens to a few beeps and the TV sets the delay by itself. Each sound output keeps its own adjustment.
+
+### Changed
+
+- Apple TV: lyrics change lines without moving, growing or bouncing.
+- Apple TV: the app has the Sabiá as its icon.
+
+### Fixed
+
+- Apple TV: lyrics and backgrounds move smoothly on a 4K TV instead of stuttering.
+- Apple TV: lyrics and video wait for the delay of the sound output instead of running ahead of it.
+- Apple TV: the song goes on when a Bluetooth speaker connects or disconnects in the middle of it.
+- Apple TV: songs saved without a language show their lyrics.
+- Apple TV: text stays readable when the TV uses the light appearance.
+
 ## [0.1.36] - 2026-12-22
 
 ### Fixed

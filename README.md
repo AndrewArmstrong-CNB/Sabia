@@ -91,7 +91,8 @@ A SwiftUI display app in [`tvos/`](tvos/). It plays the queue full screen and pu
 - **Own session** — each TV has its own queue, an editable name and a six-character invite code (like `EX24PW`), listed in the webapp.
 - **Setup from a phone** — on first launch the TV shows a QR code: scan it, enter the server address, user and password, or type them on the TV.
 - **Home** — a house on the left, Search · Playing · Queue in a Liquid Glass bar in the middle and a gear on the right, over shelves of artists, genres and songs with covers. Pick a song to play it now or add it to the queue; songs picked on the TV carry no singer.
-- **Karaoke** — two rolling lyric lines with word-by-word highlight, the song's cover and progress in a corner, an animated background or the song's own video, and an "up next" screen with the singer's profile before each song.
+- **Karaoke** — two lyric lines with word-by-word highlight, the song's cover and progress in a corner, an animated background or the song's own video, and an "up next" screen with the singer's profile before each song.
+- **Sound in sync** — lyrics and video follow the delay the system reports for the sound output; for a Bluetooth speaker that is still off, the settings time it with an iPhone's microphone (Continuity Camera: Apple TV 4K 2nd generation or later, iOS 17 or later) and adjust by themselves. Once per output.
 - **Joining** — a small QR code in the lower corner lets phones join the session.
 - **Follows the webapp** — lyrics style, background, volumes, auto-continue and countdown come from the web settings.
 
@@ -103,7 +104,7 @@ xcodegen            # generates Sabia.xcodeproj (not committed)
 open Sabia.xcodeproj
 ```
 
-Status: built and exercised in the tvOS simulator; not yet verified on a physical Apple TV.
+Status: runs on an Apple TV 4K (3rd generation).
 
 ---
 

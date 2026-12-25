@@ -14,7 +14,8 @@ final class Host: ObservableObject {
     @Published var queue: [QueueEntry] = []
     @Published var current: Song?
     @Published var transcript: Transcript?
-    @Published var position: Double = 0
+    /// Not published: it changes all the time, and each change would redraw every screen. Views read it on their own clock.
+    var position: Double = 0
     @Published var playing = false
     @Published var paused = false
     @Published var finished = false
@@ -53,12 +54,20 @@ final class Host: ObservableObject {
     private var listener: Task<Void, Never>?
     private var lastPublish = Date.distantPast
     private var preparing = false
+    private var delay = 0.0
 
     init(client: ServerClient) {
         self.client = client
         engine.attach(instrumentalNode)
         engine.attach(vocalsNode)
         vocalsNode.volume = 0
+        // The engine stops by itself when the output changes, as when a Bluetooth speaker connects mid-song.
+        NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.playing else { return }
+                self.play(from: self.currentPosition())
+            }
+        }
     }
 
     func start() {
@@ -409,6 +418,17 @@ final class Host: ObservableObject {
 
     private func play(from seconds: Double) {
         guard let instrumentalFile else { return }
+        if !engine.isRunning {
+            do { try engine.start() } catch {
+                notice = "O som parou: \(error.localizedDescription)"
+                basePosition = seconds
+                position = seconds
+                startedAt = nil
+                playing = false
+                paused = true
+                return publishStatus()
+            }
+        }
         let pairs: [(AVAudioPlayerNode, AVAudioFile)] = [(instrumentalNode, instrumentalFile)] + (vocalsFile.map { [(vocalsNode, $0)] } ?? [])
         for (node, file) in pairs {
             node.stop()
@@ -420,6 +440,7 @@ final class Host: ObservableObject {
         let host = mach_absolute_time() + AVAudioTime.hostTime(forSeconds: 0.15)
         pairs.forEach { $0.0.play(at: AVAudioTime(hostTime: host)) }
         basePosition = seconds
+        delay = AudioDelay.total
         startedAt = AVAudioTime.seconds(forHostTime: host)
         playing = true
         paused = false
@@ -478,15 +499,19 @@ final class Host: ObservableObject {
 
     func exit() { teardown() }
 
-    private func currentPosition() -> Double {
+    /// What was sent to the output so far or, with its delay, what is being heard.
+    private func currentPosition(delay: Double = 0) -> Double {
         guard let startedAt else { return basePosition }
-        return min(duration, basePosition + max(0, AVAudioTime.seconds(forHostTime: mach_absolute_time()) - startedAt))
+        return min(duration, basePosition + max(0, AVAudioTime.seconds(forHostTime: mach_absolute_time()) - startedAt - delay))
     }
+
+    /// Where the song is right now, for what is redrawn on every frame.
+    var livePosition: Double { playing ? currentPosition(delay: delay) : position }
 
     private func tick() {
         syncVideo()
         guard playing else { return }
-        position = currentPosition()
+        position = currentPosition(delay: delay)
         if duration > 0, position >= duration - 0.05 {
             playing = false
             finished = true
@@ -495,7 +520,11 @@ final class Host: ObservableObject {
             afterFinish()
             return
         }
-        if Date().timeIntervalSince(lastPublish) >= 1 { publishProgress() }
+        if Date().timeIntervalSince(lastPublish) >= 1 {
+            // A Bluetooth output settles its latency, or takes over, with the song already playing.
+            delay = AudioDelay.total
+            publishProgress()
+        }
     }
 
     /// Follows the web setting for continuing the queue; otherwise returns to the idle screen.

@@ -36,7 +36,6 @@ struct Segment: Codable, Hashable {
 }
 
 struct Transcript: Codable {
-    let language: String
     let segments: [Segment]
 }
 
@@ -94,7 +93,6 @@ struct LyricsStyle: Codable {
     var sung_color: String?
     var unsung_color: String?
     var effect: String?
-    var transition: String?
     var backdrop: Bool?
 }
 

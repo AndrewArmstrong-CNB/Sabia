@@ -140,6 +140,7 @@ struct SettingsScreen: View {
     @ObservedObject var host: Host
     let session: Session
     @State private var name = TvIdentity.name
+    @State private var syncing = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 34) {
@@ -153,10 +154,17 @@ struct SettingsScreen: View {
                 TextField("Nome desta TV", text: $name).onSubmit { host.rename(name) }.frame(maxWidth: 700)
                 Text("Aparece no web, na lista de sessões da Apple TV.").font(.system(size: 22)).foregroundStyle(.secondary)
             }
+            Button("Sincronizar o som com o iPhone") {
+                host.pause()
+                syncing = true
+            }
             Button("Desconectar e configurar de novo", role: .destructive) { session.disconnect() }
         }
+        .fullScreenCover(isPresented: $syncing) { AudioSyncScreen() }
         .padding(.horizontal, 120)
         .padding(.top, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // The gear that opens this is at the far right; without the section, down finds nothing below it.
+        .focusSection()
     }
 }

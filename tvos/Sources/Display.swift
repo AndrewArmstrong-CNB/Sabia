@@ -16,18 +16,23 @@ func stableHash(_ text: String) -> Int {
     text.utf8.reduce(5381) { ($0 &* 33) &+ Int($1) } & 0x7fffffff
 }
 
+/// Drawn small and enlarged: point by point in 4K, one frame takes the Apple TV several times longer than it lasts.
 struct ShaderBackground: View {
     let name: String
     @State private var start = Date()
+    private let shrink: CGFloat = 2
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
-            GeometryReader { proxy in
-                let time = Float(context.date.timeIntervalSince(start))
-                let size = proxy.size
-                Rectangle().fill(.black).colorEffect(
-                    ShaderLibrary[dynamicMember: name](.float2(Float(size.width), Float(size.height)), .float(time))
-                )
+        GeometryReader { proxy in
+            let size = CGSize(width: proxy.size.width / shrink, height: proxy.size.height / shrink)
+            TimelineView(.animation) { context in
+                Rectangle().fill(.black)
+                    .colorEffect(ShaderLibrary[dynamicMember: name](
+                        .float2(Float(size.width), Float(size.height)), .float(Float(context.date.timeIntervalSince(start)))
+                    ))
+                    .frame(width: size.width, height: size.height)
+                    .drawingGroup(opaque: true)
+                    .scaleEffect(shrink, anchor: .topLeading)
             }
         }
     }
@@ -120,15 +125,19 @@ struct InfoPanel: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(song.title).font(.system(size: 42, weight: .bold)).lineLimit(2)
                     Text(song.artist).font(.system(size: 28, weight: .medium)).opacity(0.8).lineLimit(1)
-                    HStack(spacing: 14) {
-                        Text("\(clock(host.position)) / \(clock(host.duration))")
-                            .font(.system(size: 26, weight: .semibold).monospacedDigit())
-                        Image(systemName: host.paused ? "pause.fill" : host.finished ? "checkmark" : "play.fill").font(.system(size: 22))
+                    TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 14) {
+                                Text("\(clock(host.position)) / \(clock(host.duration))")
+                                    .font(.system(size: 26, weight: .semibold).monospacedDigit())
+                                Image(systemName: host.paused ? "pause.fill" : host.finished ? "checkmark" : "play.fill").font(.system(size: 22))
+                            }
+                            ProgressView(value: min(host.position, max(host.duration, 1)), total: max(host.duration, 1))
+                                .progressViewStyle(.linear)
+                                .tint(.white)
+                                .frame(width: 480)
+                        }
                     }
-                    ProgressView(value: min(host.position, max(host.duration, 1)), total: max(host.duration, 1))
-                        .progressViewStyle(.linear)
-                        .tint(.white)
-                        .frame(width: 480)
                 }
             }
             .foregroundStyle(.white)
@@ -250,7 +259,6 @@ struct LyricsStyleResolved {
     let sung: Color
     let unsung: Color
     let effect: String
-    let transition: String
     let backdrop: Bool
 
     init(_ style: LyricsStyle?) {
@@ -258,7 +266,6 @@ struct LyricsStyleResolved {
         sung = Color(hex: style?.sung_color, fallback: Color(hex: "#ffd23f", fallback: .yellow))
         unsung = Color(hex: style?.unsung_color, fallback: .white)
         effect = style?.effect ?? "outline"
-        transition = style?.transition ?? "fade"
         backdrop = style?.backdrop ?? true
     }
 
@@ -267,7 +274,6 @@ struct LyricsStyleResolved {
         self.sung = sung
         self.unsung = unsung
         effect = base.effect
-        transition = base.transition
         backdrop = base.backdrop
     }
 
@@ -290,26 +296,50 @@ struct LyricsStyleResolved {
     }
 }
 
-private struct Outline: ViewModifier {
-    let effect: String
+/// What goes behind a word: its outline, glow or shadow. Kept as an image, since blurs are too slow to redo on
+/// every frame; the word itself is drawn over it.
+private struct WordEffect: View, Equatable {
+    let text: String
     let size: CGFloat
+    let font: Font
+    let effect: String
     let glow: Color
 
-    func body(content: Content) -> some View {
+    var body: some View {
+        let word = Text(text).font(font)
         switch effect {
         case "outline":
             let d = max(1.5, size * 0.045)
-            content
-                .shadow(color: .black, radius: 0, x: d, y: 0).shadow(color: .black, radius: 0, x: -d, y: 0)
-                .shadow(color: .black, radius: 0, x: 0, y: d).shadow(color: .black, radius: 0, x: 0, y: -d)
-                .shadow(color: .black, radius: 0, x: d * 0.7, y: d * 0.7).shadow(color: .black, radius: 0, x: -d * 0.7, y: -d * 0.7)
+            ZStack {
+                ForEach(0..<12, id: \.self) { i in
+                    let angle = Double(i) * .pi / 6
+                    word.offset(x: d * cos(angle), y: d * sin(angle))
+                }
+            }
+            .foregroundStyle(.black)
+            .padding(d * 2).drawingGroup().padding(-d * 2)
         case "glow":
-            content.shadow(color: glow, radius: size * 0.3).shadow(color: glow.opacity(0.7), radius: size * 0.7).shadow(color: .black.opacity(0.6), radius: 3, y: 3)
+            ZStack {
+                word.foregroundStyle(.black.opacity(0.6)).blur(radius: 2).offset(y: 3)
+                word.foregroundStyle(glow.opacity(0.7)).blur(radius: size * 0.55)
+                word.foregroundStyle(glow).blur(radius: size * 0.24)
+            }
+            .modifier(SoftImage(margin: size * 1.6))
         case "shadow":
-            content.shadow(color: .black.opacity(0.85), radius: size * 0.1, y: size * 0.06)
+            word.foregroundStyle(.black.opacity(0.85)).blur(radius: size * 0.05).offset(y: size * 0.06)
+                .modifier(SoftImage(margin: size * 0.4))
         default:
-            content
+            EmptyView()
         }
+    }
+}
+
+/// A blur looks the same at half the resolution and costs a quarter. The margin keeps it from being cut at the text's edges.
+private struct SoftImage: ViewModifier {
+    let margin: CGFloat
+
+    func body(content: Content) -> some View {
+        content.padding(margin).drawingGroup().environment(\.displayScale, 1).padding(-margin)
     }
 }
 
@@ -318,22 +348,28 @@ private struct KaraokeWord: View {
     let progress: Double
     let size: CGFloat
     let style: LyricsStyleResolved
-    let dim: Double
 
     var body: some View {
-        let base = Text(text).font(style.font(size: size))
+        let font = style.font(size: size)
+        let word = Text(text).font(font)
         ZStack(alignment: .leading) {
-            base.foregroundStyle(style.unsung.opacity(dim))
-            base.foregroundStyle(style.sung)
-                .mask(alignment: .leading) {
-                    GeometryReader { proxy in
-                        Rectangle().frame(width: proxy.size.width * progress)
+            if progress < 1 { word.foregroundStyle(style.unsung.opacity(0.5)) }
+            if progress >= 1 {
+                word.foregroundStyle(style.sung)
+            } else if progress > 0 {
+                word.foregroundStyle(style.sung)
+                    .mask(alignment: .leading) {
+                        GeometryReader { proxy in
+                            Rectangle().frame(width: proxy.size.width * progress)
+                        }
                     }
-                }
+            }
         }
-        .modifier(Outline(effect: style.effect, size: size, glow: style.sung))
-        .scaleEffect(progress > 0 && progress < 1 ? 1.06 : 1, anchor: .bottom)
-        .animation(.easeOut(duration: 0.15), value: progress > 0 && progress < 1)
+        .background {
+            WordEffect(text: text, size: size, font: font, effect: style.effect, glow: style.sung).equatable()
+                .fixedSize()
+                .opacity(0.5 + 0.5 * progress)
+        }
     }
 }
 
@@ -350,7 +386,7 @@ private struct LyricLine: View {
         let style = self.style.forVoice(segment.voice)
         FlowLayout(spacing: size * 0.28, lineSpacing: size * 0.15, alignment: alignment) {
             ForEach(Array(words.enumerated()), id: \.offset) { _, word in
-                KaraokeWord(text: word.word, progress: sing ? wordProgress(word) : 0, size: size, style: style, dim: sing ? 0.55 : 0.45)
+                KaraokeWord(text: word.word, progress: sing ? wordProgress(word) : 0, size: size, style: style)
             }
         }
     }
@@ -363,9 +399,8 @@ private struct LyricLine: View {
 }
 
 struct LyricsStage: View {
-    let transcript: Transcript?
-    let position: Double
-    let config: WebConfig
+    @ObservedObject var host: Host
+    private var config: WebConfig { host.config }
 
     private let lead = 0.15
     private let linger = 0.5
@@ -378,7 +413,7 @@ struct LyricsStage: View {
     private var topSlot: CGFloat { 140 * scale }
     private var rise: CGFloat { 145 * scale }
 
-    private func currentIndex(_ segments: [Segment]) -> Int {
+    private func currentIndex(_ segments: [Segment], at position: Double) -> Int {
         for i in segments.indices {
             if position >= segments[i].end + linger {
                 let next = i + 1
@@ -401,7 +436,7 @@ struct LyricsStage: View {
     }
 
     var body: some View {
-        let everything = transcript?.segments ?? []
+        let everything = host.transcript?.segments ?? []
         let segments = everything.filter { !isBacking($0) }
         let backing = everything.filter { isBacking($0) }
         let vertical = config.lyrics_vertical_position ?? "bottom"
@@ -410,7 +445,8 @@ struct LyricsStage: View {
             if segments.isEmpty {
                 Text("Sem letra sincronizada para esta música").font(.system(size: 36)).foregroundStyle(.white.opacity(0.7))
             } else {
-                rolling(segments, backing: backing)
+                // Only the lyrics follow the song on every frame; the rest of the screen stays still.
+                TimelineView(.animation) { _ in rolling(segments, backing: backing, at: host.livePosition) }
             }
             if vertical == "center" { Spacer(minLength: 0) }
         }
@@ -424,10 +460,10 @@ struct LyricsStage: View {
         return min(64 * scale, max(38 * min(scale, 1), 1120 / (CGFloat(characters) * 0.56)))
     }
 
-    private func rolling(_ segments: [Segment], backing: [Segment]) -> some View {
+    private func rolling(_ segments: [Segment], backing: [Segment], at position: Double) -> some View {
         let style = LyricsStyleResolved(config.lyrics_style)
         let alignment: HorizontalAlignment = config.lyrics_horizontal_position == "left" ? .leading : config.lyrics_horizontal_position == "right" ? .trailing : .center
-        let index = currentIndex(segments)
+        let index = currentIndex(segments, at: position)
         let visible = [index, index + 1].filter { $0 < segments.count }
         let first = segments[index]
         let until = first.start - position
@@ -442,7 +478,6 @@ struct LyricsStage: View {
                     .scaleEffect(isTop ? 1 : nextScale, anchor: .top)
                     .offset(y: isTop ? 0 : rise)
                     .opacity(isTop ? 1 : 0.85)
-                    .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 50)), removal: .opacity.combined(with: .offset(y: -70))))
             }
         }
         .frame(height: topSlot + rise * nextScale, alignment: .top)
@@ -458,8 +493,6 @@ struct LyricsStage: View {
                     .frame(width: 90, height: 90)
                     .background(Circle().fill(.black.opacity(0.5)))
                     .offset(x: 12, y: -110)
-                    .transition(.scale.combined(with: .opacity))
-                    .id(Int(until.rounded(.up)))
             }
         }
         .overlay(alignment: .top) {
@@ -469,11 +502,8 @@ struct LyricsStage: View {
                     .opacity(0.9)
                     .padding(.horizontal, 24)
                     .offset(y: -56 * scale)
-                    .transition(.opacity)
             }
         }
-        .animation(style.transition == "none" ? nil : .easeInOut(duration: 0.45), value: index)
-        .animation(.easeOut(duration: 0.2), value: counting)
     }
 }
 
@@ -490,7 +520,7 @@ struct PlayerView: View {
                 UpNextView(host: host, upNext: upNext)
             } else {
                 // Starts below the song info and the QR code, so the two never share the same space.
-                LyricsStage(transcript: host.transcript, position: host.position, config: host.config)
+                LyricsStage(host: host)
                     .padding(.top, 300)
             }
             VStack {

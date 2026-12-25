@@ -27,5 +27,7 @@ Pick an Apple TV simulator or device and run. The app needs a Sabiá server on t
 | `Host.swift` | Playback, queue and the state published to the server |
 | `Display.swift`, `Shaders.metal` | The karaoke screen, lyrics and animated background |
 | `Shell.swift`, `Library.swift`, `Views.swift` | Home, shelves, search, queue and settings |
+| `AudioSync.swift` | The delay of each sound output and the screen that measures it with the iPhone's microphone |
 | `Pairing.swift` | The first-time setup page served to the phone |
 | `Theme.swift`, `Models.swift`, `SabiaApp.swift` | Look, data types and entry point |
+| `Assets.xcassets` | App icon, in two layers, and top shelf image |

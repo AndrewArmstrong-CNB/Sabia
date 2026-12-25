@@ -13,7 +13,10 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: br.com.armstrongit.sabia.tv
         PRODUCT_NAME: Sabia
         SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Ouve os bipes da TV pelo iPhone para medir o atraso do som.
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: Conecta ao servidor Sabiá e recebe a configuração do celular.
         INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsLocalNetworking: YES
